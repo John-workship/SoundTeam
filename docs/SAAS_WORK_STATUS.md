@@ -198,3 +198,25 @@ La rama `saas-multiiglesia` permanece separada de `soundteam-2.0`; consultar la 
 
 ### Siguiente ejecución pendiente
 El checkout local y Docker del Mac no están disponibles desde esta sesión. El único paso que requiere intervención del usuario es ejecutar el preflight en su Mac cuando tenga abierto el repo actualizado; con ese resultado se decide si Docker/Supabase CLI ya están listos o cuál falta. No instalaré nada automáticamente ni crearé proyectos remotos.
+
+
+## Contratos consolidados y pruebas sintéticas — 2026-11-28
+
+Se añadieron dos documentos en la rama SaaS:
+- `docs/SAAS_RPC_V2_FINAL_CONTRACT.md` (commit `ec4e9a5`): contrato consolidado de identidad/perfil explícito, invitaciones, asignaciones por ID, setlist, chat, seguridad SECURITY DEFINER/ACL, compatibilidad y gates de migración.
+- `docs/SAAS_SYNTHETIC_FIXTURES_AND_ISOLATION_TESTS.md` (commit `c92ce8f`): dos tenants ficticios con sede General en ambos, cuentas/perfiles múltiples, servicios múltiples por día, invitaciones y matriz de pruebas positivas, negativas y concurrentes.
+
+Los documentos son especificaciones; no equivalen a implementación ni a pruebas ejecutadas. Se prohíbe usar datos Auth o de negocio reales en fixtures. Los usuarios Auth se crearán únicamente dentro de Supabase local cuando esté disponible.
+
+### Estado de aprobación
+
+- Contratos documentados: completado.
+- Fixtures y matriz de pruebas documentados: completado.
+- Baseline local reproducible: pendiente.
+- Validación sintáctica/ejecución de migraciones: pendiente.
+- Pruebas RLS/RPC/concurrencia: pendiente.
+- Adaptación de App.js: bloqueada hasta aprobar backend local.
+- Producción, Supabase remoto, Auth, Storage, RLS, cron y Vercel: sin cambios.
+- Costos: $0; sin servicios, planes ni pagos activados.
+
+Siguiente bloque: cotejar todos los borradores SQL con el contrato consolidado y cerrar los gates de instalación/rollback. La primera ejecución técnica seguirá siendo local y agrupada; no se requiere intervención del usuario hasta disponer de Docker/Supabase CLI en su Mac.

@@ -16,8 +16,8 @@ El diseño SaaS multiorganización, el modelo de perfiles múltiples, el flujo d
 - `docs/SAAS_CODEBASE_TENANT_INVENTORY.md`: tablas, RPC y callsites de App.js que deben migrarse.
 - `docs/SAAS_MIGRATION_SEQUENCE_AND_RELEASE_GATES.md`: orden de fases y puertas de aprobación.
 - `docs/SAAS_INVITATION_SECURITY_REVIEW.md`: controles y bloqueadores del flujo de invitaciones.
-- `supabase/migrations/20261128220000_tenant_relational_integrity_draft.sql`: FKs compuestas tenant-aware; termina en ROLLBACK.
-- `supabase/migrations/20261128223000_multiprofile_unique_indexes_draft.sql`: reemplazo propuesto de índices únicos globales; termina en ROLLBACK.
+- `supabase/drafts/migrations/20261128220000_tenant_relational_integrity_draft.sql`: FKs compuestas tenant-aware; termina en ROLLBACK.
+- `supabase/drafts/migrations/20261128223000_multiprofile_unique_indexes_draft.sql`: reemplazo propuesto de índices únicos globales; termina en ROLLBACK.
 - `supabase/verification/20261128_tenant_integrity_readonly.sql`: diagnóstico SELECT-only para entorno con esquema tenant.
 - Se corrigió el borrador de fundación para no reasignar membresías existentes silenciosamente.
 - Se corrigió aceptación de invitación para exigir correo Auth confirmado.

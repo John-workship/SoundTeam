@@ -1,7 +1,7 @@
 # Estado del borrador RPC tenant-aware
 
 **Estado:** borrador de revisión, no ejecutado.  
-**Archivo:** `supabase/migrations/20261128190000_tenant_rpc_trigger_replacements_draft.sql`  
+**Archivo:** `supabase/drafts/migrations/20261128190000_tenant_rpc_trigger_replacements_draft.sql`  
 **Rama:** `saas-multiiglesia`
 
 ## Qué prepara

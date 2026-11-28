@@ -32,6 +32,14 @@ if [[ "$DRAFT_COUNT" -lt 1 ]]; then
   exit 1
 fi
 
+while IFS= read -r draft_file; do
+  last_line="$(tail -n 1 "$draft_file" | tr -d '\\r' | xargs)"
+  if [[ "$last_line" != "rollback;" ]]; then
+    echo "ERROR: el borrador no termina en ROLLBACK: $draft_file"
+    exit 1
+  fi
+done < <(find supabase/drafts/migrations -maxdepth 1 -type f -name '*.sql' | sort)
+
 echo "OK: rama $BRANCH"
 echo "OK: $DRAFT_COUNT borradores aislados fuera de supabase/migrations/"
 echo "OK: no se ejecutó SQL ni se contactó Supabase."

@@ -1,0 +1,37 @@
+# Estado del borrador de invitaciones
+
+Estado: **documentado en rama de desarrollo; no ejecutado**.
+
+Archivo SQL:
+`supabase/migrations/20261128200000_organization_invitations_draft.sql`
+
+## Incluye
+- Tabla `organizacion_invitaciones` con hash único del token, vencimiento y auditoría.
+- Creación de invitación por administrador de organización o administrador de plataforma.
+- Token aleatorio de 32 bytes, guardado solo como SHA-256 y devuelto una sola vez.
+- Aceptación con sesión Auth y comparación del correo autenticado.
+- Bloqueo de fila para impedir doble aceptación concurrente.
+- Revocación de invitaciones pendientes.
+- RLS habilitado sin policies de acceso directo; las operaciones se plantean por RPC SECURITY DEFINER.
+- Revoke de EXECUTE a PUBLIC/anon y grant a authenticated.
+
+## Bloqueadores antes de probar
+1. El índice/constraint global actual de `integrantes.user_id` debe revisarse y sustituirse de forma compatible para permitir que un mismo usuario tenga varios perfiles. No se debe borrar a ciegas.
+2. Confirmar que pgcrypto está disponible en el schema `extensions` y que existen `gen_random_bytes` y `digest`.
+3. Confirmar trigger `soundteam_proteger_integrantes`: debe permitir el vínculo seguro de user_id durante la aceptación y evitar que el cliente lo cambie directamente.
+4. Confirmar el comportamiento real de `organizacion_miembros`, sus constraints y el tipo bigint de `integrantes.id`.
+5. Revisar los valores reales de `rol_acceso` y la correspondencia con roles de membresía.
+6. El borrador no envía correo. Hace falta un canal confiable de entrega que no exponga service_role ni registre el token.
+7. La actualización a estado `vencida` seguida de una excepción revierte la actualización dentro de la misma transacción. Antes de producción, resolverlo con una consulta de estado efectiva o un proceso de limpieza separado.
+8. Verificar todas las firmas, columnas, grants y comportamiento transaccional en un proyecto Supabase desechable.
+
+## Riesgos conocidos / límites
+- El borrador usa `integrantes.user_id` como vínculo Auth heredado. El modelo final debe permitir varios perfiles por usuario sin romper la app anterior.
+- La invitación se asocia a un perfil ya creado; no crea automáticamente perfiles ni cuentas Auth.
+- No hay listado de invitaciones ni UI de administración todavía.
+- No reemplaza `claim_soundteam_profile()`, no modifica triggers existentes, no cambia RLS de las tablas principales y no adapta App.js.
+- El token raw solo se devuelve al creador autorizado en la respuesta inicial de la RPC. La app debe evitar persistirlo en logs, analytics o almacenamiento.
+- El archivo termina en `ROLLBACK` intencionalmente.
+
+## Seguridad y ejecución
+No se ha ejecutado SQL en ningún entorno. No se ha cambiado Supabase ni producción. Este archivo no debe aplicarse hasta resolver todos los bloqueadores, preparar staging desechable y completar pruebas de aceptación, revocación, expiración, correo incorrecto, doble consumo y aislamiento entre organizaciones.

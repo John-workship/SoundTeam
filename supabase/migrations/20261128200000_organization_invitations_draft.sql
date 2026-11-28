@@ -165,7 +165,9 @@ begin
   if v_inv.estado <> 'pendiente' then raise exception 'La invitación ya no está disponible.'; end if;
 
   if v_inv.expires_at <= now() then
-    update public.organizacion_invitaciones set estado = 'vencida' where id = v_inv.id;
+    -- La excepción aborta la transacción; cualquier UPDATE previo se revertiría.
+    -- Se informa del vencimiento y la limpieza del estado se realiza por un
+    -- proceso separado, sin abortar esta RPC.
     raise exception 'La invitación ha vencido. Solicita una nueva.';
   end if;
 

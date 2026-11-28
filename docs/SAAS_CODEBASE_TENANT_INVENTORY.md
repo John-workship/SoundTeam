@@ -120,3 +120,11 @@ Se localizaron las siguientes llamadas en la versión actual. La lista es un map
 - No se ejecutó Docker/Supabase CLI.
 - No se cambió Supabase, Storage, Auth, RLS, datos ni Vercel.
 - No hay planes, cobros, pagos ni pasarelas implementados.
+
+## Aclaraciones confirmadas en el catálogo real
+
+- `integrantes_email_key` es una constraint UNIQUE global; `integrantes_user_id_unique` es un índice UNIQUE parcial global.
+- `mensajes_servicio_id_fkey` actualmente usa `ON DELETE CASCADE`; el diseño SaaS propone conservar mensajes históricos con `servicio_id=NULL` y mantener `organizacion_id`.
+- El bucket `avatars` es privado, con límite 5 MiB y MIME JPEG/PNG/WebP. Las cuatro políticas de Storage limitan por UUID Auth y acceso habilitado.
+- El archivo histórico `pendiente_perfil_usuario.sql` propone hacer público el bucket; no corresponde al estado actual y no debe reutilizarse.
+- Cron activo `soundteam-generar-servicios`: `0 5 * * *`, ejecuta `soundteam_mantener_servicios_meses()`. Requiere rediseño tenant-aware y política de retención.

@@ -56,3 +56,16 @@ El diseño SaaS multiorganización, el modelo de perfiles múltiples, el flujo d
 ## Comparación de ramas
 
 La comparación GitHub entre `soundteam-2.0` y `saas-multiiglesia` indicó que la rama SaaS está 47 commits adelante y 0 detrás en el momento de la revisión. Los cambios SaaS de esta tanda están contenidos en la rama de desarrollo. Esto no implica que exista un despliegue ni una aprobación para fusionar.
+
+## Nueva verificación de esquema de solo lectura
+
+Se consultaron catálogos del proyecto real sin leer datos personales ni modificar objetos. Addendum guardado en `docs/SAAS_PRODUCTION_SCHEMA_READONLY_ADDENDUM.md` (commit `6c7d8a3`).
+
+Confirmaciones adicionales:
+- `integrantes_email_key` es constraint UNIQUE; `integrantes_user_id_unique` es índice UNIQUE parcial.
+- `mensajes_servicio_id_fkey` usa actualmente `ON DELETE CASCADE`; el borrador tenant lo reemplaza para preservar mensajes históricos.
+- El bucket `avatars` es privado, 5 MiB, JPEG/PNG/WebP; policies restringidas al UUID del usuario y acceso habilitado.
+- `pendiente_perfil_usuario.sql` intenta hacer público el bucket, por lo que no representa la configuración actual y no debe reutilizarse.
+- El cron activo `soundteam-generar-servicios` corre a las 05:00 UTC y ejecuta `soundteam_mantener_servicios_meses()`.
+
+El borrador de integridad tenant se actualizó para eliminar la FK en cascada existente antes de añadir la FK compuesta con `ON DELETE SET NULL (servicio_id)`. Sigue siendo un borrador con `ROLLBACK`.

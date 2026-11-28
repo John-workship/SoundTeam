@@ -123,3 +123,27 @@ order by p.proname, signature::text;
 -- production schema. After a disposable database has the foundation migration,
 -- run the dedicated post-migration verification script against that database.
 -- This keeps this preflight script valid before and after tenant objects are added.
+
+-- 9) Storage bucket configuration and object policies.
+-- Supabase local includes the Storage schema; this verifies privacy and owner rules.
+select id, name, public, file_size_limit, allowed_mime_types
+from storage.buckets
+where id in ('avatars')
+order by id;
+
+select schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
+from pg_catalog.pg_policies
+where schemaname = 'storage'
+  and tablename = 'objects'
+order by policyname;
+
+-- 10) Message-to-service delete behavior. The definition is important because
+-- the current live FK is ON DELETE CASCADE; the tenant draft proposes SET NULL
+-- on servicio_id to retain message history.
+select
+  c.conname,
+  pg_catalog.pg_get_constraintdef(c.oid, true) as definition
+from pg_catalog.pg_constraint c
+where c.conrelid = 'public.mensajes'::regclass
+  and c.contype = 'f'
+order by c.conname;

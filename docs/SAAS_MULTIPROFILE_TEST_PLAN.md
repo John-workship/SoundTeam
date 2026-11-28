@@ -127,3 +127,10 @@ El addendum `docs/SAAS_PRODUCTION_FUNCTIONS_READONLY_ADDENDUM.md` confirma que e
 - Otras RPC SECURITY DEFINER no pueden usar la excepción del trigger para saltarse validación de organización/perfil.
 - Cuentas con contraseña temporal pendiente o vencida no pueden aceptar invitaciones ni acceder a datos.
 - El cron tenant-aware genera para sedes activas de cada organización y nunca borra históricos de forma global.
+
+## Pruebas fail-closed de tablas nuevas
+
+La fundación tenant ahora activa RLS y revoca privilegios directos a `anon` y `authenticated` en `organizaciones`, `sedes`, `organizacion_miembros` y `administradores_plataforma`. En staging local comprobar:
+- SELECT/INSERT/UPDATE/DELETE directos como `anon` y `authenticated` son rechazados o no devuelven filas.
+- Los helpers SECURITY DEFINER necesarios pueden consultar los datos bajo su propietario revisado.
+- No se habilita ninguna segunda organización real hasta instalar policies tenant-aware para las tablas actuales.

@@ -14,11 +14,11 @@ En la rama revisada:
 
 - Existe `package.json` para Expo, pero no define scripts de Supabase.
 - No existe `supabase/config.toml`.
-- `supabase/migrations` contiene borradores SaaS y archivos SQL de cambios anteriores, pero no una historia completa y ordenada que reconstruya con certeza el esquema actual.
+- `supabase/migrations` contiene siete migraciones de hardening/seguridad del 27 de noviembre y varios borradores SaaS del 28 de noviembre. No contiene una migración inicial que cree desde cero todas las tablas y objetos base de SoundTeam, por lo que no reconstruye por sí sola el esquema actual.
 - Los borradores dependen de objetos ya existentes: `integrantes`, `servicios`, `repertorio`, `mensajes`, Auth, Storage, triggers, funciones, roles y policies.
 - El README todavía describe el vínculo antiguo por coincidencia de correo; no debe usarse como procedimiento de instalación del nuevo flujo.
 
-**Conclusión:** no es seguro ejecutar `supabase start` y aplicar los borradores esperando obtener una copia funcional. Primero hace falta un baseline fiel del esquema vigente.
+**Conclusión:** las migraciones históricas ayudan a documentar cambios, pero no son un baseline completo. No es seguro ejecutar `supabase start` y aplicar los borradores esperando obtener una copia funcional. Primero hace falta un baseline fiel del esquema vigente.
 
 ## Arquitectura del entorno
 

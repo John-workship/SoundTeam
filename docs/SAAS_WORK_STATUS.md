@@ -168,3 +168,18 @@ La migración de JSON no se automatizará a ciegas: los nombres ambiguos o sin c
 Se confirmó en App.js que el flujo actual aún lee nombres desde `voces`/`instrumentos`, calcula participación de chat por nombre salvo el caso de voz principal con `principal_user_id`, y concede edición de setlist/orden por catálogo instrumental y sede en el frontend. Esos permisos deben migrarse a comprobación de asignación concreta en servidor. App.js no se modificó.
 
 No se ejecutó SQL ni pruebas contra Supabase. No se modificó producción, Vercel, Auth, Storage, RLS existente, cron ni datos. Sin pagos ni servicios contratados.
+
+
+### Contratos RPC para asignaciones y chat
+
+Se añadió `docs/SAAS_ASSIGNMENT_RPC_V2_CONTRACT.md` (commit `ea55274`), con firmas propuestas para postular, retirar por ID, listar asignaciones, actualizar setlist y orden, y separar permisos de lectura/publicación/edición/eliminación/moderación del chat. Todas las mutaciones deben validar perfil seleccionado y permiso efectivo dentro de la misma transacción; el catálogo musical por sí solo no concede edición de un servicio.
+
+### Verificación de aislamiento de borradores
+
+Se consultó el contenido de los directorios en GitHub:
+- `supabase/drafts/migrations/`: 8 borradores SQL.
+- Los 8 terminan exactamente en `ROLLBACK;`.
+- `supabase/migrations/`: conserva únicamente las 7 migraciones históricas de hardening, sin borradores SaaS.
+- El script `scripts/check-saas-draft-isolation.sh` exige rama `saas-multiiglesia`, comprueba separación y terminación ROLLBACK. No se ejecutó localmente porque esta sesión no tiene checkout del repositorio; la comprobación anterior fue estática desde GitHub y no valida sintaxis SQL.
+
+La rama `saas-multiiglesia` quedó 105 commits adelante y 0 detrás de `soundteam-2.0` (40 archivos cambiados en la comparación consultada). No se fusionó ni desplegó.

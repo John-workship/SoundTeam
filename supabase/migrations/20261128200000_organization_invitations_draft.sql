@@ -248,6 +248,10 @@ declare
   v_inv public.organizacion_invitaciones%rowtype;
 begin
   if (select auth.uid()) is null then raise exception 'Debes iniciar sesión.'; end if;
+  if not (select public.soundteam_acceso_habilitado()) then
+    raise exception 'Debes cambiar tu contraseña temporal antes de continuar.';
+  end if;
+
   select * into v_inv
   from public.organizacion_invitaciones oi
   where oi.id = p_invitacion_id
@@ -295,8 +299,8 @@ grant execute on function public.soundteam_revocar_invitacion(uuid) to authentic
 -- * Add explicit authorization for organization status and invitation listing UI.
 -- * Test concurrent acceptances, expiry, revocation, wrong email, profile already claimed,
 --   and cross-tenant attempts in a disposable Supabase project.
--- * Review transaction behavior: raising an exception after marking expired rolls back
---   that state update; an expiry cleanup job or separate status projection is needed.
+-- * Expired invitations are rejected by acceptance; a separate cleanup task may
+--   update their display state without aborting the acceptance transaction.
 -- * Verify ON CONFLICT behavior and all constraints against the exact staging schema.
 
 rollback;

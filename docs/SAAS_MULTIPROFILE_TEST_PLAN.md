@@ -78,7 +78,7 @@ Este plan no cambia la aplicación, Supabase ni Vercel. El verificador SQL asoci
 
 ## Pruebas adicionales de integridad relacional
 
-Se añadió el borrador `supabase/migrations/20261128220000_tenant_relational_integrity_draft.sql` (commits `8bb43a0` y `7e8d7a9`). Antes de retirar su `ROLLBACK` en un entorno desechable, probar:
+Se añadió el borrador `supabase/drafts/migrations/20261128220000_tenant_relational_integrity_draft.sql` (commits `8bb43a0` y `7e8d7a9`). Antes de retirar su `ROLLBACK` en un entorno desechable, probar:
 
 1. Insertar una membresía con `organizacion_id` de Alfa y `integrante_id` de Beta: debe fallar por FK compuesta.
 2. Crear una invitación que mezcle organización y perfil: debe fallar.
@@ -95,7 +95,7 @@ Verificador adicional de solo lectura: `supabase/verification/20261128_tenant_in
 
 ## Pruebas de índices y vinculación de perfiles
 
-El borrador `supabase/migrations/20261128223000_multiprofile_unique_indexes_draft.sql` (commit `c4164d2`) describe el reemplazo de las restricciones globales actuales. En base desechable comprobar:
+El borrador `supabase/drafts/migrations/20261128223000_multiprofile_unique_indexes_draft.sql` (commit `c4164d2`) describe el reemplazo de las restricciones globales actuales. En base desechable comprobar:
 
 - La misma cuenta Auth puede estar vinculada a dos o más filas de `integrantes`, incluso dentro de una organización.
 - Un mismo perfil no puede vincularse a dos cuentas: aceptación concurrente debe serializarse y la segunda cuenta debe ser rechazada.

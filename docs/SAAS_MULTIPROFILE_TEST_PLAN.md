@@ -92,3 +92,16 @@ La migración de fundación también se endureció (commit `d8dfca2`): el backfi
 Estos SQL siguen siendo borradores con `ROLLBACK`; no se ejecutaron.
 
 Verificador adicional de solo lectura: `supabase/verification/20261128_tenant_integrity_readonly.sql` (commit `f3ea02a`). Debe ejecutarse únicamente después de instalar los objetos tenant en la base desechable. Devuelve diagnósticos de cobertura, memberships, sedes, mensajes, invitaciones, RLS y FKs compuestas; no modifica datos.
+
+## Pruebas de índices y vinculación de perfiles
+
+El borrador `supabase/migrations/20261128223000_multiprofile_unique_indexes_draft.sql` (commit `c4164d2`) describe el reemplazo de las restricciones globales actuales. En base desechable comprobar:
+
+- La misma cuenta Auth puede estar vinculada a dos o más filas de `integrantes`, incluso dentro de una organización.
+- Un mismo perfil no puede vincularse a dos cuentas: aceptación concurrente debe serializarse y la segunda cuenta debe ser rechazada.
+- El mismo correo de contacto puede repetirse en perfiles distintos, dentro de una organización o entre organizaciones.
+- La búsqueda de perfiles por email nunca concede acceso ni vincula filas automáticamente.
+- La consulta de membresías devuelve únicamente perfiles asociados a `auth.uid()`.
+- El flujo antiguo `claim_soundteam_profile()` no debe ejecutarse después de retirar el índice único global, porque puede vincular masivamente perfiles con el mismo correo.
+
+La migración de índices solo puede formar parte de una liberación coordinada después de que el nuevo login, selector, trigger y RPC estén implementados. No aplicar por separado.

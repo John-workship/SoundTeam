@@ -1,0 +1,126 @@
+-- SoundTeam SaaS: foundation for organization isolation
+-- DRAFT ONLY. Do not apply to production until client/RLS/RPC changes and rollback plan are reviewed.
+-- This migration intentionally does not create plans, subscriptions, invoices, payment methods or payment integrations.
+
+begin;
+
+create table if not exists public.organizaciones (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  slug text not null unique,
+  estado text not null default 'activa' check (estado in ('activa','suspendida','archivada')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.sedes (
+  id uuid primary key default gen_random_uuid(),
+  organizacion_id uuid not null references public.organizaciones(id) on delete restrict,
+  clave text not null,
+  nombre text not null,
+  activa boolean not null default true,
+  created_at timestamptz not null default now(),
+  constraint sedes_org_clave_unique unique (organizacion_id, clave),
+  constraint sedes_org_id_id_unique unique (organizacion_id, id)
+);
+
+create table if not exists public.organizacion_miembros (
+  id uuid primary key default gen_random_uuid(),
+  organizacion_id uuid not null references public.organizaciones(id) on delete restrict,
+  auth_user_id uuid not null references auth.users(id) on delete cascade,
+  integrante_id bigint not null references public.integrantes(id) on delete restrict,
+  rol text not null default 'miembro' check (rol in ('propietario','admin','lider','miembro')),
+  estado text not null default 'activo' check (estado in ('activo','invitado','suspendido')),
+  created_at timestamptz not null default now(),
+  constraint organizacion_miembros_perfil_unique unique (organizacion_id, integrante_id)
+);
+
+create index if not exists organizacion_miembros_user_org_idx
+  on public.organizacion_miembros (auth_user_id, organizacion_id)
+  where estado = 'activo';
+
+create index if not exists organizacion_miembros_org_role_idx
+  on public.organizacion_miembros (organizacion_id, rol, estado);
+
+create table if not exists public.administradores_plataforma (
+  auth_user_id uuid primary key references auth.users(id) on delete restrict,
+  activo boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.integrantes add column if not exists organizacion_id uuid;
+alter table public.servicios add column if not exists organizacion_id uuid;
+alter table public.repertorio add column if not exists organizacion_id uuid;
+alter table public.mensajes add column if not exists organizacion_id uuid;
+
+-- The existing church is migrated as one tenant. Existing IDs and sede labels are preserved.
+insert into public.organizaciones (nombre, slug)
+values ('IPUC M3', 'ipuc-m3')
+on conflict (slug) do update set nombre = excluded.nombre;
+
+-- Preserve every currently represented sede key, including unusual values such as 'principal'.
+insert into public.sedes (organizacion_id, clave, nombre)
+select o.id, x.clave, x.clave
+from public.organizaciones o
+cross join (
+  select sede_id as clave from public.integrantes where sede_id is not null
+  union
+  select sede_id from public.servicios where sede_id is not null
+  union
+  select sede_id from public.repertorio where sede_id is not null
+) x
+where o.slug = 'ipuc-m3'
+on conflict (organizacion_id, clave) do nothing;
+
+update public.integrantes i
+set organizacion_id = o.id
+from public.organizaciones o
+where o.slug = 'ipuc-m3' and i.organizacion_id is null;
+
+update public.servicios s
+set organizacion_id = o.id
+from public.organizaciones o
+where o.slug = 'ipuc-m3' and s.organizacion_id is null;
+
+update public.repertorio r
+set organizacion_id = o.id
+from public.organizaciones o
+where o.slug = 'ipuc-m3' and r.organizacion_id is null;
+
+-- Messages inherit tenant ownership from their parent service.
+update public.mensajes m
+set organizacion_id = s.organizacion_id
+from public.servicios s
+where m.servicio_id = s.id
+  and m.organizacion_id is null;
+
+-- Only create memberships for profiles already linked to a real Auth user.
+insert into public.organizacion_miembros
+  (organizacion_id, auth_user_id, integrante_id, rol, estado)
+select i.organizacion_id,
+       i.user_id,
+       i.id,
+       case
+         when lower(coalesce(i.rol_acceso,'')) in ('admin','administrador') then 'admin'
+         when lower(coalesce(i.rol_acceso,'')) in ('lider','líder') then 'lider'
+         else 'miembro'
+       end,
+       'activo'
+from public.integrantes i
+where i.organizacion_id is not null
+  and i.user_id is not null
+on conflict (organizacion_id, integrante_id) do update
+set auth_user_id = excluded.auth_user_id,
+    rol = excluded.rol,
+    estado = 'activo';
+
+-- Indexes aid tenant-scoped reads; they do not replace RLS.
+create index if not exists integrantes_org_sede_idx
+  on public.integrantes (organizacion_id, sede_id);
+create index if not exists servicios_org_sede_fecha_idx
+  on public.servicios (organizacion_id, sede_id, fecha);
+create index if not exists repertorio_org_sede_idx
+  on public.repertorio (organizacion_id, sede_id);
+create index if not exists mensajes_org_servicio_idx
+  on public.mensajes (organizacion_id, servicio_id);
+
+commit;

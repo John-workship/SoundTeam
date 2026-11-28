@@ -15,7 +15,7 @@
 - Storage `avatars`: políticas actuales por carpeta del usuario.
 
 ### Tablas adicionales/legadas
-También existen `Integrantes` (I mayúscula), `usuarios`, `teams`, `team_members`, `events`, `songs`, `setlists` y `assignments`. No se deben borrar ni migrar automáticamente: primero hay que demostrar si están en uso y qué aplicación las utiliza.
+También existen `Integrantes` (con I mayúscula), `usuarios`, `teams`, `team_members`, `events`, `songs`, `setlists` y `assignments`. No se deben borrar ni migrar automáticamente: primero hay que demostrar si están en uso y qué aplicación las utiliza.
 
 ### Volumen actual observado
 - `integrantes`: 4 en `general`, 1 en `norte`.
@@ -34,6 +34,19 @@ La sede `principal` requiere revisión explícita; no asumir que equivale a `gen
 5. `soundteam_mantener_servicios_meses()` genera servicios para cuatro sedes codificadas y elimina servicios antiguos. Para SaaS debe generar por organización y respetar la retención de datos; no se debe reutilizar sin rediseño.
 6. Los mensajes heredan el contexto de seguridad del servicio relacionado. El acceso debe comprobar organización y servicio, no solo el ID del servicio y la sede.
 7. El bucket `avatars` usa rutas ligadas al usuario. Se debe conservar la compatibilidad de las rutas existentes al introducir organización, sin hacer públicos los archivos.
+
+
+### Restricciones e índices que condicionan el multiiglesia
+- `integrantes_email_key` impone email único global.
+- `integrantes_user_id_unique` impone un solo perfil por usuario autenticado.
+- `idx_integrantes_sede`, `idx_servicios_sede`, `idx_servicios_sede_fecha` y `idx_repertorio_sede` indexan sede sin organización.
+- Para multiiglesia habrá que sustituir la unicidad global por reglas compuestas (por ejemplo, organización + correo, según el flujo de invitación) y permitir varias membresías por usuario. No eliminar esos índices hasta tener el modelo y las consultas nuevas listos.
+
+### Triggers, Storage y automatización
+- Trigger `soundteam_proteger_integrantes` controla altas y cambios de perfiles.
+- Trigger `soundteam_bloquear_servicio_clave_temporal` bloquea operaciones mientras haya contraseña temporal.
+- `avatars` tiene cuatro policies owner-only sobre `storage.objects`; la ruta actual empieza por el UUID del usuario.
+- Job activo `soundteam-generar-servicios` ejecuta diariamente `soundteam_mantener_servicios_meses()` a las 05:00 UTC. Su función elimina servicios anteriores al mes actual y genera martes, jueves, sábados y domingos para cuatro sedes codificadas. Es una dependencia crítica que debe cambiarse antes de permitir organizaciones nuevas.
 
 ## 3. Modelo objetivo propuesto
 

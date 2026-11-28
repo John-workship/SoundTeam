@@ -79,3 +79,11 @@ Hallazgos:
 - El trigger `soundteam_proteger_integrantes` bloquea cambios directos de usuario/rol/sede/PIN, pero permite operaciones completas cuando `current_user` es postgres o service_role. Las RPC SECURITY DEFINER privilegiadas deben validar cada condición internamente.
 - `soundteam_acceso_habilitado()` combina metadata de cambio de contraseña y tabla de claves temporales; se debe conservar.
 - `soundteam_mantener_servicios_meses()` elimina globalmente servicios anteriores al mes actual y genera fechas para cuatro sedes fijas. No es multi-tenant; debe rediseñarse con retención histórica.
+
+## Protección contra ejecución accidental de borradores
+
+Se movieron los siete SQL SaaS no aprobados de `supabase/migrations/` a `supabase/drafts/migrations/` y se añadió `supabase/drafts/README.md` (commit `b79067d`). Esto evita que Supabase CLI los tome como migraciones automáticas al trabajar con el directorio estándar.
+
+Las siete migraciones históricas de hardening del 27 de noviembre permanecen en `supabase/migrations/`. No se cambió su contenido.
+
+Esta separación es una protección importante: el directorio `supabase/migrations/` debe contener únicamente migraciones aprobadas y ordenadas. Los borradores siguen versionados, pero fuera del ejecutor automático.

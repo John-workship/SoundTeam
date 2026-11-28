@@ -25,6 +25,11 @@ alter table public.organizacion_invitaciones
   references public.integrantes (organizacion_id, id)
   on delete restrict;
 
+-- The current database has mensajes_servicio_id_fkey with ON DELETE CASCADE.
+-- Replace it so deleting a service detaches messages instead of deleting history.
+alter table public.mensajes
+  drop constraint if exists mensajes_servicio_id_fkey;
+
 alter table public.mensajes
   add constraint mensajes_servicio_tenant_fk
   foreign key (organizacion_id, servicio_id)

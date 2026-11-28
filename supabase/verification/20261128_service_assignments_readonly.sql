@@ -52,7 +52,7 @@ select a.id, a.integrante_id, a.rol, i.roles_musicales
 from public.servicio_asignaciones a
 join public.integrantes i
   on i.id = a.integrante_id and i.organizacion_id = a.organizacion_id
-where not coalesce(i.roles_musicales, '[]'::jsonb) ? a.rol;
+where not (coalesce(i.roles_musicales, '[]'::jsonb) ? a.rol);
 
 -- 7) Table RLS and grants. RLS must be enabled; anon/authenticated must not
 -- receive direct table access until explicit policies and RPC are approved.

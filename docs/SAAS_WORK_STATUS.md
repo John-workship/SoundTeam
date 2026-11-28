@@ -255,3 +255,22 @@ Bloqueos añadidos:
 5. El backfill de asignaciones requiere reporte de ambigüedades y revisión manual; no resolver por nombre.
 
 Estado sigue siendo documental/estático. No se ejecutó SQL, pruebas locales ni despliegues. App.js sigue intacto. Producción y Supabase remoto siguen intactos. Sin pagos, dependencias o servicios nuevos.
+
+
+## Auditoría integrada RLS/RPC/triggers/ACL — 2026-11-28
+
+Se añadió `docs/SAAS_INTEGRATED_RLS_RPC_ACL_AUDIT.md`, consolidando las matrices y revisiones de RLS, autorización multiperfil, RPC, triggers, invitaciones, asignaciones, chat, Storage y funciones SECURITY DEFINER.
+
+El dictamen sigue siendo **no apto para migración SaaS** hasta resolver los bloqueadores:
+- autorización tenant-aware en cada policy y RPC;
+- perfil actor explícito sin sumar permisos entre perfiles;
+- invitaciones sin bypass ordinario de administrador de plataforma;
+- asignaciones y participación por IDs, no nombres;
+- permisos de setlist/orden ligados a asignación efectiva del servicio;
+- auditoría por función de owner, ACL, exposición, dependencias y search_path;
+- prueba local del trigger histórico y aceptación de invitaciones;
+- baseline reproducible y suite de aislamiento/concurrencia.
+
+El nuevo documento incluye secuencia de liberación, matriz mínima de pruebas y checklist de ACL/SECURITY DEFINER. Es auditoría estática, no certificación de compilación o ejecución.
+
+No se ejecutó SQL. No se modificó producción, Supabase remoto, Auth, Storage, RLS, cron, App.js ni Vercel. No se fusionó ni desplegó. Costo incremental: $0; sin pagos ni servicios nuevos.

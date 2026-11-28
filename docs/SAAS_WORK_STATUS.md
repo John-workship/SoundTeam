@@ -182,4 +182,4 @@ Se consultó el contenido de los directorios en GitHub:
 - `supabase/migrations/`: conserva únicamente las 7 migraciones históricas de hardening, sin borradores SaaS.
 - El script `scripts/check-saas-draft-isolation.sh` exige rama `saas-multiiglesia`, comprueba separación y terminación ROLLBACK. No se ejecutó localmente porque esta sesión no tiene checkout del repositorio; la comprobación anterior fue estática desde GitHub y no valida sintaxis SQL.
 
-La rama `saas-multiiglesia` quedó 106 commits adelante y 0 detrás de `soundteam-2.0` (41 archivos cambiados en la comparación consultada). No se fusionó ni desplegó.
+La rama `saas-multiiglesia` permanece separada de `soundteam-2.0`; consultar la comparación de GitHub para el conteo actualizado. No se fusionó ni desplegó.

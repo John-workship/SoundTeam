@@ -55,7 +55,7 @@ El diseño SaaS multiorganización, el modelo de perfiles múltiples, el flujo d
 
 ## Comparación de ramas
 
-La comparación GitHub entre `soundteam-2.0` y `saas-multiiglesia` indicó que la rama SaaS está 47 commits adelante y 0 detrás en el momento de la revisión. Los cambios SaaS de esta tanda están contenidos en la rama de desarrollo. Esto no implica que exista un despliegue ni una aprobación para fusionar.
+La comparación GitHub entre `soundteam-2.0` y `saas-multiiglesia` indicó que la rama SaaS está 79 commits adelante y 0 detrás en el momento de la revisión. Los cambios SaaS de esta tanda están contenidos en la rama de desarrollo. Esto no implica que exista un despliegue ni una aprobación para fusionar.
 
 ## Nueva verificación de esquema de solo lectura
 
@@ -87,3 +87,7 @@ Se movieron los siete SQL SaaS no aprobados de `supabase/migrations/` a `supabas
 Las siete migraciones históricas de hardening del 27 de noviembre permanecen en `supabase/migrations/`. No se cambió su contenido.
 
 Esta separación es una protección importante: el directorio `supabase/migrations/` debe contener únicamente migraciones aprobadas y ordenadas. Los borradores siguen versionados, pero fuera del ejecutor automático.
+
+## Protección del ejecutor de migraciones
+
+La comparación actual con `soundteam-2.0` confirma 79 commits adelante y 0 detrás. Los borradores SaaS están en `supabase/drafts/migrations/`; el directorio estándar conserva únicamente las siete migraciones históricas del 27 de noviembre. No se ha fusionado ni desplegado esta rama.

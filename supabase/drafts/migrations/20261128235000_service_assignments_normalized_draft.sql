@@ -39,6 +39,7 @@ create index if not exists servicio_asignaciones_servicio_idx
   on public.servicio_asignaciones (organizacion_id, servicio_id, rol);
 
 alter table public.servicio_asignaciones enable row level security;
+revoke all on table public.servicio_asignaciones from public, anon, authenticated;
 
 -- No client grants or policies are added in this draft.
 -- The table is deliberately inaccessible until tenant-aware RPC and RLS

@@ -69,3 +69,13 @@ Confirmaciones adicionales:
 - El cron activo `soundteam-generar-servicios` corre a las 05:00 UTC y ejecuta `soundteam_mantener_servicios_meses()`.
 
 El borrador de integridad tenant se actualizó para eliminar la FK en cascada existente antes de añadir la FK compuesta con `ON DELETE SET NULL (servicio_id)`. Sigue siendo un borrador con `ROLLBACK`.
+
+## Revisión adicional de funciones reales
+
+Se consultaron definiciones de funciones en producción en modo lectura, redactando UUID y correo del administrador global. Addendum: `docs/SAAS_PRODUCTION_FUNCTIONS_READONLY_ADDENDUM.md` (commit `592d741`).
+
+Hallazgos:
+- `claim_soundteam_profile()` vincula todas las filas con correo coincidente; no es apta para perfiles múltiples.
+- El trigger `soundteam_proteger_integrantes` bloquea cambios directos de usuario/rol/sede/PIN, pero permite operaciones completas cuando `current_user` es postgres o service_role. Las RPC SECURITY DEFINER privilegiadas deben validar cada condición internamente.
+- `soundteam_acceso_habilitado()` combina metadata de cambio de contraseña y tabla de claves temporales; se debe conservar.
+- `soundteam_mantener_servicios_meses()` elimina globalmente servicios anteriores al mes actual y genera fechas para cuatro sedes fijas. No es multi-tenant; debe rediseñarse con retención histórica.

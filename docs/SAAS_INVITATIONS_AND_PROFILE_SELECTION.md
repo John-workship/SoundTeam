@@ -20,7 +20,7 @@ Al entrar, el usuario selecciona la combinación organización + perfil con la q
 
 Campos funcionales mínimos de la membresía:
 `id, organizacion_id, auth_user_id, integrante_id, estado, created_at, updated_at`.
-Estados previstos: `activo`, `suspendido`, `revocado`.
+Estados previstos según el esquema actual: `activo`, `invitado`, `suspendido`. La revocación de acceso se representa como `suspendido`; no agregar un nuevo estado sin migración coordinada.
 La membresía debe coincidir con el `user_id` del perfil y la organización del recurso. No basta con que coincida el correo.
 
 ## 3. Flujo de invitación
@@ -58,7 +58,7 @@ Nombre: `organizacion_invitaciones`.
 Campos funcionales:
 - `id` UUID.
 - `organizacion_id` UUID, obligatorio.
-- `integrante_id` UUID, obligatorio.
+- `integrante_id` bigint, obligatorio (el ID actual de `integrantes` es bigint).
 - `email_normalizado` text, obligatorio.
 - `token_hash` text, obligatorio y único.
 - `estado` text: `pendiente`, `aceptada`, `revocada`, `vencida`.
@@ -137,7 +137,7 @@ Los nombres exactos de roles deben mapearse a los valores existentes de la base 
 - Un token vencido, revocado, incorrecto o ya consumido falla.
 - Dos solicitudes simultáneas de aceptación producen una sola membresía.
 - Un correo distinto al destinatario no puede aceptar la invitación.
-- Revocar una membresía elimina el acceso sin afectar otros perfiles del mismo usuario.
+- Suspender una membresía elimina el acceso sin afectar otros perfiles del mismo usuario.
 - Chat, servicios, repertorio, avatares y Storage mantienen aislamiento por organización.
 
 ## 9. Límites de esta entrega

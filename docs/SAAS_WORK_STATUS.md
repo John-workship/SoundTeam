@@ -95,3 +95,7 @@ La comparación actual con `soundteam-2.0` confirma 79 commits adelante y 0 detr
 ## Fundación tenant cerrada por defecto
 
 Se endureció el borrador de fundación (commit `95ae18b`): las cuatro tablas nuevas habilitan RLS desde su creación y revocan privilegios directos a `anon` y `authenticated`. Quedan accesibles únicamente por funciones privilegiadas revisadas hasta que se definan policies específicas. No se deben crear organizaciones adicionales mientras las policies de las tablas actuales sigan siendo sede-only.
+
+## Protección adicional
+
+Se añadió `scripts/check-saas-draft-isolation.sh` (commit `a1d3eed`). Ejecutado desde el repositorio con `bash scripts/check-saas-draft-isolation.sh`, verifica que la rama sea `saas-multiiglesia`, que no haya SQL draft dentro de `supabase/migrations/` y que los borradores permanezcan aislados. Es una comprobación estática; no ejecuta SQL ni contacta Supabase.

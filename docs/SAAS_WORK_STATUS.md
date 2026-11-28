@@ -314,3 +314,19 @@ Se añadió `docs/SAAS_SECURITY_DEFINER_OWNER_ACL_AUDIT.md`. La revisión confir
 Se documentaron los requisitos para auditar propietario real, rol privilegiado/rolbypassrls, ACL efectiva, USAGE de esquema, exposición PostgREST, dependencias y llamadas desde policies/RPC. Se agregó `supabase/verification/20261128_security_definer_acl_readonly.sql`, consulta SELECT de catálogos para ejecutar únicamente en un entorno de inspección autorizado; no contiene GRANT/REVOKE ni cambios.
 
 No se alteraron los borradores SQL ni se ejecutó la consulta. No se modificó producción, Supabase remoto, Auth, Storage, RLS, cron, App.js ni Vercel. Sin pagos ni servicios nuevos.
+
+
+## Auditoría específica de invitaciones — 2026-11-28
+
+Se añadió `docs/SAAS_INVITATIONS_INTEGRITY_AUDIT.md` tras revisar directamente el SQL del flujo de invitaciones. Además de los bloqueos ya registrados, se encontraron:
+- constraints que permiten metadatos parciales de aceptación/revocación;
+- falta de registro del perfil actor (solo se guarda Auth UUID);
+- falta comprobar que el UPDATE de vinculación afectó exactamente una fila;
+- falta revocar explícitamente privilegios directos de la tabla interna;
+- política del correo destinatario separada del email del perfil aún no definida;
+- canal de entrega del token todavía no diseñado;
+- autorización de crear/revocar invitaciones aún agrega perfiles y no exige actor explícito.
+
+Se conservaron los controles positivos de token aleatorio/hash, email confirmado, locks y consumo transaccional. No se modificó el draft.
+
+No se ejecutó SQL ni pruebas. Producción y Supabase remoto sin cambios; App.js y Vercel intactos. Sin pagos ni servicios nuevos.

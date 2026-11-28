@@ -47,6 +47,17 @@ create table if not exists public.administradores_plataforma (
   created_at timestamptz not null default now()
 );
 
+-- Fail closed until tenant-aware policies and reviewed RPCs are installed.
+-- No direct API role receives table privileges in this foundation phase.
+alter table public.organizaciones enable row level security;
+alter table public.sedes enable row level security;
+alter table public.organizacion_miembros enable row level security;
+alter table public.administradores_plataforma enable row level security;
+
+revoke all on table public.organizaciones, public.sedes,
+  public.organizacion_miembros, public.administradores_plataforma
+from anon, authenticated;
+
 alter table public.integrantes add column if not exists organizacion_id uuid;
 alter table public.servicios add column if not exists organizacion_id uuid;
 alter table public.repertorio add column if not exists organizacion_id uuid;

@@ -108,10 +108,10 @@ select i.organizacion_id,
 from public.integrantes i
 where i.organizacion_id is not null
   and i.user_id is not null
-on conflict (organizacion_id, integrante_id) do update
-set auth_user_id = excluded.auth_user_id,
-    rol = excluded.rol,
-    estado = 'activo';
+on conflict (organizacion_id, integrante_id) do nothing;
+
+-- Do not silently transfer an existing membership to another Auth account.
+-- Any conflict must be inspected and reconciled explicitly before proceeding.
 
 -- Indexes aid tenant-scoped reads; they do not replace RLS.
 create index if not exists integrantes_org_sede_idx

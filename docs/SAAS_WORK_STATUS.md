@@ -305,3 +305,12 @@ Se añadió `docs/SAAS_RLS_IMPLEMENTATION_GAP.md`. Se confirmó que la matriz RL
 Esto significa que el aislamiento RLS multiiglesia aún no está implementado. Se documentó el estado por tabla, los riesgos de conservar policies sede-only, los requisitos de una migración RLS específica y las pruebas negativas necesarias. Las policies históricas no se tocaron.
 
 No se ejecutó SQL ni pruebas locales. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel permanecen sin cambios. Sin pagos ni servicios nuevos.
+
+
+## SECURITY DEFINER, propietarios y ACL — 2026-11-28
+
+Se añadió `docs/SAAS_SECURITY_DEFINER_OWNER_ACL_AUDIT.md`. La revisión confirma que `search_path = ''` es positivo, pero no basta: varios helpers SECURITY DEFINER de los drafts siguen en `public`, reciben EXECUTE de `authenticated` y no validan perfil actor explícito. También se mantiene el bypass de administrador de plataforma en autorización ordinaria y el resolver de perfil único.
+
+Se documentaron los requisitos para auditar propietario real, rol privilegiado/rolbypassrls, ACL efectiva, USAGE de esquema, exposición PostgREST, dependencias y llamadas desde policies/RPC. Se agregó `supabase/verification/20261128_security_definer_acl_readonly.sql`, consulta SELECT de catálogos para ejecutar únicamente en un entorno de inspección autorizado; no contiene GRANT/REVOKE ni cambios.
+
+No se alteraron los borradores SQL ni se ejecutó la consulta. No se modificó producción, Supabase remoto, Auth, Storage, RLS, cron, App.js ni Vercel. Sin pagos ni servicios nuevos.

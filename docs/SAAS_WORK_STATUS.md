@@ -104,3 +104,29 @@ Se añadió `scripts/check-saas-draft-isolation.sh` (commit `a1d3eed`). Ejecutad
 
 El SQL de fundación tenant también termina ahora en `ROLLBACK` (commit `c596706`). Se verificó que los siete archivos en `supabase/drafts/migrations/` terminan en `ROLLBACK`; ninguno puede persistir cambios al ejecutarse como bloque de revisión sin retirar explícitamente esa protección.
 El script también comprueba que cada borrador SQL termina en `ROLLBACK`; se corrigió la normalización de fin de línea y quedó actualizado en el commit `63bd994`.
+
+
+## Revisión estática adicional: perfil seleccionado y costo cero
+
+Se añadió `docs/SAAS_AUTHORIZATION_PROFILE_REVIEW_2.md` (commit `ba39bb9`).
+
+Bloqueadores detectados:
+- Los helpers públicos `soundteam_puede_ver_sede` y `soundteam_puede_gestionar_sede` agregan permisos de todas las membresías activas del usuario y no respetan el perfil seleccionado. Una cuenta con dos perfiles podría heredar el alcance del perfil más privilegiado.
+- Los helpers públicos de membresía/sede no aplican por sí mismos `soundteam_acceso_habilitado()`; el control de contraseña temporal debe existir en cada punto de entrada de datos.
+- La lógica `SECURITY DEFINER` en `public` expone más superficie de RPC de la necesaria. La lógica interna debe quedar en `private` y los wrappers públicos deben ser mínimos.
+- La aceptación de invitaciones y la eliminación de índices globales siguen condicionadas a migrar primero login, selector, RPC y trigger.
+
+No se corrigieron automáticamente estos borradores porque sus firmas están conectadas con policies y RPC aún no ejecutadas; cambiarlas sin baseline local podría crear una falsa sensación de seguridad.
+
+## Política operativa de costo cero
+
+Se confirma como restricción del proyecto:
+- No contratar planes, add-ons ni servicios externos.
+- No crear proyectos Supabase remotos adicionales.
+- No añadir correo transaccional, monitoreo ni almacenamiento de pago.
+- No habilitar pagos, checkout, suscripciones o trial que requiera tarjeta.
+- Priorizar pruebas locales con Docker/Supabase CLI.
+- Si un límite gratuito impide una función, se limita o aplaza; nunca se activa un cobro automático.
+- No prometer capacidad ilimitada: los límites gratuitos se deben medir y revisar antes de admitir más organizaciones.
+
+Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel permanecen sin cambios por esta revisión.

@@ -35,3 +35,14 @@ Archivo SQL:
 
 ## Seguridad y ejecución
 No se ha ejecutado SQL en ningún entorno. No se ha cambiado Supabase ni producción. Este archivo no debe aplicarse hasta resolver todos los bloqueadores, preparar staging desechable y completar pruebas de aceptación, revocación, expiración, correo incorrecto, doble consumo y aislamiento entre organizaciones.
+
+## Transición de autenticación
+
+Se añadió `docs/SAAS_AUTH_TRANSITION_PLAN.md` (commit `f83f81eeb24c9128066089bf766aed3b9888b7f9`). El plan documenta el flujo actual de `App.js` y el orden seguro para sustituir el claim automático por correo y el supuesto de perfil único. Confirma que el control de contraseña temporal debe mantenerse antes de aceptar invitaciones o seleccionar perfiles.
+
+Hallazgos del frontend confirmados:
+- `verificarSesionActiva()` ejecuta `claim_soundteam_profile()` después de validar la contraseña temporal.
+- Después consulta `integrantes` por `user_id` con `maybeSingle()`; esto debe cambiar para soportar varios perfiles.
+- El cambio debe hacerse coordinado con RPC de membresías y autorización, no como parche aislado del login.
+
+No se modificó `App.js`, no se ejecutó SQL y no se alteró Supabase ni producción.

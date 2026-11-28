@@ -296,3 +296,12 @@ Quedaron registrados 12 defectos/requisitos concretos:
 Se conservaron los borradores sin cambios; no se intentó corregir firmas ni ACL a ciegas sin baseline local. Los ocho drafts continúan aislados y con ROLLBACK.
 
 No se ejecutó SQL ni pruebas locales. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.
+
+
+## Brecha de implementación RLS — 2026-11-28
+
+Se añadió `docs/SAAS_RLS_IMPLEMENTATION_GAP.md`. Se confirmó que la matriz RLS existente es diseño, no implementación: ninguno de los ocho borradores contiene el reemplazo completo de policies para integrantes, servicios, repertorio y mensajes. El borrador de helpers incluso deja explícitamente las policies fuera de su alcance.
+
+Esto significa que el aislamiento RLS multiiglesia aún no está implementado. Se documentó el estado por tabla, los riesgos de conservar policies sede-only, los requisitos de una migración RLS específica y las pruebas negativas necesarias. Las policies históricas no se tocaron.
+
+No se ejecutó SQL ni pruebas locales. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel permanecen sin cambios. Sin pagos ni servicios nuevos.

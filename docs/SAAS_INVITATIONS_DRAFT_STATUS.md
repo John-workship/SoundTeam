@@ -46,3 +46,9 @@ Hallazgos del frontend confirmados:
 - El cambio debe hacerse coordinado con RPC de membresías y autorización, no como parche aislado del login.
 
 No se modificó `App.js`, no se ejecutó SQL y no se alteró Supabase ni producción.
+
+## Corrección del vencimiento de invitaciones
+
+En el borrador `20261128200000_organization_invitations_draft.sql` se corrigió el bloque de expiración (commit `5e63ebb59c794862a60df0b29227242151b29c41`): ya no intenta actualizar `estado='vencida'` y lanzar una excepción en la misma transacción. Esa escritura se revertía al abortar la RPC. Ahora la RPC rechaza el token vencido y deja la limpieza del estado a un proceso separado.
+
+Pendiente: definir y probar el proceso de limpieza (por ejemplo, tarea local/cron futuro), verificar restricciones de estado y revisar aceptación concurrente en base desechable. El borrador sigue sin ejecutarse.

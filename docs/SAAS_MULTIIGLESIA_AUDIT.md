@@ -97,3 +97,19 @@ La sede `principal` requiere revisión explícita; no asumir que equivale a `gen
 - Verificar si las tablas legadas están referenciadas por alguna app o función.
 
 **Conclusión:** la primera entrega técnica debe ser una migración de aislamiento por organización compatible con la aplicación actual, no una reescritura ni una activación prematura de planes y pagos.
+
+
+## 7. Dependencias confirmadas en el cliente (App.js)
+
+Revisado el archivo de la rama `saas-multiiglesia` (3.671 líneas):
+
+- Estado global de contexto: `sedeIdSeleccionada` inicia en `general`; todavía no existe estado de organización activa.
+- Login: ejecuta `claim_soundteam_profile()`, consulta `integrantes` por `user_id` y termina en `maybeSingle()`. Luego establece una sola sede y rol.
+- Cargas principales: `servicios` y `repertorio` filtran por `sede_id`; los chats cargan servicios y mensajes por `servicio_id`.
+- Operaciones de escritura: altas/ediciones/borrados directos de integrantes, servicios, repertorio y mensajes, además de RPC para asignaciones, setlist y orden de bloques.
+- Storage: subida y URL firmada de avatar usan el bucket `avatars`.
+
+### Implicación para la adaptación
+La migración de cliente debe introducir contexto `organizacionActiva` y membresías disponibles. Todas las consultas directas deberán filtrar por organización además de sede cuando corresponda; las RPC deberán recibir o resolver el contexto desde una membresía verificada en servidor. El cliente no puede decidir el tenant por un ID libre.
+
+No conviene cambiar todas las consultas en un solo commit: primero se adapta el modelo y el flujo de selección, luego se migran lecturas, después escrituras y finalmente los permisos avanzados, probando cada grupo.

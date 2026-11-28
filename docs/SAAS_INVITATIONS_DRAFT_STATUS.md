@@ -52,3 +52,9 @@ No se modificó `App.js`, no se ejecutó SQL y no se alteró Supabase ni producc
 En el borrador `20261128200000_organization_invitations_draft.sql` se corrigió el bloque de expiración (commit `5e63ebb59c794862a60df0b29227242151b29c41`): ya no intenta actualizar `estado='vencida'` y lanzar una excepción en la misma transacción. Esa escritura se revertía al abortar la RPC. Ahora la RPC rechaza el token vencido y deja la limpieza del estado a un proceso separado.
 
 Pendiente: definir y probar el proceso de limpieza (por ejemplo, tarea local/cron futuro), verificar restricciones de estado y revisar aceptación concurrente en base desechable. El borrador sigue sin ejecutarse.
+
+## Verificación de correo confirmado
+
+Se endureció `soundteam_aceptar_invitacion(text)` (commit `87057e0e7db5c5a4fc64263f6c3792147b4c462f`): ya no confía únicamente en el claim `email` del JWT. Obtiene el correo desde `auth.users` para el usuario de la sesión y exige `email_confirmed_at IS NOT NULL` antes de comparar con el destino de la invitación.
+
+Pendiente de validar en base desechable: propietario/privilegios de la función SECURITY DEFINER para leer `auth.users`, y comportamiento con cuentas sin correo confirmado. No se ejecutó SQL.

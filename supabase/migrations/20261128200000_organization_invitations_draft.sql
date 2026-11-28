@@ -148,8 +148,17 @@ begin
     raise exception 'Debes cambiar tu contraseña temporal antes de continuar.';
   end if;
 
-  v_email := lower(btrim(coalesce((select auth.jwt()->>'email'), '')));
-  if v_email = '' then raise exception 'La cuenta no tiene un correo verificado disponible.'; end if;
+  -- No confiar únicamente en el claim email del JWT: confirmar en Auth
+  -- que la dirección de esta cuenta tiene email_confirmed_at.
+  select lower(btrim(u.email)) into v_email
+  from auth.users u
+  where u.id = v_user
+    and u.email_confirmed_at is not null;
+
+  if v_email is null or v_email = '' then
+    raise exception 'Debes confirmar el correo de tu cuenta antes de aceptar la invitación.';
+  end if;
+
   if nullif(p_token, '') is null or length(p_token) > 256 then
     raise exception 'Invitación no válida.';
   end if;
@@ -278,10 +287,10 @@ grant execute on function public.soundteam_aceptar_invitacion(text) to authentic
 grant execute on function public.soundteam_revocar_invitacion(uuid) to authenticated;
 
 -- REVIEW BLOCKERS before any execution:
--- * Verify pgcrypto schema/functions and auth.jwt() availability.
+-- * Verify pgcrypto schema/functions and Auth users visibility for the function owner.
 -- * Verify role values and current trigger behavior for integrantes.user_id updates.
 -- * Resolve global UNIQUE(user_id) before testing multiple profiles per account.
--- * Confirm whether email confirmation is required by the product's Auth settings.
+-- * Acceptance explicitly requires auth.users.email_confirmed_at to be non-null.
 -- * Add an audited trusted email-delivery mechanism; do not log or persist raw token.
 -- * Add explicit authorization for organization status and invitation listing UI.
 -- * Test concurrent acceptances, expiry, revocation, wrong email, profile already claimed,

@@ -103,3 +103,4 @@ Se añadió `scripts/check-saas-draft-isolation.sh` (commit `a1d3eed`). Ejecutad
 ## Seguridad adicional de borradores
 
 El SQL de fundación tenant también termina ahora en `ROLLBACK` (commit `c596706`). Se verificó que los siete archivos en `supabase/drafts/migrations/` terminan en `ROLLBACK`; ninguno puede persistir cambios al ejecutarse como bloque de revisión sin retirar explícitamente esa protección.
+El script también comprueba que cada borrador SQL termina en `ROLLBACK`; se corrigió la normalización de fin de línea y quedó actualizado en el commit `63bd994`.

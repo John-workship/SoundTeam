@@ -3,7 +3,7 @@
 Estado: **documentado en rama de desarrollo; no ejecutado**.
 
 Archivo SQL:
-`supabase/migrations/20261128200000_organization_invitations_draft.sql`
+`supabase/drafts/migrations/20261128200000_organization_invitations_draft.sql`
 
 ## Incluye
 - Tabla `organizacion_invitaciones` con hash único del token, vencimiento y auditoría.

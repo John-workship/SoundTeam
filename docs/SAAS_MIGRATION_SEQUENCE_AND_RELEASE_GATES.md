@@ -128,3 +128,9 @@ No se habilitan pagos, suscripciones ni pasarelas en estas fases.
 - Los borradores SQL permanecen sin ejecutar.
 - App.js no se ha modificado para el selector.
 - Producción, Supabase remoto y Vercel no han sido modificados por esta secuencia.
+
+## Endurecimiento de la fundación
+
+El borrador `supabase/drafts/migrations/20261128150000_saas_tenant_foundation_draft.sql` se actualizó para habilitar RLS y revocar privilegios directos a `anon` y `authenticated` en `organizaciones`, `sedes`, `organizacion_miembros` y `administradores_plataforma` desde su creación. Quedan cerradas por defecto hasta que existan policies tenant-aware revisadas y RPC de acceso.
+
+No crear ni activar una segunda organización con datos reales mientras las policies de las tablas actuales sigan siendo sede-only.

@@ -75,3 +75,18 @@ Usar nombres y correos ficticios, sin datos personales reales:
 ## Límites
 
 Este plan no cambia la aplicación, Supabase ni Vercel. El verificador SQL asociado contiene exclusivamente consultas SELECT y tampoco se ha ejecutado contra producción. Los borradores SQL anteriores permanecen como material de revisión, no como migraciones aprobadas.
+
+## Pruebas adicionales de integridad relacional
+
+Se añadió el borrador `supabase/migrations/20261128220000_tenant_relational_integrity_draft.sql` (commits `8bb43a0` y `7e8d7a9`). Antes de retirar su `ROLLBACK` en un entorno desechable, probar:
+
+1. Insertar una membresía con `organizacion_id` de Alfa y `integrante_id` de Beta: debe fallar por FK compuesta.
+2. Crear una invitación que mezcle organización y perfil: debe fallar.
+3. Insertar un mensaje con organización Alfa y servicio de Beta: debe fallar.
+4. Cambiar `sede_id` de un perfil/servicio/repertorio a una clave que solo existe en otra organización: debe fallar.
+5. Eliminar un servicio con mensajes asociados: solo `servicio_id` debe quedar NULL; el mensaje conserva su `organizacion_id` para retención y aislamiento.
+6. Intentar eliminar una sede referenciada: debe fallar hasta que los recursos se reasignen o se aplique una política explícita.
+
+La migración de fundación también se endureció (commit `d8dfca2`): el backfill de membresías ahora usa `ON CONFLICT DO NOTHING`, evitando transferir silenciosamente una membresía existente a otro usuario. Los conflictos deben revisarse y resolverse de forma explícita.
+
+Estos SQL siguen siendo borradores con `ROLLBACK`; no se ejecutaron.

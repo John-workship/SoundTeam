@@ -81,10 +81,9 @@ as $function$
       and om.auth_user_id = (select auth.uid())
       and om.estado = 'activo'
       and i.id = p_integrante_id
-      and i.sede_id = p_sede_id
       and (
         om.rol in ('propietario', 'admin')
-        or om.rol = 'lider'
+        or (om.rol = 'lider' and i.sede_id = p_sede_id)
       )
   );
 $function$;

@@ -154,3 +154,17 @@ Se añadieron:
 La selección de perfil será contexto de interfaz; cada RPC valida de nuevo la tupla Auth + organización + perfil + recurso. No se guardará una autoridad confiable en localStorage/JWT ni se aceptarán roles enviados por el cliente.
 
 No se creó ninguna RPC ni se ejecutó SQL. La base local sigue bloqueada por falta de baseline fiel.
+
+
+## Asignaciones musicales normalizadas por ID
+
+Se completó un bloque de diseño y artefactos aislados:
+- `docs/SAAS_NORMALIZED_MUSICAL_ASSIGNMENTS.md` (commit `fead70f`): define una fila por perfil/servicio/rol, migración conservadora desde JSON, permisos por asignación efectiva, reglas de cupos y compatibilidad frontend.
+- `supabase/drafts/migrations/20261128235000_service_assignments_normalized_draft.sql` (commits `1a20f14`, `2ecbfc2`): tabla `servicio_asignaciones`, FK compuestas tenant-aware, unicidad por puesto, cupos de coros reservados a RPC transaccional, RLS activo y revocación de privilegios directos a PUBLIC/anon/authenticated. Termina en ROLLBACK; no contiene backfill ni policies abiertas.
+- `supabase/verification/20261128_service_assignments_readonly.sql` (commits `9272588`, `87e199e`): diagnósticos SELECT de tenant, duplicados, puestos exclusivos, cupos, sede, roles musicales y estado RLS/grants.
+
+La migración de JSON no se automatizará a ciegas: los nombres ambiguos o sin coincidencia se enviarán a revisión, y los JSON actuales permanecerán intactos hasta completar equivalencia y rollback. No se hará sincronización bidireccional de dos fuentes de verdad.
+
+Se confirmó en App.js que el flujo actual aún lee nombres desde `voces`/`instrumentos`, calcula participación de chat por nombre salvo el caso de voz principal con `principal_user_id`, y concede edición de setlist/orden por catálogo instrumental y sede en el frontend. Esos permisos deben migrarse a comprobación de asignación concreta en servidor. App.js no se modificó.
+
+No se ejecutó SQL ni pruebas contra Supabase. No se modificó producción, Vercel, Auth, Storage, RLS existente, cron ni datos. Sin pagos ni servicios contratados.

@@ -143,3 +143,14 @@ Comparación GitHub recién ejecutada:
 - Los dos commits de esta revisión están únicamente en la rama SaaS.
 
 La rama de desarrollo continúa separada; no se abrió ni fusionó PR y no se desplegó.
+
+
+## Revisión de RPC multiperfil y contrato de identidad
+
+Se añadieron:
+- `docs/SAAS_RPC_MULTIPROFILE_REVIEW_3.md` (commit `28e71fb`): confirma que las RPC borrador aún resuelven un único perfil, no reciben el perfil seleccionado, usan nombres como identidad de asignación y conceden edición de setlist/orden a instrumentistas sin validar siempre su asignación concreta al servicio.
+- `docs/SAAS_IDENTITY_PROFILE_LIST_RPC_CONTRACT.md` (commit `d58e33e`): define `soundteam_listar_mis_perfiles_v2()` sin parámetros de identidad, filtrada por `auth.uid()`, que devuelve una fila por membresía/perfil activo sin seleccionar ni sumar permisos.
+
+La selección de perfil será contexto de interfaz; cada RPC valida de nuevo la tupla Auth + organización + perfil + recurso. No se guardará una autoridad confiable en localStorage/JWT ni se aceptarán roles enviados por el cliente.
+
+No se creó ninguna RPC ni se ejecutó SQL. La base local sigue bloqueada por falta de baseline fiel.

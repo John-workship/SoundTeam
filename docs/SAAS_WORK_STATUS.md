@@ -237,3 +237,21 @@ Nuevos bloqueadores confirmados:
 Se confirma que los ocho borradores terminan en `ROLLBACK;`, pero no se ha validado sintaxis ni ejecución PostgreSQL. El nuevo documento distingue explícitamente inspección estática de pruebas reales.
 
 Estado de liberación: sigue bloqueado antes de App.js y antes de cualquier migración. No se modificó producción, Supabase remoto, Auth, Storage, RLS, cron ni Vercel. Sin pagos ni servicios nuevos.
+
+
+## Matrices de implementación y revisión del modelo — 2026-11-28
+
+Se añadieron:
+- `docs/SAAS_RPC_V2_CALLSITE_MIGRATION_MATRIX.md` (commit `6f77727`): mapa de RPC, lecturas/escrituras de App.js, repertorio, servicios, chat y Storage hacia contratos v2.
+- `docs/SAAS_PROFILE_PERMISSION_MATRIX.md` (commit `c2a3833`): límites de capacidades por perfil y alcance; evita sumar permisos de perfiles y separa administración de plataforma.
+- `docs/SAAS_DATA_MODEL_STATIC_REVIEW.md` (commit `19d3ee9`): detecta acoplamiento de la fundación genérica a seed IPUC M3 y requisitos de integridad/backfill.
+- Se actualizó `20261128235000_service_assignments_normalized_draft.sql` (commit `2efbacf`) para registrar `actor_integrante_id` además de Auth user. La auditoría de una acción debe identificar el perfil exacto que la ejecutó.
+
+Bloqueos añadidos:
+1. Separar el DDL SaaS genérico del seed/migración del tenant piloto IPUC M3; un conflicto de slug debe detenerse, no renombrar un tenant.
+2. Todas las mutaciones deben auditar actor perfil explícito, además de `auth.uid()`.
+3. No aplicar FK compuestas hasta que baseline local confirme índices únicos compatibles y los diagnósticos de nulos/huérfanos/duplicados estén limpios.
+4. Validar versión PostgreSQL/nulabilidad antes de usar `ON DELETE SET NULL (servicio_id)`.
+5. El backfill de asignaciones requiere reporte de ambigüedades y revisión manual; no resolver por nombre.
+
+Estado sigue siendo documental/estático. No se ejecutó SQL, pruebas locales ni despliegues. App.js sigue intacto. Producción y Supabase remoto siguen intactos. Sin pagos, dependencias o servicios nuevos.

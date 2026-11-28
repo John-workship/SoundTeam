@@ -130,3 +130,16 @@ Se confirma como restricción del proyecto:
 - No prometer capacidad ilimitada: los límites gratuitos se deben medir y revisar antes de admitir más organizaciones.
 
 Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel permanecen sin cambios por esta revisión.
+
+
+## Estado de rama verificado al cierre de esta revisión
+
+Comparación GitHub recién ejecutada:
+- Base: `soundteam-2.0`
+- Desarrollo: `saas-multiiglesia`
+- Estado: `ahead`
+- Adelante: 94 commits
+- Detrás: 0 commits
+- Los dos commits de esta revisión están únicamente en la rama SaaS.
+
+La rama de desarrollo continúa separada; no se abrió ni fusionó PR y no se desplegó.

@@ -33,7 +33,7 @@ if [[ "$DRAFT_COUNT" -lt 1 ]]; then
 fi
 
 while IFS= read -r draft_file; do
-  last_line="$(tail -n 1 "$draft_file" | tr -d '\\r' | xargs)"
+  last_line="$(tail -n 1 "$draft_file" | tr -d '\r' | xargs)"
   if [[ "$last_line" != "rollback;" ]]; then
     echo "ERROR: el borrador no termina en ROLLBACK: $draft_file"
     exit 1

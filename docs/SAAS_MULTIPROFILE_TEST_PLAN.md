@@ -90,3 +90,5 @@ Se añadió el borrador `supabase/migrations/20261128220000_tenant_relational_in
 La migración de fundación también se endureció (commit `d8dfca2`): el backfill de membresías ahora usa `ON CONFLICT DO NOTHING`, evitando transferir silenciosamente una membresía existente a otro usuario. Los conflictos deben revisarse y resolverse de forma explícita.
 
 Estos SQL siguen siendo borradores con `ROLLBACK`; no se ejecutaron.
+
+Verificador adicional de solo lectura: `supabase/verification/20261128_tenant_integrity_readonly.sql` (commit `f3ea02a`). Debe ejecutarse únicamente después de instalar los objetos tenant en la base desechable. Devuelve diagnósticos de cobertura, memberships, sedes, mensajes, invitaciones, RLS y FKs compuestas; no modifica datos.

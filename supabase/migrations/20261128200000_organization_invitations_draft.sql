@@ -282,6 +282,30 @@ begin
 end;
 $function$;
 
+-- Expiry maintenance is a separate operation so invitation acceptance can
+-- reject an expired token without trying to persist a change in an aborted txn.
+create or replace function public.soundteam_expirar_invitaciones()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_rows integer;
+begin
+  update public.organizacion_invitaciones
+  set estado = 'vencida'
+  where estado = 'pendiente'
+    and expires_at <= now();
+
+  get diagnostics v_rows = row_count;
+  return v_rows;
+end;
+$function$;
+
+revoke all on function public.soundteam_expirar_invitaciones() from public, anon, authenticated;
+grant execute on function public.soundteam_expirar_invitaciones() to service_role;
+
 revoke all on function public.soundteam_crear_invitacion(uuid, bigint, text) from public, anon;
 revoke all on function public.soundteam_aceptar_invitacion(text) from public, anon;
 revoke all on function public.soundteam_revocar_invitacion(uuid) from public, anon;

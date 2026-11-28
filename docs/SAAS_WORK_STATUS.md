@@ -220,3 +220,20 @@ Los documentos son especificaciones; no equivalen a implementación ni a pruebas
 - Costos: $0; sin servicios, planes ni pagos activados.
 
 Siguiente bloque: cotejar todos los borradores SQL con el contrato consolidado y cerrar los gates de instalación/rollback. La primera ejecución técnica seguirá siendo local y agrupada; no se requiere intervención del usuario hasta disponer de Docker/Supabase CLI en su Mac.
+
+
+## Revisión estática complementaria de SQL — 2026-11-28
+
+Se añadió `docs/SAAS_DRAFTS_STATIC_REVIEW_2.md` (commit `d5bf1f4`) después de revisar los ocho borradores SQL y contrastarlos con el contrato v2.
+
+Nuevos bloqueadores confirmados:
+1. El helper privado que recibe `p_integrante_id` todavía no está integrado en las RPC públicas de reemplazo; estas conservan selección de perfil por organización.
+2. Crear/revocar invitaciones comprueba cualquier membresía admin de la cuenta en la organización, sin validar un perfil actor explícito. Eso puede sumar permisos entre perfiles.
+3. Las RPC del borrador de reemplazos no son todavía RPC v2: no reciben perfil seleccionado.
+4. Varias funciones SECURITY DEFINER siguen en `public`; faltan auditoría de owner, ACL, exposición y dependencias.
+5. La ruta de aceptación debe probar el trigger histórico con el propietario efectivo real de las funciones.
+6. El bypass de administrador de plataforma en invitaciones ordinarias debe retirarse o convertirse en una operación de soporte separada y auditada.
+
+Se confirma que los ocho borradores terminan en `ROLLBACK;`, pero no se ha validado sintaxis ni ejecución PostgreSQL. El nuevo documento distingue explícitamente inspección estática de pruebas reales.
+
+Estado de liberación: sigue bloqueado antes de App.js y antes de cualquier migración. No se modificó producción, Supabase remoto, Auth, Storage, RLS, cron ni Vercel. Sin pagos ni servicios nuevos.

@@ -118,20 +118,8 @@ where n.nspname = 'extensions'
   and p.proname in ('gen_random_bytes','digest')
 order by p.proname, signature::text;
 
--- 8) Organization/profile data integrity checks.
--- These queries return zero rows until tenant tables exist; that is expected.
-select i.id, i.user_id, i.email, i.organizacion_id
-from public.integrantes i
-where i.organizacion_id is null
-order by i.id;
-
-select om.organizacion_id, om.integrante_id, count(*) as rows_per_profile
-from public.organizacion_miembros om
-group by om.organizacion_id, om.integrante_id
-having count(*) > 1;
-
-select om.organizacion_id, om.integrante_id, om.auth_user_id, i.user_id
-from public.organizacion_miembros om
-join public.integrantes i on i.id = om.integrante_id
-where om.organizacion_id is distinct from i.organizacion_id
-   or om.auth_user_id is distinct from i.user_id;
+-- 8) Post-foundation integrity checks are intentionally separate.
+-- Do not reference tenant columns/tables here: they do not exist in the current
+-- production schema. After a disposable database has the foundation migration,
+-- run the dedicated post-migration verification script against that database.
+-- This keeps this preflight script valid before and after tenant objects are added.

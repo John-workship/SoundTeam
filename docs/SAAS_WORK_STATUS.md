@@ -183,3 +183,18 @@ Se consultó el contenido de los directorios en GitHub:
 - El script `scripts/check-saas-draft-isolation.sh` exige rama `saas-multiiglesia`, comprueba separación y terminación ROLLBACK. No se ejecutó localmente porque esta sesión no tiene checkout del repositorio; la comprobación anterior fue estática desde GitHub y no valida sintaxis SQL.
 
 La rama `saas-multiiglesia` permanece separada de `soundteam-2.0`; consultar la comparación de GitHub para el conteo actualizado. No se fusionó ni desplegó.
+
+
+## Bloque de baseline estructural y preflight local — 2026-11-28
+
+- Se consultaron catálogos de producción solo mediante SELECT/listados: tablas public, columnas, constraints, índices, policies, triggers, funciones, extensiones, migraciones registradas y bucket avatars. No se consultaron filas personales ni contenido de negocio.
+- Se confirmó que existen 13 tablas public, 19 funciones públicas, 16 policies RLS y los triggers históricos de protección de integrantes/servicios. El bucket avatars sigue privado (5 MiB; JPEG/PNG/WebP).
+- Se creó `supabase/verification/20261128_baseline_manifest_readonly.sql`, consulta de catálogo sin lectura de filas de negocio ni secretos.
+- Se creó `docs/SAAS_BASELINE_STRUCTURAL_INVENTORY.md` con inventario observado y alcance pendiente para reconstrucción local.
+- Se creó `docs/SAAS_DRAFTS_STATIC_BLOCKER_REVIEW.md` con bloqueos detectados en invitaciones, perfil seleccionado, asignaciones por ID, SECURITY DEFINER y concurrencia.
+- Se creó `scripts/saas-local-preflight.sh`, que solo comprueba rama, Docker, Supabase CLI y presencia de configuración; no instala, inicia ni conecta servicios.
+- Se recuperaron los ocho borradores SQL y se confirmó que todos terminan en `ROLLBACK`; esto no equivale a validación de sintaxis.
+- Producción, Supabase remoto, Auth, Storage, RLS, datos y Vercel permanecen sin cambios. No se activaron pagos ni servicios de pago.
+
+### Siguiente ejecución pendiente
+El checkout local y Docker del Mac no están disponibles desde esta sesión. El único paso que requiere intervención del usuario es ejecutar el preflight en su Mac cuando tenga abierto el repo actualizado; con ese resultado se decide si Docker/Supabase CLI ya están listos o cuál falta. No instalaré nada automáticamente ni crearé proyectos remotos.

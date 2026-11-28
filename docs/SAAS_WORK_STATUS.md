@@ -274,3 +274,25 @@ El dictamen sigue siendo **no apto para migración SaaS** hasta resolver los blo
 El nuevo documento incluye secuencia de liberación, matriz mínima de pruebas y checklist de ACL/SECURITY DEFINER. Es auditoría estática, no certificación de compilación o ejecución.
 
 No se ejecutó SQL. No se modificó producción, Supabase remoto, Auth, Storage, RLS, cron, App.js ni Vercel. No se fusionó ni desplegó. Costo incremental: $0; sin pagos ni servicios nuevos.
+
+
+## Registro de defectos concretos de borradores SQL — 2026-11-28
+
+Se añadió `docs/SAAS_SQL_DRAFT_DEFECT_LEDGER.md` tras inspeccionar directamente los borradores de helpers tenant, RPC/triggers, invitaciones y perfil seleccionado.
+
+Quedaron registrados 12 defectos/requisitos concretos:
+- helpers de sede que agregan permisos de perfiles;
+- bypass global de administrador de plataforma;
+- helpers SECURITY DEFINER expuestos como RPC;
+- resolver de perfil único en lugar de perfil explícito;
+- participación de chat basada en nombres/JSON;
+- postulación/retiro con firmas legacy;
+- edición de setlist/orden por catálogo instrumental sin asignación al servicio;
+- invitaciones sin perfil actor explícito;
+- aceptación de invitación aún no probada contra el trigger histórico;
+- bloqueo de contraseña temporal no demostrado en todas las rutas;
+- entrega del token de invitación sin canal seguro de distribución.
+
+Se conservaron los borradores sin cambios; no se intentó corregir firmas ni ACL a ciegas sin baseline local. Los ocho drafts continúan aislados y con ROLLBACK.
+
+No se ejecutó SQL ni pruebas locales. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.

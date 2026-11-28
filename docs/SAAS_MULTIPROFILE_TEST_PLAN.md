@@ -105,3 +105,14 @@ El borrador `supabase/migrations/20261128223000_multiprofile_unique_indexes_draf
 - El flujo antiguo `claim_soundteam_profile()` no debe ejecutarse después de retirar el índice único global, porque puede vincular masivamente perfiles con el mismo correo.
 
 La migración de índices solo puede formar parte de una liberación coordinada después de que el nuevo login, selector, trigger y RPC estén implementados. No aplicar por separado.
+
+## Pruebas adicionales de mensajes y Storage
+
+El catálogo real confirmó que la FK vigente de mensajes usa `ON DELETE CASCADE`. La migración de integridad tenant ahora reemplaza esa FK por una relación compuesta que conserva el mensaje y deja `servicio_id` en NULL al eliminar el servicio. Probar:
+- Borrar un servicio en la base desechable conserva los mensajes históricos y su `organizacion_id`.
+- Los mensajes no pueden apuntar a un servicio de otra organización.
+- Los usuarios no pueden leer/subir/actualizar/borrar avatares fuera de su carpeta UUID.
+- Un usuario sin acceso habilitado por contraseña temporal no puede usar Storage.
+- El bucket `avatars` permanece privado; nunca habilitar lectura pública como parte de SaaS.
+
+El addendum `docs/SAAS_PRODUCTION_SCHEMA_READONLY_ADDENDUM.md` documenta estos hallazgos reales, incluidos el constraint de email, el índice parcial de user_id, el cron activo y las políticas Storage.

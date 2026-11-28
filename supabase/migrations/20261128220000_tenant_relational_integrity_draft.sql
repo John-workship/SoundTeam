@@ -29,7 +29,7 @@ alter table public.mensajes
   add constraint mensajes_servicio_tenant_fk
   foreign key (organizacion_id, servicio_id)
   references public.servicios (organizacion_id, id)
-  on delete set null;
+  on delete set null (servicio_id);
 
 -- sede_id remains text for compatibility during the transition, but the pair
 -- (organizacion_id, sede_id) must identify a sede belonging to that tenant.

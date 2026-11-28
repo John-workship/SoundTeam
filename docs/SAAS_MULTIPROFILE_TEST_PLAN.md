@@ -116,3 +116,14 @@ El catálogo real confirmó que la FK vigente de mensajes usa `ON DELETE CASCADE
 - El bucket `avatars` permanece privado; nunca habilitar lectura pública como parte de SaaS.
 
 El addendum `docs/SAAS_PRODUCTION_SCHEMA_READONLY_ADDENDUM.md` documenta estos hallazgos reales, incluidos el constraint de email, el índice parcial de user_id, el cron activo y las políticas Storage.
+
+## Pruebas del trigger y funciones privilegiadas
+
+El addendum `docs/SAAS_PRODUCTION_FUNCTIONS_READONLY_ADDENDUM.md` confirma que el trigger permite escrituras completas cuando `current_user` es `postgres` o `service_role`. En la base desechable comprobar:
+
+- UPDATE directo como `authenticated` no puede cambiar `user_id`, rol, sede ni PIN.
+- INSERT de líder no puede crear admin ni vincular cuenta; el trigger fuerza rol miembro y user_id NULL.
+- La RPC de aceptación, con propietario efectivo controlado, solo puede vincular el perfil exacto de la invitación.
+- Otras RPC SECURITY DEFINER no pueden usar la excepción del trigger para saltarse validación de organización/perfil.
+- Cuentas con contraseña temporal pendiente o vencida no pueden aceptar invitaciones ni acceder a datos.
+- El cron tenant-aware genera para sedes activas de cada organización y nunca borra históricos de forma global.

@@ -91,3 +91,7 @@ Esta separación es una protección importante: el directorio `supabase/migratio
 ## Protección del ejecutor de migraciones
 
 La comparación actual con `soundteam-2.0` confirma 79 commits adelante y 0 detrás. Los borradores SaaS están en `supabase/drafts/migrations/`; el directorio estándar conserva únicamente las siete migraciones históricas del 27 de noviembre. No se ha fusionado ni desplegado esta rama.
+
+## Fundación tenant cerrada por defecto
+
+Se endureció el borrador de fundación (commit `95ae18b`): las cuatro tablas nuevas habilitan RLS desde su creación y revocan privilegios directos a `anon` y `authenticated`. Quedan accesibles únicamente por funciones privilegiadas revisadas hasta que se definan policies específicas. No se deben crear organizaciones adicionales mientras las policies de las tablas actuales sigan siendo sede-only.

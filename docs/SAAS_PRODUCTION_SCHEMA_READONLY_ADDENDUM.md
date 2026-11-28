@@ -69,3 +69,13 @@ El catálogo confirma que siguen existiendo las tablas `Integrantes`, `usuarios`
 ## 7. Seguridad de la consulta
 
 Solo se consultaron metadatos de estructura, restricciones, índices, policies, triggers, funciones (metadatos), bucket y cron. No se leyeron filas personales de integrantes ni mensajes, no se mostraron secretos y no se ejecutó ningún cambio.
+
+## 8. Conteos agregados actuales para planear backfill
+
+Consulta de solo lectura con agrupación por sede, sin leer nombres, correos ni contenido:
+- `integrantes`: general 4, norte 1.
+- `servicios`: general 69, norte 69, sur 69, occidente 69, principal 1 (277 en total).
+- `repertorio`: general 38, principal 2.
+- `mensajes`: 1 total, con `servicio_id` y `user_id` presentes.
+
+La clave histórica `principal` aparece también en `repertorio`, además de `servicios`. Debe conservarse como sede separada en el backfill; no convertirla a `general`. Los conteos son una fotografía del momento de consulta y deben repetirse antes de cualquier migración.

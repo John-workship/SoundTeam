@@ -134,4 +134,5 @@ create index if not exists repertorio_org_sede_idx
 create index if not exists mensajes_org_servicio_idx
   on public.mensajes (organizacion_id, servicio_id);
 
-commit;
+-- DRAFT SAFETY: this file must not persist changes when reviewed manually.
+rollback;

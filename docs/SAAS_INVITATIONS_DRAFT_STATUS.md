@@ -58,3 +58,11 @@ Pendiente: definir y probar el proceso de limpieza (por ejemplo, tarea local/cro
 Se endureció `soundteam_aceptar_invitacion(text)` (commit `87057e0e7db5c5a4fc64263f6c3792147b4c462f`): ya no confía únicamente en el claim `email` del JWT. Obtiene el correo desde `auth.users` para el usuario de la sesión y exige `email_confirmed_at IS NOT NULL` antes de comparar con el destino de la invitación.
 
 Pendiente de validar en base desechable: propietario/privilegios de la función SECURITY DEFINER para leer `auth.users`, y comportamiento con cuentas sin correo confirmado. No se ejecutó SQL.
+
+## Mantenimiento de invitaciones vencidas y revisión de seguridad
+
+Se añadió `soundteam_expirar_invitaciones()` al borrador de invitaciones (commit `1c9bf45`). La función actualiza las invitaciones pendientes vencidas y concede EXECUTE únicamente a `service_role`; no se creó cron ni se programó ejecución. La aceptación rechaza vencidas aunque la limpieza aún no haya ocurrido.
+
+Se creó `docs/SAAS_INVITATION_SECURITY_REVIEW.md` (commit `06101ac`) con controles existentes, bloqueadores de trigger/índices/FKs/privilegios, entrega del token y pruebas de concurrencia.
+
+El borrador de invitaciones ahora también exige contraseña temporal cambiada al revocar. Sigue sin ejecutarse y requiere prueba de propietario SECURITY DEFINER, acceso a `auth.users`, constraints y trigger.

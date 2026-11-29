@@ -359,3 +359,20 @@ Hallazgos/principios cerrados:
 - No se debe usar `maybeSingle()`, `LIMIT 1` ni coincidencia de correo para decidir identidad de negocio.
 
 Estado: revisión documental completada; baseline local, validación PostgreSQL y pruebas de trigger/login pendientes. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.
+
+
+## Auditoría de fundación tenant, helpers y RLS — 2026-11-28
+
+Se añadió `docs/SAAS_FOUNDATION_HELPERS_RLS_AUDIT.md` (commit `e26af93`) tras revisar directamente los drafts de fundación, helpers, RPC y la brecha RLS.
+
+Bloqueadores confirmados:
+1. La fundación mezcla DDL genérico con seed/backfill específico de IPUC M3. Debe separarse en fundación genérica, bootstrap piloto explícito y backfill con manifiesto; el conflicto de slug debe abortar, nunca renombrar un tenant existente.
+2. Los helpers de autorización consultan cualquier membresía de la cuenta y pueden sumar permisos entre perfiles. Deben validar perfil actor explícito.
+3. Helpers SECURITY DEFINER están en `public` y conceden EXECUTE a `authenticated`; revocar PUBLIC/anon no evita invocación directa por PostgREST. Mover helpers internos fuera del esquema expuesto y publicar solo wrappers mínimos.
+4. El administrador de plataforma aparece como bypass ordinario en helpers de iglesia; separar soporte excepcional, acotado y auditado.
+5. Las RPC de reemplazo siguen resolviendo perfil único, usando nombres/JSON para participación y asignaciones, y concediendo edición de setlist/orden por catálogo instrumental sin asignación efectiva al servicio.
+6. No existe todavía migración completa de RLS. Añadir policies sin retirar las antiguas puede dejar rutas permisivas porque policies permisivas se combinan con OR.
+
+Próximo orden: baseline local fiel; separar fundación/bootstrap/backfill; rediseñar wrappers v2 y helpers privados; completar asignaciones por ID; preparar migración RLS y grants; ejecutar suite Alfa/Beta local.
+
+Estado: auditoría estática completada; implementación, baseline y pruebas locales pendientes. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.

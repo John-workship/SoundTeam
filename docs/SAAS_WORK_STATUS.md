@@ -330,3 +330,18 @@ Se añadió `docs/SAAS_INVITATIONS_INTEGRITY_AUDIT.md` tras revisar directamente
 Se conservaron los controles positivos de token aleatorio/hash, email confirmado, locks y consumo transaccional. No se modificó el draft.
 
 No se ejecutó SQL ni pruebas. Producción y Supabase remoto sin cambios; App.js y Vercel intactos. Sin pagos ni servicios nuevos.
+
+
+## Contrato unificado de actor y autorización — 2026-11-28
+
+Se añadió `docs/SAAS_UNIFIED_ACTOR_AUTHORIZATION_CONTRACT.md` (commit `eb70617`). Consolida una sola regla para invitaciones, asignaciones, chat, setlist, repertorio y servicios:
+
+- `auth.uid()` identifica la cuenta; `p_actor_integrante_id bigint` identifica el perfil exacto que ejerce la autoridad.
+- La organización/sede se deriva del recurso y el servidor valida que el perfil actor esté activo, vinculado a esa cuenta y autorizado para ese recurso.
+- Las tablas de auditoría conservan tanto cuenta Auth como perfil actor; una FK tenant-aware no sustituye la comprobación de vínculo con `auth.uid()`.
+- Invitaciones ordinarias no aceptan permisos heredados de otro perfil ni bypass de administrador de plataforma. La aceptación por el destinatario es una ruta distinta porque todavía no existe perfil actor vinculado.
+- Los wrappers públicos deben validar y mutar dentro de la misma transacción; helpers privados no reciben permisos directos de roles API.
+
+La revisión de los drafts confirma que invitaciones y asignaciones todavía no cumplen completamente este contrato. No se modificó SQL para evitar cambios prematuros sin baseline local. El siguiente bloque será revisar el trigger de protección de integrantes y las dependencias del login/claim, porque son el punto crítico para aceptar invitaciones y soportar varios perfiles por cuenta.
+
+Estado: contrato/documentación completados; implementación y pruebas locales pendientes. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.

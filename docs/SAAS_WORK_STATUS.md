@@ -345,3 +345,17 @@ Se añadió `docs/SAAS_UNIFIED_ACTOR_AUTHORIZATION_CONTRACT.md` (commit `eb70617
 La revisión de los drafts confirma que invitaciones y asignaciones todavía no cumplen completamente este contrato. No se modificó SQL para evitar cambios prematuros sin baseline local. El siguiente bloque será revisar el trigger de protección de integrantes y las dependencias del login/claim, porque son el punto crítico para aceptar invitaciones y soportar varios perfiles por cuenta.
 
 Estado: contrato/documentación completados; implementación y pruebas locales pendientes. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.
+
+
+## Trigger histórico y transición de login multiperfil — 2026-11-28
+
+Se añadió `docs/SAAS_TRIGGER_LOGIN_MULTIPROFILE_REVIEW.md` (commit `8fb9f55`). La revisión consolida el comportamiento conocido del trigger `soundteam_proteger_integrantes()`, los límites de la RPC de aceptación y el retiro coordinado futuro de `claim_soundteam_profile()`.
+
+Hallazgos/principios cerrados:
+- No desactivar ni debilitar el trigger. La excepción histórica para `postgres`/`service_role` obliga a que cada RPC privilegiada valide por sí misma identidad, perfil destino, organización, estado, email y vínculo.
+- La aceptación debe exigir `ROW_COUNT = 1` tras vincular `integrantes.user_id`, antes de crear membresía y consumir invitación.
+- La aceptación no recibe perfil actor porque el destinatario todavía no tiene membresía del perfil invitado; su autoridad se limita al token, email Auth confirmado y perfil destino bloqueado.
+- El login nuevo debe listar perfiles sin mutar datos. `claim_soundteam_profile()` no se retira hasta tener selector, RPC v2, pruebas y corte coordinado; después dejará de formar parte del login.
+- No se debe usar `maybeSingle()`, `LIMIT 1` ni coincidencia de correo para decidir identidad de negocio.
+
+Estado: revisión documental completada; baseline local, validación PostgreSQL y pruebas de trigger/login pendientes. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.

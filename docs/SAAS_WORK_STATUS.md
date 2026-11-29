@@ -376,3 +376,23 @@ Bloqueadores confirmados:
 Próximo orden: baseline local fiel; separar fundación/bootstrap/backfill; rediseñar wrappers v2 y helpers privados; completar asignaciones por ID; preparar migración RLS y grants; ejecutar suite Alfa/Beta local.
 
 Estado: auditoría estática completada; implementación, baseline y pruebas locales pendientes. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel sin cambios. Sin pagos ni servicios nuevos.
+
+
+## Diseño consolidado de RLS por tabla
+
+Se añadió `docs/SAAS_RLS_POLICY_DESIGN.md` (commit `367e840`).
+
+Decisiones incorporadas:
+- No confiar en variables de sesión, localStorage ni claims editables para representar el perfil seleccionado.
+- Las lecturas y mutaciones con alcance multiperfil pasan por RPC versionadas con perfil actor explícito; el servidor valida Auth + perfil + tenant derivado del recurso + estado + capacidad.
+- RLS permanece habilitada y cerrada por defecto; los roles API no reciben escritura directa a tablas tenant sensibles.
+- Matriz separada para organizaciones, sedes, integrantes, servicios, repertorio, asignaciones, mensajes, invitaciones, claves temporales y Storage.
+- Chat hereda tenant desde servicio; autoría y moderación son permisos distintos.
+- Invitaciones y asignaciones quedan cerradas a acceso directo y se gestionan mediante wrappers controlados.
+- Sustitución de policies históricas en un corte transaccional: añadir policies nuevas sin retirar las antiguas no basta porque las permisivas se combinan con OR.
+- No se inventaron nombres de policies: el manifiesto exacto policy-by-policy sigue pendiente de baseline reproducible.
+
+Este documento es diseño estático; no compila ni aplica políticas. No se tocó producción, Supabase remoto, App.js, Auth, Storage, cron ni Vercel. No hubo pagos ni costo incremental.
+
+### Próximo bloque
+Completar inventario exacto policy-by-policy y grants desde el baseline; después definir RPC v2 para sustituir lecturas/escrituras directas de App.js y cerrar el contrato de chat, Storage y cron. La implementación seguirá bloqueada hasta pruebas PostgreSQL locales.

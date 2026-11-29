@@ -414,3 +414,14 @@ Decisiones reforzadas:
 El blueprint es documentación, no implementación. No se ejecutó SQL ni pruebas. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel siguen intactos. No merge, no despliegue, no pagos ni servicios nuevos. Costo incremental $0.
 
 Siguiente bloque: consolidar inventario de dependencias y preparar un paquete de baseline/preflight/diagnóstico que permita ejecutar la primera validación local en una sola sesión cuando el Mac esté disponible.
+
+
+## Inventario ampliado de seguridad y scheduler — 2026-11-28
+
+Se añadió `supabase/verification/20261128_rls_grants_cron_inventory_readonly.sql`. Es una consulta de catálogo de solo lectura para capturar roles y atributos BYPASSRLS, membresías de roles, privilegios de esquemas/tablas/secuencias, policies exactas, owners/ACL/SECURITY DEFINER, triggers, extensiones y presencia del esquema cron.
+
+La consulta no lee filas de negocio, usuarios Auth ni objetos Storage; tampoco muestra comandos de jobs, que podrían contener detalles operativos. No contiene DDL, DML, SET ROLE ni invocaciones RPC. No se ha ejecutado.
+
+La evidencia de catálogos sigue sin sustituir pruebas de runtime. El manifiesto exacto de policies/grants debe obtenerse primero desde un baseline local reproducible y compararse con la configuración real de PostgREST.
+
+Estado: nuevo diagnóstico creado en rama SaaS; producción intacta; sin ejecución SQL, cambios remotos, merge, despliegue, pagos o servicios nuevos. Costo incremental $0.

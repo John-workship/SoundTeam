@@ -396,3 +396,21 @@ Este documento es diseño estático; no compila ni aplica políticas. No se toc�
 
 ### Próximo bloque
 Completar inventario exacto policy-by-policy y grants desde el baseline; después definir RPC v2 para sustituir lecturas/escrituras directas de App.js y cerrar el contrato de chat, Storage y cron. La implementación seguirá bloqueada hasta pruebas PostgreSQL locales.
+
+
+## Bloque grande integrado — 2026-11-28
+
+Se añadió `docs/SAAS_INTEGRATED_EXECUTION_BLUEPRINT.md`, que consolida en una sola ruta de trabajo baseline, grants/RLS, identidad multiperfil, invitaciones, asignaciones, servicios, repertorio, chat/Realtime, Storage, cron, frontend, pruebas y puertas de producción.
+
+Decisiones reforzadas:
+- No inventar los nombres/expresiones de las 16 policies; obtener manifiesto exacto desde baseline local.
+- Sustituir policies legacy permisivas en el mismo corte transaccional local; policies permisivas se combinan con OR.
+- Validar owner, BYPASSRLS, ACL, esquema expuesto y dependencias de SECURITY DEFINER.
+- Perfil actor explícito y tenant derivado del recurso; nunca sumar permisos entre perfiles.
+- Mantener avatar privado; logos quedan fuera de alcance hasta diseñar sus permisos.
+- Rediseñar cron para múltiples tenants, idempotencia, zona horaria y retención histórica; no reutilizar el DELETE global actual.
+- No tocar App.js hasta que backend local supere pruebas P0/P1 y regresión.
+
+El blueprint es documentación, no implementación. No se ejecutó SQL ni pruebas. Producción, Supabase remoto, Auth, Storage, RLS, cron, App.js y Vercel siguen intactos. No merge, no despliegue, no pagos ni servicios nuevos. Costo incremental $0.
+
+Siguiente bloque: consolidar inventario de dependencias y preparar un paquete de baseline/preflight/diagnóstico que permita ejecutar la primera validación local en una sola sesión cuando el Mac esté disponible.

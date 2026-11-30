@@ -68,7 +68,7 @@ insert into public.organizaciones (nombre, slug)
 values ('IPUC M3', 'ipuc-m3')
 on conflict (slug) do update set nombre = excluded.nombre;
 
--- Preserve every currently represented sede key, including unusual values such as 'principal'.
+-- Seed represented keys; the immediately following normalization migration merges legacy 'principal' into 'general' before relational integrity constraints are added.
 insert into public.sedes (organizacion_id, clave, nombre)
 select o.id, x.clave, x.clave
 from public.organizaciones o

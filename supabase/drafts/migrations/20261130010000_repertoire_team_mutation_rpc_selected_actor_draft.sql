@@ -134,8 +134,10 @@ begin
     raise exception 'Solo administradores o líderes autorizados pueden importar repertorio.';
   end if;
 
-  if pg_catalog.jsonb_typeof(p_canciones) is distinct from 'array'
-     or pg_catalog.jsonb_array_length(p_canciones) > 100 then
+  if pg_catalog.jsonb_typeof(p_canciones) is distinct from 'array' then
+    raise exception 'El lote debe ser una lista de hasta 100 canciones.';
+  end if;
+  if pg_catalog.jsonb_array_length(p_canciones) > 100 then
     raise exception 'El lote debe ser una lista de hasta 100 canciones.';
   end if;
   if exists (
@@ -257,9 +259,13 @@ begin
   if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
     raise exception 'Ingresa un correo válido.';
   end if;
-  if pg_catalog.jsonb_typeof(coalesce(p_roles_musicales,'[]'::jsonb)) is distinct from 'array'
-     or pg_catalog.jsonb_array_length(coalesce(p_roles_musicales,'[]'::jsonb))>6
-     or exists (
+  if pg_catalog.jsonb_typeof(coalesce(p_roles_musicales,'[]'::jsonb)) is distinct from 'array' then
+    raise exception 'Los roles musicales no son válidos.';
+  end if;
+  if pg_catalog.jsonb_array_length(coalesce(p_roles_musicales,'[]'::jsonb))>6 then
+    raise exception 'Los roles musicales no son válidos.';
+  end if;
+  if exists (
        select 1 from pg_catalog.jsonb_array_elements_text(coalesce(p_roles_musicales,'[]'::jsonb)) r(rol)
        where r.rol not in ('vozPrincipal','coros','piano','guitarra','bajo','bateria')
      )

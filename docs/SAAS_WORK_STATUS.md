@@ -746,3 +746,19 @@ App.js ya presenta acciones de suspender integrante, archivar servicio, renovar/
 GitHub Actions run #158 aprobó build web y pruebas PostgreSQL antes del último bloque de invitaciones. Run #162 contiene la integración completa de archivo lógico e invitaciones y está pendiente de resultado.
 
 No se aplicaron migraciones en Supabase remoto, no hubo merge ni despliegue de producción. Costo incremental: $0.
+
+
+## Corte RLS fail-closed preparado — 30 de noviembre de 2026
+
+Se creó `supabase/drafts/migrations/20261130080000_rls_tenant_cutover_draft.sql`. En una sola transacción:
+- elimina políticas legacy de las tablas SaaS objetivo;
+- activa y fuerza RLS;
+- revoca acceso directo de `anon` y `authenticated` a tablas y secuencias de negocio;
+- revoca funciones legacy y conserva sólo el chequeo de acceso temporal requerido por Auth;
+- deja las operaciones de negocio disponibles mediante RPC v2 con `SECURITY DEFINER` y actor explícito.
+
+El runner PostgreSQL ya ejecuta el corte en base desechable y prueba el rol real `authenticated`: las RPC tenant-scoped siguen funcionando, el SELECT/DML directo falla y la autorización sensible de claves temporales queda reservada a `service_role`.
+
+Run #185 pasó build y pruebas PostgreSQL con el corte RLS. Run #186 valida el ajuste final de privilegios del helper de acceso temporal y sigue en curso.
+
+La migración sigue en `drafts` y termina en `ROLLBACK`. No se ha aplicado a Supabase remoto, no se ha hecho merge ni despliegue productivo. Costo incremental: $0.

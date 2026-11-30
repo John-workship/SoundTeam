@@ -134,3 +134,33 @@ if [[ -f "$SERVICE_DRAFT" ]]; then
     exit 1
   fi
 fi
+
+# Superseded legacy RPC draft must fail closed and cannot grant implicit-profile endpoints.
+LEGACY_RPC_DRAFT="supabase/drafts/migrations/20261128190000_tenant_rpc_trigger_replacements_draft.sql"
+if [[ -f "$LEGACY_RPC_DRAFT" ]]; then
+  grep -Fq "SUPERSEDED / QUARANTINED LEGACY DRAFT" "$LEGACY_RPC_DRAFT" || {
+    echo "ERROR: el borrador legacy debe estar marcado como superseded."
+    exit 1
+  }
+  grep -Fq "Esta operación legacy está deshabilitada" "$LEGACY_RPC_DRAFT" || {
+    echo "ERROR: el resolver legacy debe fallar cerrado y exigir perfil explícito."
+    exit 1
+  }
+  if grep -Eiq "grant[[:space:]]+execute[[:space:]]+on[[:space:]]+function[[:space:]]+public[.](postularse_servicio|retirar_postulacion_servicio|soundteam_actualizar_orden_bloques|soundteam_actualizar_servicio_asignado)" "$LEGACY_RPC_DRAFT"; then
+    echo "ERROR: las RPC legacy sin perfil actor no deben exponerse."
+    exit 1
+  fi
+  if grep -Fq "soundteam_es_admin_plataforma())" "$LEGACY_RPC_DRAFT"; then
+    echo "ERROR: el administrador de plataforma no debe tener bypass de tenant."
+    exit 1
+  fi
+fi
+
+# Tenant policy helpers must not treat platform support as ordinary organization admin.
+TENANT_HELPERS="supabase/drafts/migrations/20261128170000_tenant_authorization_helpers_draft.sql"
+if [[ -f "$TENANT_HELPERS" ]]; then
+  if grep -Fq "soundteam_es_admin_plataforma())" "$TENANT_HELPERS"; then
+    echo "ERROR: los helpers de tenant no deben incluir bypass de plataforma."
+    exit 1
+  fi
+fi

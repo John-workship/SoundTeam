@@ -1436,7 +1436,12 @@ export default function App() {
     setGenerandoClaveTemporalId(integrante.id);
     try {
       const { data, error } = await supabase.functions.invoke("soundteam-password-admin", {
-        body: { action: "reset", memberId: integrante.id }
+        body: {
+          action: "reset",
+          memberId: integrante.id,
+          organizationId: organizacionId,
+          actorProfileId: actorIntegranteId,
+        }
       });
       if (error) throw error;
       if (!data?.temporaryPassword) throw new Error("El servidor no devolvió la contraseña temporal.");

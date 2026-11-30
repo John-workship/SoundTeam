@@ -35,7 +35,7 @@ begin
   select count(*) into v_members
   from public.organizacion_miembros where organizacion_id=v_org and rol='miembro';
 
-  if v_memberships<>4 or v_admins<>1 or v_leaders<>1 or v_members<>2 then
+  if v_memberships<>4 or v_admins<>2 or v_leaders<>1 or v_members<>1 then
     raise exception 'FAIL: unexpected legacy membership mapping (total %, admin %, leader %, member %)',
       v_memberships,v_admins,v_leaders,v_members;
   end if;

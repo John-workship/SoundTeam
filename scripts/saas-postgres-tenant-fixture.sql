@@ -108,7 +108,7 @@ insert into auth.users(id,email,email_confirmed_at) values
 ('00000000-0000-4000-8000-000000000004','admin@beta.test',now());
 
 insert into public.integrantes(id,nombre,sede_id,rol_acceso,roles_musicales,email,user_id) values
-(1001,'Admin Alpha','norte','admin','[]','admin@alpha.test','00000000-0000-4000-8000-000000000001'),
+(1001,'Admin Alpha','general','admin','[]','admin@alpha.test','00000000-0000-4000-8000-000000000001'),
 (1002,'Leader Alpha','norte','lider','[]','leader@alpha.test','00000000-0000-4000-8000-000000000002'),
 (1003,'Member Alpha','norte','miembro','[]','member@alpha.test','00000000-0000-4000-8000-000000000003'),
 (1004,'Admin Beta','beta-central','admin','[]','admin@beta.test','00000000-0000-4000-8000-000000000004');

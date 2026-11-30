@@ -10,9 +10,13 @@ except ImportError as exc:
 
 root = Path(__file__).resolve().parents[1]
 draft_dir = root / "supabase" / "drafts" / "migrations"
-files = sorted(draft_dir.glob("*.sql"))
+files = sorted(draft_dir.glob("*.sql")) + [
+    root / "scripts" / "saas-postgres-tenant-fixture.sql",
+    root / "scripts" / "saas-postgres-tenant-tests.sql",
+]
+files = [path for path in files if path.is_file()]
 if not files:
-    raise SystemExit("ERROR: no hay drafts SQL para validar.")
+    raise SystemExit("ERROR: no hay SQL para validar.")
 
 errors = []
 statements = 0
@@ -31,5 +35,5 @@ if errors:
         print(f"ERROR {path}: {error}", file=sys.stderr)
     raise SystemExit(1)
 
-print(f"OK: {len(files)} borradores PostgreSQL parseados; {statements} sentencias.")
+print(f"OK: {len(files)} archivos SQL PostgreSQL parseados; {statements} sentencias.")
 print("LÍMITE: parseo sintáctico exterior; no compila PL/pgSQL ni resuelve tablas, columnas, roles o ACL.")

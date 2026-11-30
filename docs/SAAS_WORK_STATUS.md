@@ -784,3 +784,19 @@ Las previews SaaS no deben usarse como producción todavía: el esquema SQL sigu
 ### Estado real
 
 Frontend SaaS, RPCs y corte RLS draft están aprobados por CI. Quedan el backfill/validación del esquema real, revisión de políticas Storage/Realtime y el procedimiento de respaldo/rollback para aplicar el cambio en Supabase. La liberación requiere autorización explícita.
+
+
+## Decisión confirmada: sede legacy principal → general — 30 de noviembre de 2026
+
+El usuario confirmó unificar la antigua clave `principal` dentro de `general`.
+
+Se añadió `supabase/drafts/migrations/20261130090000_legacy_principal_site_normalization_draft.sql`, idempotente y conservadora de registros:
+- crea `general` si aún no existe;
+- cambia únicamente las claves de sede de integrantes, servicios, repertorio y mensajes;
+- conserva IDs, nombres, contenido, setlists, asignaciones, autores y marcas de tiempo;
+- elimina la clave redundante `principal` de `sedes` después de mover referencias;
+- comprueba que no queden referencias a `principal`.
+
+El runner CI incluye un fixture aislado que vuelve a insertar registros legacy con `principal`, ejecuta de nuevo la migración y verifica que todos terminan en `general`, sin perder contenido. Se está validando en GitHub Actions run #195.
+
+La migración es sólo draft y se ejecuta en PostgreSQL efímero en CI. No se ha ejecutado en Supabase remoto ni se han alterado datos reales.

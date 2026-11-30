@@ -1276,7 +1276,7 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    if (canalProyeccionRef.current) await cerrarProyeccion();
+    if (canalProyeccionRef.current) { try { await cerrarProyeccion(); } catch (_) {} }
     const { error } = await supabase.auth.signOut();
     if (error) {
       setErrorAuth(`No se pudo cerrar la sesión: ${error.message}`);

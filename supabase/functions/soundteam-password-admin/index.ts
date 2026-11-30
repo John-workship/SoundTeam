@@ -88,9 +88,10 @@ Deno.serve(async (req: Request) => {
       return json(400, { error: "Organización, perfil administrador o integrante no válido." }, origin);
     }
 
-    const { data: authorizedRows, error: authorizationError } = await callerClient.rpc(
+    const { data: authorizedRows, error: authorizationError } = await adminClient.rpc(
       "soundteam_autorizar_reinicio_clave_v2",
       {
+        p_caller_auth_user_id: caller.id,
         p_organizacion_id: organizationId,
         p_actor_integrante_id: actorProfileId,
         p_objetivo_integrante_id: memberId,

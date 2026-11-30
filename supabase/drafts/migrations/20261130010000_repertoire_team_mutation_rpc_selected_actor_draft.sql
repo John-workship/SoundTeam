@@ -246,6 +246,7 @@ declare
   v_rol_actor text;
   v_rol_objetivo text;
   v_user_objetivo uuid;
+  v_email_objetivo text;
   v_nombre text := pg_catalog.btrim(coalesce(p_nombre,''));
   v_email text := pg_catalog.lower(pg_catalog.btrim(coalesce(p_email,'')));
   v_id bigint;
@@ -294,7 +295,7 @@ begin
     return v_id;
   end if;
 
-  select i.user_id,om.rol into v_user_objetivo,v_rol_objetivo
+  select i.user_id,i.email,om.rol into v_user_objetivo,v_email_objetivo,v_rol_objetivo
   from public.integrantes i
   left join public.organizacion_miembros om
     on om.organizacion_id=i.organizacion_id
@@ -308,7 +309,7 @@ begin
   if v_rol_actor='lider' and coalesce(v_rol_objetivo,'miembro')<>'miembro' then
     raise exception 'Un líder solo puede editar integrantes de su sede, no administradores ni otros líderes.';
   end if;
-  if v_user_objetivo is not null then
+  if v_user_objetivo is not null and v_email<>pg_catalog.lower(coalesce(v_email_objetivo,'')) then
     raise exception 'El correo de un perfil vinculado no se puede cambiar desde esta operación.';
   end if;
 

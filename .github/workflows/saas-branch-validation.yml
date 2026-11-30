@@ -40,7 +40,7 @@ jobs:
         run: bash scripts/check-saas-draft-isolation.sh
 
       - name: Install PostgreSQL SQL parser
-        run: python -m pip install --disable-pip-version-check pglast==7.7
+        run: python -m pip install --disable-pip-version-check pglast==7.20
 
       - name: Parse all isolated SQL drafts
         run: python scripts/validate-saas-sql-syntax.py

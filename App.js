@@ -1076,11 +1076,12 @@ export default function App() {
       setMensajesChat([]);
       return;
     }
-    const { data, error } = await supabase
-      .from("mensajes")
-      .select("*")
-      .eq("servicio_id", idServicioChatActivo)
-      .order("created_at", { ascending: true });
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_mensajes_servicio_v2", {
+      p_organizacion_id: organizacionId,
+      p_servicio_id: idServicioChatActivo,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los mensajes: ${error.message}`);
       return;
@@ -1090,7 +1091,7 @@ export default function App() {
 
   useEffect(() => {
     if (sesionIniciada && pestana === "chat") cargarMensajesSupabase();
-  }, [idServicioChatActivo, sesionIniciada, pestana]);
+  }, [idServicioChatActivo, sesionIniciada, pestana, organizacionId, actorIntegranteId]);
 
   const handleLogin = async () => {
     const email = emailInput.trim().toLowerCase();
@@ -1476,26 +1477,27 @@ export default function App() {
 
   const enviarOActualizarMensajeChat = async () => {
     if (idServicioChatActivo === null || !nuevoMensajeTexto.trim()) return;
-    const horaActual = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (!organizacionId || !actorIntegranteId) {
+      alert("Selecciona un perfil activo antes de usar el chat.");
+      return;
+    }
     if (idMensajeEditando !== null) {
-      const { error } = await supabase.from("mensajes")
-        .update({ texto: nuevoMensajeTexto.trim(), editado: true })
-        .eq("id", Number(idMensajeEditando))
-        .eq("servicio_id", idServicioChatActivo);
+      const { error } = await supabase.rpc("soundteam_editar_mensaje_servicio_v2", {
+        p_organizacion_id: organizacionId,
+        p_servicio_id: idServicioChatActivo,
+        p_actor_integrante_id: actorIntegranteId,
+        p_mensaje_id: Number(idMensajeEditando),
+        p_texto: nuevoMensajeTexto.trim(),
+      });
       if (error) { alert(`No se pudo corregir el mensaje: ${error.message}`); return; }
       setIdMensajeEditando(null);
     } else {
-      const mensaje = {
-        autor: usuario,
-        texto: nuevoMensajeTexto.trim(),
-        hora: horaActual,
-        canal: "servicio",
-        servicio_id: idServicioChatActivo,
-        sede: sedeIdSeleccionada,
-        editado: false,
-        user_id: usuarioId,
-      };
-      const { error } = await supabase.from("mensajes").insert([mensaje]);
+      const { error } = await supabase.rpc("soundteam_enviar_mensaje_servicio_v2", {
+        p_organizacion_id: organizacionId,
+        p_servicio_id: idServicioChatActivo,
+        p_actor_integrante_id: actorIntegranteId,
+        p_texto: nuevoMensajeTexto.trim(),
+      });
       if (error) { alert(`No se pudo enviar el mensaje: ${error.message}`); return; }
     }
     setNuevoMensajeTexto("");
@@ -1513,13 +1515,17 @@ export default function App() {
       return;
     }
     if (!confirm(`¿Borrar todos los mensajes del chat de "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Esta acción no se puede deshacer.`)) return;
-    const { error } = await supabase.from("mensajes").delete().eq("servicio_id", idServicioChatActivo);
+    const { data, error } = await supabase.rpc("soundteam_limpiar_chat_servicio_v2", {
+      p_organizacion_id: organizacionId,
+      p_servicio_id: idServicioChatActivo,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       alert(`No se pudo limpiar el chat: ${error.message}`);
       return;
     }
     setMensajesChat([]);
-    alert("Historial de este servicio limpiado.");
+    alert(`Historial limpiado. Mensajes retirados: ${Number(data || 0)}.`);
   };
 
 
@@ -2514,7 +2520,7 @@ export default function App() {
                           <View style={{ backgroundColor: t.bg, borderRadius: 13, borderWidth: 1, borderColor: t.border, padding: 10, minHeight: 260, maxHeight: 430, marginBottom: 11 }}>
                             <ScrollView>
                               {mensajesChat.length === 0 ? <Text style={{ color: t.textSub, textAlign: "center", marginTop: 24, fontSize: 12 }}>Aún no hay mensajes. Inicia la conversación del servicio.</Text> : mensajesChat.map((m, i) => {
-                                const esMio = m.user_id === usuarioId;
+                                const esMio = m.es_mio === true;
                                 return <View key={m.id || i} style={{ marginBottom: 9, padding: 11, borderRadius: 11, backgroundColor: esMio ? t.primary + "18" : t.cardBg, borderWidth: 1, borderColor: t.border }}>
                                   <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
                                     <Text style={{ color: t.primary, fontWeight: "800", fontSize: 11, flex: 1 }}>{m.autor}{m.editado ? " · editado" : ""}</Text>

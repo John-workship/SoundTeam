@@ -453,3 +453,19 @@ Incluye tres wrappers versionados:
 El helper de autorización es interno, tiene EXECUTE revocado a PUBLIC/anon/authenticated; solo los tres wrappers se conceden a authenticated. El borrador termina en `ROLLBACK`.
 
 **Límites:** no se ejecutó ni compiló en PostgreSQL. Depende de la fundación tenant, FKs compuestas y tabla `servicio_asignaciones`. Todavía no reemplaza las RPC legacy ni se conecta a App.js. Faltan las RPC v2 de edición de setlist/orden, chat, invitaciones y lecturas de integrantes; también falta RLS tenant-aware y baseline local reproducible. No se modificó Supabase remoto, producción, App.js ni despliegues.
+
+
+## RPC v2 para setlist y orden de bloques (29 de noviembre)
+
+Se añadió `supabase/drafts/migrations/20261129150000_setlist_order_rpc_v2_selected_actor_draft.sql` (commit `55b6378`).
+
+Incluye:
+- `soundteam_actualizar_setlist_servicio_v2(servicio_id, actor_integrante_id, observaciones, setlist)`: valida que el setlist sea un arreglo JSON de hasta 100 canciones y que cada elemento sea un objeto con título; bloquea el servicio y autoriza al perfil actor exacto.
+- `soundteam_actualizar_orden_bloques_servicio_v2(servicio_id, actor_integrante_id, orden)`: acepta únicamente `lenta-rapida` o `rapida-lenta`, bloquea el servicio y exige autorización del perfil actor.
+- Los gestores autorizados pueden operar; los músicos requieren una asignación efectiva en ese servicio para `vozPrincipal`, `piano`, `guitarra`, `bajo` o `bateria`. Tener el instrumento en el catálogo del perfil no basta. Coros no obtiene permiso de edición por sí solo.
+- Los wrappers solo modifican observaciones/setlist u orden; no reciben título, cupos, sede, organización ni rol desde el cliente. El helper interno queda sin EXECUTE para roles API.
+- El script de aislamiento añade comprobaciones estáticas para evitar exponer helpers y para exigir perfil actor y asignación efectiva.
+
+**Límite importante:** sigue siendo un borrador con `ROLLBACK`; no se ha compilado ni ejecutado contra el baseline PostgreSQL. Depende de la fundación tenant, de `servicio_asignaciones` y de las RPC/helpers del borrador anterior. La columna `orden_bloques_setlist` y los tipos exactos deben confirmarse contra el baseline reproducible antes de considerar la migración ejecutable. App.js aún no llama estas RPC; no se modificó el frontend ni se sustituyeron las rutas legacy.
+
+No se modificó Supabase remoto, producción, Auth, Storage, RLS, cron ni Vercel. No se fusionó ni desplegó. Sin pagos ni servicios nuevos.

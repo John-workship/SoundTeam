@@ -1,0 +1,59 @@
+# Inventario de llamadas Supabase en App.js — 29 de noviembre de 2026
+
+## Resultado
+
+La rama saas-multiiglesia conserva el frontend legacy: el login resuelve un único perfil y casi todas las operaciones de negocio consultan o modifican tablas directamente. El cambio multiperfil debe ser un corte coordinado, no un selector visual aislado.
+
+## Matriz de migración
+
+| Área | Callsite actual | Operación | Sustitución requerida |
+|---|---:|---|---|
+| Login | 313 | claim_soundteam_profile() | Retirar claim por correo; listar perfiles v2 y seleccionar uno explícitamente. |
+| Login | 320–324 | SELECT integrantes por user_id + maybeSingle() | soundteam_listar_mis_perfiles_v2(); UI selector si hay más de uno. |
+| Avatar | 341, 1226, 1253 | Signed URL / upload bucket avatars | Mantener privado; validar path por perfil y pertenencia. No exponer URL pública. |
+| Servicios | 427 | SELECT servicios por sede_id | RPC de lectura tenant-scoped y perfil actor seleccionado. |
+| Servicios chat | 454–456 | SELECT de servicios sin filtro | RPC limitada a servicios visibles en la organización/perfil seleccionado. |
+| Repertorio | 1017 | SELECT repertorio por sede | RPC tenant-scoped de lectura. |
+| Chat | 1073–1077 | SELECT mensajes por servicio | RPC o RLS con autorización del servicio y tenant; conservar orden temporal. |
+| Repertorio | 1371–1405 | SELECT de títulos + INSERT masivo | RPC transaccional de importación; normalización/deduplicación server-side por organización+sede. |
+| Chat | 1426–1429 | UPDATE mensaje por id/servicio | RPC de edición que verifica autor y permiso de moderación por separado. |
+| Chat | 1433–1444 | INSERT mensaje con autor, user_id y sede desde cliente | RPC que deriva autor/Auth/tenant/sede del perfil y servicio; cliente solo envía texto/servicio. |
+| Chat | 1450–1461 | DELETE historial por servicio | RPC de moderación; líder/admin de la sede, auditoría y confirmación. |
+| Repertorio | 1481–1495 | INSERT/UPDATE directo | RPC create/update con actor explícito y sede derivada. |
+| Repertorio | 1526–1534 | DELETE por canción/sede | RPC delete por ID con autorización tenant-aware. |
+| Asignaciones | 1635–1638 | postularse_servicio() | soundteam_postularse_servicio_v2(servicio_id, integrante_id, rol). |
+| Asignaciones | 1657–1661 | Retiro por nombre | soundteam_retirar_asignacion_servicio_v2 con actor y objetivo por ID. |
+| Setlist | 2792–2796 | RPC legacy sin actor | soundteam_actualizar_setlist_servicio_v2 con actor explícito. |
+| Servicio | 2803–2808 | UPDATE directo de título/cupos/setlist | Separar RPC de metadatos para gestores y RPC setlist/orden para músicos asignados. |
+| Servicio | 2816 | INSERT directo | soundteam_crear_servicio_v2. |
+| Orden | 2820–2823 | RPC legacy sin actor | soundteam_actualizar_orden_bloques_servicio_v2. |
+| Servicio | 2901 | DELETE directo | RPC manager-only con tenant, actor explícito y política de retención/relaciones. |
+| Equipo | 3234–3238 | UPDATE/INSERT directo de integrantes | RPC de gestión de perfiles; líder no puede cambiar rol/Auth/tenant/sede. Alta no crea Auth user ni invita automáticamente. |
+| Equipo | 3284–3285 | DELETE directo de integrante | RPC de baja/suspensión; preservar asignaciones, historial y auditoría. |
+
+Realtime:
+- Canal de proyección en líneas 952 y 1705. Revisar filtros/authorization; no asumir que el nombre del canal es una frontera de seguridad.
+- Mensajes deben filtrar por organización y servicio, y aplicar autorización también en cambios Realtime.
+
+## Hallazgos funcionales que condicionan la migración
+
+1. La creación de servicio actual guarda fecha como texto ISO YYYY-MM-DD, sede_id como clave de texto, setlist JSON y campos JSON de asignación.
+2. La UI crea múltiples servicios para una misma fecha; no debe añadirse una unicidad global por fecha+sede.
+3. La UI permite a líderes y admins editar título/cupos; músicos con asignación efectiva editan setlist/orden. La autorización real debe ser servidor-side.
+4. El cliente construye autor, user_id, sede y hora para chat; estos valores son falsificables y deben derivarse en servidor. La hora de presentación puede mantenerse como dato derivado.
+5. El chat actual deja borrar todo el historial con DELETE directo; el reemplazo debe ser una operación de moderación explícita.
+6. Importación de canciones hace una lectura previa y luego INSERT en lote, por lo que tiene una carrera de duplicados. La RPC debe normalizar/deduplicar dentro de una transacción.
+7. Gestión de integrantes permite crear perfiles con rol según UI, pero el backend debe imponer que un líder solo cree miembros de su sede y no pueda otorgar admin/líder ni vincular Auth IDs.
+8. El borrado físico de servicios/integrantes puede afectar historial; se debe decidir baja lógica y reglas FK antes de habilitarlo.
+
+## Decisión de integración
+
+No se editó App.js en esta fase. La sustitución debe realizarse después de:
+- validar fundación y RPC contra baseline PostgreSQL;
+- cerrar policies/grants y pruebas negativas entre organizaciones;
+- implementar RPC de lectura y operaciones pendientes de chat, repertorio, integrantes y borrado;
+- establecer actor seleccionado en estado de sesión y pasar el ID explícito a cada mutación;
+- validar Storage privado y Realtime;
+- ejecutar build web y regresión funcional.
+
+Este inventario es estático, basado en el App.js de la rama indicada. No se hicieron cambios en producción ni en Supabase remoto.

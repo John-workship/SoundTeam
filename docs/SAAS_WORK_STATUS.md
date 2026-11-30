@@ -664,3 +664,40 @@ La integración del selector no debe ser un cambio visual aislado: la RPC `sound
 **Decisión técnica:** no conectar todavía el selector a las tablas legacy ni permitir que un perfil elegido ejecute escrituras directas. Primero completar los RPC de mutación pendientes y después hacer un corte de App.js coherente, con el frontend pasando organización y actor explícitos a cada operación. Dejar una mezcla de lecturas v2 y escrituras legacy abriría una brecha de autorización entre tenants.
 
 No se ejecutó SQL remoto, no se cambió Auth/Storage/RLS/cron, no hubo merge ni despliegue productivo. Costo incremental: $0.
+
+
+## RPC de repertorio/equipo y administrador por sede — 30 de noviembre de 2026
+
+### CI aprobado
+GitHub Actions run #121 (commit `9d9e0e6290a7434699a683aafee75b8ca09442d3`) terminó con ambos jobs SUCCESS:
+- Static safety checks and Expo web build.
+- Disposable PostgreSQL tenant authorization tests.
+
+La fase anterior de repertorio/equipo también quedó aprobada en run #109 (commit `323fa04613f026935f985e01a4839bf724be5c61`).
+
+### Nuevas operaciones versionadas
+- `soundteam_guardar_cancion_v2`: alta para gestores o músicos con asignación vigente; edición sólo para gestores; sede y organización derivadas del perfil actor.
+- `soundteam_importar_repertorio_v2`: importación transaccional por lote, normaliza espacios y evita duplicados existentes y dentro del mismo lote.
+- `soundteam_eliminar_cancion_v2`: eliminación limitada a organización y sede del actor gestor.
+- `soundteam_guardar_integrante_v2`: alta de perfil como miembro no vinculado; edición limitada por organización/sede y sin cambiar Auth ID ni correo de perfiles vinculados.
+- `soundteam_asignar_rol_membresia_v2`: elevación controlada de membresía, sólo propietario/admin; sólo propietario puede nombrar admin de organización.
+
+### Administrador por sede
+Se incorporó el rol explícito `admin_sede` en la membresía:
+- Administra servicios, equipo e invitaciones de su sede.
+- No ve ni administra otras sedes de la organización.
+- No puede elevar roles ni convertirse en administrador de organización.
+- Puede invitar perfiles sin vincular, únicamente dentro de su sede.
+- Los miembros normales conservan lectura de su propia sede; no se restringió su visibilidad al introducir el rol nuevo.
+
+La migración `20261130020000_site_admin_role_scope_draft.sql` y las migraciones relacionadas siguen siendo drafts aislados con `ROLLBACK`. Las pruebas usan PostgreSQL efímero; no son una aplicación al proyecto remoto.
+
+### Pendiente antes de integrar App.js
+- Selector obligatorio de organización/perfil y contexto activo.
+- Sustituir lecturas y escrituras directas de App.js por los RPC v2.
+- Implementar baja lógica de integrantes y cierre seguro de servicios sin borrar historial.
+- Terminar el flujo de invitación/entrega segura del token.
+- Asegurar Storage privado y ciclo de vida Realtime.
+- Regresión funcional completa antes del corte RLS.
+
+No hubo cambios en Supabase remoto, merge ni despliegue de producción. Costo incremental: $0.

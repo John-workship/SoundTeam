@@ -490,3 +490,25 @@ Hallazgos confirmados:
 El archivo SQL añadido contiene únicamente SELECT de catálogos y puede usarse como manifiesto de preflight; no contiene cambios de esquema ni consultas de filas personales. La auditoría remota no ejecutó DDL/DML ni RPC de negocio.
 
 **Decisión:** no merge ni despliegue SaaS. No modificar App.js hasta que la fundación, RPC, RLS y pruebas tenant-aware estén validadas contra un baseline reproducible. Producción y Supabase remoto permanecen intactos. Costo incremental: $0.
+
+
+## Invitaciones v2 y primera puerta SQL en CI — 29 de noviembre de 2026
+
+Se endureció el draft de invitaciones existente (commit `6dc4b32`):
+- Crear/revocar requieren el ID del perfil actor y verifican que ese perfil exacto es owner/admin activo de la organización.
+- Se elimina el bypass ordinario de administrador de plataforma.
+- Se auditan los perfiles actor creador y revocador.
+- Constraints de estado/metadata son mutuamente consistentes.
+- Aceptación valida email Auth confirmado, token de 64 caracteres hexadecimales, organización activa, perfil no reclamado, y comprueba `ROW_COUNT = 1` tanto al vincular perfil como al consumir invitación.
+- La invitación siempre crea rol `miembro`; no hereda privilegios desde `integrantes.rol_acceso`.
+- Tabla interna sin grants API, con RLS y FORCE RLS.
+- La expiración queda solo para service_role.
+
+Bloqueo explícito: el borrador aún devuelve el token al administrador que crea la invitación. Se requiere un canal de entrega confiable (por ejemplo, Edge Function y proveedor de correo) antes de producción. La UI de invitaciones no debe activarse todavía.
+
+Se añadió `docs/SAAS_INVITATIONS_V2_SECURITY_CONTRACT.md` (commit `6dc4b32 / CI commits`) y primera puerta de sintaxis PostgreSQL:
+- `scripts/validate-saas-sql-syntax.py` usa pglast para parsear sentencias SQL exteriores de todos los drafts.
+- GitHub Actions instala pglast y ejecuta el parser antes del build web.
+- El parser no compila PL/pgSQL ni verifica objetos, ACL o runtime; siguen pendientes pruebas PostgreSQL reales como rol authenticated no-superusuario.
+
+Los drafts siguen aislados en `supabase/drafts/migrations` y terminan en ROLLBACK. No se modificó App.js, Supabase remoto, Auth, Storage, cron ni producción. Sin merge ni despliegue; costo incremental $0.

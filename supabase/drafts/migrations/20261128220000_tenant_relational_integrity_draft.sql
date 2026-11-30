@@ -25,6 +25,19 @@ alter table public.organizacion_invitaciones
   references public.integrantes (organizacion_id, id)
   on delete restrict;
 
+-- Invitation audit actors must also be profiles from the same organization.
+alter table public.organizacion_invitaciones
+  add constraint organizacion_invitaciones_creador_tenant_fk
+  foreign key (organizacion_id, created_by_integrante_id)
+  references public.integrantes (organizacion_id, id)
+  on delete restrict;
+
+alter table public.organizacion_invitaciones
+  add constraint organizacion_invitaciones_revocador_tenant_fk
+  foreign key (organizacion_id, revoked_by_integrante_id)
+  references public.integrantes (organizacion_id, id)
+  on delete restrict;
+
 -- The current database has mensajes_servicio_id_fkey with ON DELETE CASCADE.
 -- Replace it so deleting a service detaches messages instead of deleting history.
 alter table public.mensajes

@@ -16,6 +16,7 @@ declare
   new_leader_member_id bigint;
   repertoire_id bigint;
   imported_count integer;
+  avatar_path text;
 begin
   select id into alpha from public.organizaciones where slug='ipuc-m3';
   select id into beta from public.organizaciones where slug='beta-test';
@@ -24,6 +25,29 @@ begin
   select count(*) into profile_count from public.soundteam_listar_mis_perfiles_v2();
   if profile_count <> 1 then raise exception 'FAIL: profile discovery did not return exactly one profile'; end if;
   if not public.soundteam_validar_perfil_seleccionado(alpha,1001) then raise exception 'FAIL: selected profile validation rejected owner'; end if;
+
+  -- Personal display name and avatar metadata are bound to the selected profile.
+  if not public.soundteam_actualizar_perfil_v2(alpha,1001,'Perfil personal Alpha',
+      '00000000-0000-4000-8000-000000000001/' || alpha::text || '/1001/avatar-test.jpg') then
+    raise exception 'FAIL: selected profile personal data update failed';
+  end if;
+  avatar_path := public.soundteam_obtener_avatar_perfil_v2(alpha,1001);
+  if avatar_path is distinct from
+      '00000000-0000-4000-8000-000000000001/' || alpha::text || '/1001/avatar-test.jpg' then
+    raise exception 'FAIL: selected profile avatar path was not returned';
+  end if;
+  if (select nombre_perfil from public.integrantes where id=1001) <> 'Perfil personal Alpha' then
+    raise exception 'FAIL: selected profile display name was not updated';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_actualizar_perfil_v2(alpha,1001,'Nombre inválido',
+      '00000000-0000-4000-8000-000000000001/' || alpha::text || '/1002/not-this-profile.jpg');
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: profile update accepted an avatar path belonging to another profile';
+  end if;
   if not public.soundteam_v2_actor_autorizado_servicio(2001,1001,true) then raise exception 'FAIL: selected owner actor rejected'; end if;
   if not public.soundteam_v2_actor_gestiona_sede(alpha,'sur',1001) then raise exception 'FAIL: owner cannot manage another active site'; end if;
   if not public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: admin cannot view own site'; end if;

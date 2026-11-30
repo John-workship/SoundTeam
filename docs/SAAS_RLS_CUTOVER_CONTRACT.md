@@ -104,3 +104,12 @@ El test de regresión crea registros legacy en la base desechable, repite la mig
 La auditoría remota read-only encontró exactamente tres registros con sede `principal`: un servicio (ID `1794287940865`, 2026-11-03) y dos canciones (IDs `1794289757882`, `1794289766081`). No hay integrantes ni mensajes con esa clave. El mapeo aprobado cambia sólo la clave de sede a `general`; IDs y contenido se conservan.
 
 La regresión automatizada de CI inserta filas legacy, ejecuta la normalización dos veces y verifica que los registros permanezcan en `general` y que la clave `principal` desaparezca. Run #197 pasó build y pruebas PostgreSQL. No se han tocado datos remotos.
+
+
+## Estado de la unificación de datos legacy
+
+La normalización puntual se aplicó en Supabase remoto con una transacción y quedó verificada. Se movieron únicamente el servicio ID `1794287940865` y las canciones IDs `1794289757882`, `1794289766081` de `principal` a `general`. Sus IDs y contenido permanecen intactos.
+
+No había integrantes ni mensajes en `principal`. La consulta posterior confirmó cero referencias legacy y dos servicios conservados en `general` para el 3 de noviembre de 2026.
+
+La migración SaaS completa, RLS, merge y despliegue siguen pendientes de autorización separada.

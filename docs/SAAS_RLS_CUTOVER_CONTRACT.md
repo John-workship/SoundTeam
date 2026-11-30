@@ -61,3 +61,23 @@ Además, el cliente actual conserva operaciones directas de lectura/escritura co
 ## Bloqueo actual
 
 La fundación, helpers, invitaciones, claves relacionales, asignaciones y RPC v2 seleccionadas se prueban en PostgreSQL desechable. Todavía faltan las RPC completas de lectura/chat/repertorio/equipo, integración App.js y el corte RLS. No declarar SaaS listo ni activar múltiples organizaciones hasta cerrar esos puntos.
+
+
+## Estado de implementación — 30 de noviembre de 2026
+
+La secuencia de frontend/RPC ya está completada en la rama `saas-multiiglesia` para los dominios de equipo, servicios, asignaciones, setlist, repertorio, chat, perfil/avatar, invitaciones y claves temporales. App.js no realiza DML directo sobre las tablas de negocio; su acceso directo restante es al bucket privado `avatars`.
+
+Existe ahora un draft único de corte fail-closed: `supabase/drafts/migrations/20261130080000_rls_tenant_cutover_draft.sql`. Revoca políticas/grants legacy, fuerza RLS y deja las operaciones de negocio tras RPC v2. La prueba automatizada con `authenticated` confirma que las RPC siguen funcionando y el acceso directo a tablas queda denegado.
+
+El run #185 aprobó build web y pruebas PostgreSQL. El run #186 valida un ajuste final de grants y está en curso.
+
+## Realtime y Storage
+
+- Los nuevos avatares usan paths `auth_uid/organizacion_id/integrante_id/...`; las políticas privadas existentes siguen comprobando que la primera carpeta sea el Auth UID.
+- La proyección usa un canal Broadcast con UUID aleatorio como enlace portador: quien recibe el enlace puede ver la proyección. El canal se cierra al cambiar perfil o cerrar sesión. No se usa como autorización para consultas de negocio.
+- El chat de servicio usa RPC, no un canal Realtime abierto. La autorización del chat se valida en servidor.
+- Antes de producción falta validar estas políticas en el proyecto remoto y revisar la lista permitida de Redirect URLs de Auth.
+
+## Restricciones de liberación
+
+No aplicar el draft remoto, no hacer merge ni desplegar hasta que el usuario autorice expresamente. Antes de ese paso se requiere respaldo/export de esquema y datos, verificación del backfill tenant, plan de rollback de políticas/grants y smoke tests como `authenticated` contra el proyecto de staging/producción.

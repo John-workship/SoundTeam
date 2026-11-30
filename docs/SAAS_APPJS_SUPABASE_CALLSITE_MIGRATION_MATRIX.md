@@ -81,3 +81,23 @@ El rol `admin_sede` está validado en CI: puede gestionar su sede, no cruzar a o
 GitHub Actions run #109 aprobó repertorio/equipo y run #121 aprobó rol admin_sede + permisos de lectura/escritura por sede. Ambos jobs de cada run quedaron SUCCESS.
 
 Estas RPC todavía no están instaladas en Supabase remoto. App.js sigue sin migrar y conserva callsites legacy directos. La eliminación de integrantes sigue bloqueada hasta implementar baja lógica y preservar historial; no se debe conservar el DELETE físico actual.
+
+
+## Estado actual de App.js — 30 de noviembre de 2026
+
+La implementación anterior descrita en la matriz era el inventario inicial. En la rama `saas-multiiglesia` ya se sustituyeron los callsites de negocio por RPC v2:
+
+| Área | Estado actual |
+|---|---|
+| Login / perfil | `soundteam_listar_mis_perfiles_v2`, selección explícita, cambio de perfil y aceptación de invitación |
+| Equipo | Lectura v2, guardar perfil v2, asignación de rol v2, invitación v2 y suspensión lógica auditada |
+| Servicios | Lectura, creación, edición de metadatos, setlist y orden por RPC v2 |
+| Asignaciones | Postulación y retiro por ID con RPC v2 |
+| Repertorio | Lectura, guardar, importar y eliminar por RPC v2 |
+| Chat | Lectura, envío, edición propia y limpieza auditada por RPC v2 |
+| Perfil/avatar | RPC personal por perfil seleccionado; Storage privado con paths aislados por organización/perfil |
+| Claves temporales | Edge Function usa RPC de autorización por organización/actor/objetivo; no depende de perfil único por Auth UID |
+
+Auditoría estática de App.js: no quedan consultas DML directas a `integrantes`, `servicios`, `repertorio` o `mensajes`. El único `.from()` de App.js es el bucket privado `avatars`. Las eliminaciones físicas directas fueron retiradas.
+
+Pendiente: archivado lógico de servicios, revocación visible de invitaciones pendientes, Realtime/proyección y corte RLS/grants. No aplicar producción hasta cerrar esos puntos.

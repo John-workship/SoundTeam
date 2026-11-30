@@ -442,7 +442,7 @@ begin
   end if;
   failed_as_expected := false;
   begin
-    perform public.soundteam_actualizar_setlist_servicio_v2(2001,1003,'No autorizado','[]'::jsonb);
+    perform public.soundteam_actualizar_setlist_servicio_v2(service_a,1003,'No autorizado','[]'::jsonb);
   exception when others then
     failed_as_expected := true;
   end;

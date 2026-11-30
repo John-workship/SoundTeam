@@ -2715,14 +2715,14 @@ export default function App() {
           )}
           <View style={{ flex: 1, minWidth: 0, width: esEscritorio ? undefined : "100%", height: esEscritorio ? "100%" : undefined, position: "relative" }}>
           <View style={[styles.header, esMovil && styles.headerMobile, esTablet && styles.headerTablet, { backgroundColor: t.cardBg, borderBottomColor: t.border }]}>
-            <View style={[styles.headerTopRow, esMovil && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
-              <View style={esMovil ? { width: "100%", minWidth: 0, flexShrink: 1 } : { flex: 1, minWidth: 0 }}>
+            <View style={[styles.headerTopRow, anchoVentana < 900 && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
+              <View style={anchoVentana < 900 ? { width: "100%", minWidth: 0, flexShrink: 1, alignSelf: "stretch" } : { flex: 1, minWidth: 0 }}>
                 <Text style={[styles.headerTitle, { color: t.textMain }]}>SoundTeam • {sedeActual.nombre}</Text>
                 <Text style={[styles.headerSubtitle, { color: t.textSub }]} numberOfLines={1}>
                   👤 {usuario} • <Text style={{ color: t.primary, fontWeight: "bold" }}>ROL: {rolUsuario.toUpperCase()}</Text>
                 </Text>
               </View>
-              <View style={[styles.headerActions, esMovil && { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", alignItems: "center" }]}>
+              <View style={[styles.headerActions, anchoVentana < 900 && { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", alignItems: "center", gap: 8 }]}>
                 <TouchableOpacity style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={volverASeleccionPerfiles}>
                   <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>Cambiar perfil</Text>
                 </TouchableOpacity>

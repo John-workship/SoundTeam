@@ -1717,8 +1717,10 @@ export default function App() {
     const nVoces = { principal: nuevaVozP, coros: nuevosCoros.length > 0 ? nuevosCoros.join(", ") : "Sin asignar" };
     const nInst = { piano: nuevoPiano, guitarra: nuevaGuitarra, bajo: nuevoBajo, bateria: nuevaBateria };
 
-    const { error } = await supabase.rpc("postularse_servicio", {
+    if (!actorIntegranteId) { alert("No hay un perfil activo."); return; }
+    const { error } = await supabase.rpc("soundteam_postularse_servicio_v2", {
       p_servicio_id: idServicioPostulando,
+      p_integrante_id: actorIntegranteId,
       p_rol: rol,
     });
     if (error) {
@@ -1739,10 +1741,20 @@ export default function App() {
 
     if (!confirm(`¿Retirar a ${integrante} de este puesto?`)) return;
 
-    const { error } = await supabase.rpc("retirar_postulacion_servicio", {
+    const servicio = servicios.find(s => String(s.id) === String(servicioId));
+    const candidatos = integrantes.filter(m =>
+      String(m.sedeId || "") === String(servicio?.sedeId || "") &&
+      String(m.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase()
+    );
+    if (!actorIntegranteId || candidatos.length !== 1) {
+      alert("No se pudo identificar de forma única el perfil asignado. Actualiza el equipo y vuelve a intentarlo.");
+      return;
+    }
+    const { error } = await supabase.rpc("soundteam_retirar_asignacion_servicio_v2", {
       p_servicio_id: servicioId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_objetivo_integrante_id: candidatos[0].id,
       p_rol: rol,
-      p_integrante: integrante,
     });
 
     if (error) {
@@ -2913,44 +2925,54 @@ export default function App() {
                                 cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3),
                                 orden_bloques_setlist: ordenBloquesEditando,
                               };
+                              if (!organizacionId || !actorIntegranteId) {
+                                alert("No hay una organización y perfil activos.");
+                                return;
+                              }
                               if (idServicioEditando !== null) {
-                                if (tienePermisoMusicalEditando) {
-                                  const { error } = await supabase.rpc("soundteam_actualizar_servicio_asignado", {
-                                    p_servicio_id: Number(idServicioEditando),
-                                    p_observaciones: observaciones,
-                                    p_setlist: setlistActivo
-                                  });
-                                  if (error) { alert(`No se pudo actualizar el servicio: ${error.message}`); return; }
-                                } else {
-                                  if (!esAdminOLider) {
-                                    alert("No tienes permiso para modificar este servicio.");
-                                    return;
-                                  }
-                                  const { error } = await supabase.from("servicios").update({
-                                    titulo: nombreEvento.trim(),
-                                    observaciones,
-                                    setlist: setlistActivo,
-                                    cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3)
-                                  }).eq("id", idServicioEditando);
-                                  if (error) { alert(`No se pudo actualizar el servicio: ${error.message}`); return; }
+                                if (!tienePermisoMusicalEditando && !esAdminOLider) {
+                                  alert("No tienes permiso para modificar este servicio.");
+                                  return;
                                 }
+                                if (esAdminOLider && !tienePermisoMusicalEditando) {
+                                  const { error: errorDatosServicio } = await supabase.rpc("soundteam_actualizar_datos_servicio_v2", {
+                                    p_servicio_id: Number(idServicioEditando),
+                                    p_actor_integrante_id: actorIntegranteId,
+                                    p_titulo: nombreEvento.trim(),
+                                    p_cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3),
+                                  });
+                                  if (errorDatosServicio) { alert(`No se pudo actualizar el servicio: ${errorDatosServicio.message}`); return; }
+                                }
+                                const { error: errorSetlist } = await supabase.rpc("soundteam_actualizar_setlist_servicio_v2", {
+                                  p_servicio_id: Number(idServicioEditando),
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_observaciones: observaciones,
+                                  p_setlist: setlistActivo,
+                                });
+                                if (errorSetlist) { alert(`No se pudo actualizar el setlist: ${errorSetlist.message}`); return; }
+                                const { error: errorOrden } = await supabase.rpc("soundteam_actualizar_orden_bloques_servicio_v2", {
+                                  p_servicio_id: Number(idServicioEditando),
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_orden: ordenBloquesEditando,
+                                });
+                                if (errorOrden) { alert(`El setlist se guardó, pero no se pudo guardar el orden: ${errorOrden.message}`); return; }
                               } else {
                                 if (!esAdminOLider) {
                                   alert("No tienes permiso para crear servicios.");
                                   return;
                                 }
-                                const { error } = await supabase.from("servicios").insert([{ ...nuevoServicioObj, paleta_seleccionada: null }]);
-                                if (error) { alert(`No se pudo crear el servicio: ${error.message}`); return; }
-                              }
-                              if (idServicioEditando !== null) {
-                                const { error: errorOrden } = await supabase.rpc("soundteam_actualizar_orden_bloques", {
-                                  p_servicio_id: Number(idServicioEditando),
-                                  p_orden: ordenBloquesEditando
+                                const { error: errorCrear } = await supabase.rpc("soundteam_crear_servicio_v2", {
+                                  p_organizacion_id: organizacionId,
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_sede_clave: sedeIdSeleccionada,
+                                  p_fecha: fechaActualClave,
+                                  p_titulo: nombreEvento.trim(),
+                                  p_observaciones: observaciones,
+                                  p_setlist: setlistActivo,
+                                  p_cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3),
+                                  p_orden_bloques: ordenBloquesEditando,
                                 });
-                                if (errorOrden) {
-                                  alert(`El servicio se guardó, pero no se pudo guardar el orden de bloques: ${errorOrden.message}`);
-                                  return;
-                                }
+                                if (errorCrear) { alert(`No se pudo crear el servicio: ${errorCrear.message}`); return; }
                               }
                               await cargarServiciosSupabase();
                               setModalProgramarVisible(false);
@@ -3020,18 +3042,7 @@ export default function App() {
                               >
                                 <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>✏️ Modificar</Text>
                               </TouchableOpacity>
-                              {esAdminOLider && (
-                                <TouchableOpacity
-                                  style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5 }]}
-                                  onPress={async () => {
-                                    const { error } = await supabase.from("servicios").delete().eq("id", serv.id);
-                                    if (error) { alert(`No se pudo eliminar el servicio: ${error.message}`); return; }
-                                    await cargarServiciosSupabase();
-                                  }}
-                                >
-                                  <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>🗑️ Eliminar</Text>
-                                </TouchableOpacity>
-                              )}
+                              {null}
                             </View>
                           )}
                         </View>

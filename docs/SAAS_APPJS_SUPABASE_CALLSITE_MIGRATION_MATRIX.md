@@ -101,3 +101,15 @@ La implementación anterior descrita en la matriz era el inventario inicial. En 
 Auditoría estática de App.js: no quedan consultas DML directas a `integrantes`, `servicios`, `repertorio` o `mensajes`. El único `.from()` de App.js es el bucket privado `avatars`. Las eliminaciones físicas directas fueron retiradas.
 
 Pendiente: archivado lógico de servicios, revocación visible de invitaciones pendientes, Realtime/proyección y corte RLS/grants. No aplicar producción hasta cerrar esos puntos.
+
+
+## Retención e invitaciones — actualización 30 de noviembre de 2026
+
+La eliminación física de integrantes y servicios está retirada del frontend. En su lugar:
+- integrantes: suspensión de membresía, auditoría y conservación de historial;
+- servicios: archivo lógico, ocultación de listas activas y conservación de setlist/asignaciones;
+- invitaciones: generar/renovar token y revocar por perfil desde el directorio.
+
+Las acciones requieren el perfil y organización activos. El servidor vuelve a validar el alcance de propietario/admin/admin_sede; el cliente no decide el permiso final.
+
+Las funciones de archivo y revocación se incorporaron al runner de PostgreSQL desechable. Run #162, que contiene el último bloque, está pendiente.

@@ -240,6 +240,7 @@ export default function App() {
   const [sesionIniciada, setSesionIniciada] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
+  const [modoRegistro, setModoRegistro] = useState(false);
   const [modoRecuperacionPassword, setModoRecuperacionPassword] = useState(false);
   const [cambioPasswordTemporal, setCambioPasswordTemporal] = useState(false);
   const [nuevaPassword, setNuevaPassword] = useState("");
@@ -1148,6 +1149,43 @@ export default function App() {
     }
   };
 
+  const handleRegistro = async () => {
+    const email = emailInput.trim().toLowerCase();
+    if (!email || !passwordInput) {
+      setErrorAuth("Ingresa el correo y la contraseña para crear tu cuenta.");
+      return;
+    }
+    if (passwordInput.length < 12 || passwordInput.length > 128 ||
+        !/[a-z]/.test(passwordInput) || !/[A-Z]/.test(passwordInput) ||
+        !/[0-9]/.test(passwordInput) || !/[^A-Za-z0-9]/.test(passwordInput)) {
+      setErrorAuth("Usa una contraseña de 12 a 128 caracteres con mayúsculas, minúsculas, números y símbolos.");
+      return;
+    }
+    setCargandoAuth(true);
+    setErrorAuth("");
+    setMensajeAuth("");
+    try {
+      const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: passwordInput,
+        options: { emailRedirectTo: redirectTo },
+      });
+      if (error) throw error;
+      if (data?.session) {
+        await verificarSesionActiva(data.session);
+      } else {
+        setModoRegistro(false);
+        setPasswordInput("");
+        setMensajeAuth("Cuenta creada. Confirma tu correo desde el mensaje que te enviamos. Después inicia sesión y pega el token de invitación.");
+      }
+    } catch (error) {
+      setErrorAuth(`No se pudo crear la cuenta: ${error.message}`);
+    } finally {
+      setCargandoAuth(false);
+    }
+  };
+
   const handleRecuperarPassword = async () => {
     const email = emailInput.trim().toLowerCase();
     if (!email) {
@@ -1252,6 +1290,7 @@ export default function App() {
     setPerfilesDisponibles([]);
     setSesionAuthSinPerfil(false);
     setTokenInvitacionInput("");
+    setModoRegistro(false);
     setIntegrantes([]);
     setEmailInput("");
     setPasswordInput("");
@@ -2005,21 +2044,24 @@ export default function App() {
 
 {!modoRecuperacionPassword && (
           <View style={{ marginTop: 6 }}>
-            <TouchableOpacity
+            {!modoRegistro && <TouchableOpacity
               onPress={handleRecuperarPassword}
               disabled={cargandoAuth}
               style={{ alignSelf: "flex-end", paddingVertical: 8 }}
             >
               <Text style={{ color: t.primary, fontSize: 13, fontWeight: "bold" }}>¿Olvidaste tu contraseña?</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.loginButton, { backgroundColor: t.primary, marginBottom: 10 }]} 
-              onPress={handleLogin}
+            </TouchableOpacity>}
+            <TouchableOpacity
+              style={[styles.loginButton, { backgroundColor: t.primary, marginBottom: 10 }]}
+              onPress={modoRegistro ? handleRegistro : handleLogin}
               disabled={cargandoAuth}
             >
-              <Text style={styles.loginButtonText}>{cargandoAuth ? "Verificando..." : "Iniciar sesión"}</Text>
+              <Text style={styles.loginButtonText}>{cargandoAuth ? "Procesando..." : modoRegistro ? "Crear cuenta" : "Iniciar sesión"}</Text>
             </TouchableOpacity>
-            <TouchableOpacity
+            <TouchableOpacity onPress={() => { setModoRegistro(v => !v); setErrorAuth(""); setMensajeAuth(""); }} style={{ paddingVertical: 9, alignItems: "center" }}>
+              <Text style={{ color: t.primary, fontSize: 12, fontWeight: "800" }}>{modoRegistro ? "Ya tengo una cuenta · Iniciar sesión" : "¿Primera vez? · Crear cuenta"}</Text>
+            </TouchableOpacity>
+            {!modoRegistro && <TouchableOpacity
               style={[styles.loginButton, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#D1D5DB", marginTop: 4 }]}
               onPress={handleGoogleLogin}
               disabled={cargandoAuth}
@@ -2027,7 +2069,7 @@ export default function App() {
               <Text style={{ color: "#202124", fontSize: 14, fontWeight: "bold", textAlign: "center" }}>
                 G  Iniciar sesión con Google
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
 
             {!!mensajeAuth && (
               <Text style={{ color: "#16A34A", fontSize: 12, marginTop: 8 }}>{mensajeAuth}</Text>

@@ -168,6 +168,7 @@ fi
 # Disposable PostgreSQL runtime harness must remain present and use isolated test data.
 for required_file in \
   "scripts/saas-postgres-tenant-fixture.sql" \
+  "scripts/saas-postgres-tenant-pre-integrity.sql" \
   "scripts/saas-postgres-tenant-tests.sql" \
   "scripts/test-saas-tenant-authorization.py"; do
   if [[ ! -s "$required_file" ]]; then

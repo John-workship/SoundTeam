@@ -267,6 +267,56 @@ begin
       and oi.redeemed_by='00000000-0000-4000-8000-000000000005'
   ) then raise exception 'FAIL: invitation redemption audit is missing'; end if;
 
+  -- Explicit site administrator membership: same-site authority, never organization-wide.
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  if not public.soundteam_asignar_rol_membresia_v2(alpha,1001,1005,'admin_sede') then
+    raise exception 'FAIL: organization owner could not assign site administrator role';
+  end if;
+  if (select rol from public.organizacion_miembros where organizacion_id=alpha and integrante_id=1005) <> 'admin_sede' then
+    raise exception 'FAIL: site administrator role was not persisted';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',true);
+  if not public.soundteam_v2_actor_autorizado_servicio(2001,1005,true) then
+    raise exception 'FAIL: site administrator cannot manage own-site service';
+  end if;
+  if public.soundteam_v2_actor_gestiona_sede(alpha,'sur',1005) then
+    raise exception 'FAIL: site administrator managed another site';
+  end if;
+  if public.soundteam_puede_ver_sede(alpha,'sur') or public.soundteam_puede_gestionar_sede(alpha,'sur') then
+    raise exception 'FAIL: site administrator crossed site visibility boundary';
+  end if;
+  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1005)) <> 3 then
+    raise exception 'FAIL: site administrator did not see exactly its own site services';
+  end if;
+  if not exists (
+    select 1 from public.soundteam_listar_integrantes_v2(alpha,1005)
+    where id=1005 and rol_acceso='admin_sede' and email='invite@alpha.test'
+  ) then
+    raise exception 'FAIL: site administrator role/contact visibility was not returned correctly';
+  end if;
+  if not exists (
+    select 1 from public.soundteam_crear_invitacion_v2(
+      alpha,1005,new_leader_member_id,'nuevo.por.lider@alpha.test'
+    )
+  ) then
+    raise exception 'FAIL: site administrator could not invite a member in own site';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_asignar_rol_membresia_v2(alpha,1005,1003,'admin_sede');
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: site administrator could grant elevated membership roles';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  if not public.soundteam_asignar_rol_membresia_v2(alpha,1001,1005,'miembro') then
+    raise exception 'FAIL: organization owner could not revoke site administrator role';
+  end if;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',true);
+
   failed_as_expected := false;
   begin
     perform public.soundteam_aceptar_invitacion_v2(invitation_token);

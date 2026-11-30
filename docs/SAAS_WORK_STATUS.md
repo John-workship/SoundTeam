@@ -429,10 +429,10 @@ Estado: nuevo diagnóstico creado en rama SaaS; producción intacta; sin ejecuci
 
 ## Capa inicial de selección explícita de perfil (29 de noviembre)
 
-Se añadió `supabase/drafts/migrations/20261129100000_membership_discovery_selected_profile_draft.sql` (commit `361cc26`).
+Se añadió `supabase/drafts/migrations/20261129100000_membership_discovery_selected_profile_draft.sql` (commits `361cc26` y `326c0da`).
 
 Incluye:
-- RPC `soundteam_listar_membresias_activas()`: lista únicamente perfiles activos de organizaciones activas que pertenecen al usuario Auth autenticado.
+- RPC `soundteam_listar_mis_perfiles_v2()`: implementa el contrato de identidad existente; lista únicamente perfiles activos del usuario autenticado, sin parámetros de identidad y sin devolver correo, Auth UUID, PIN ni tokens.
 - RPC `soundteam_validar_perfil_seleccionado(organizacion_id, integrante_id)`: valida pertenencia, organización, estado y coincidencia entre `organizacion_miembros.auth_user_id` e `integrantes.user_id`.
 - Privilegios explícitos: ejecución para `authenticated`, revocada a `PUBLIC` y `anon`.
 - Casos de verificación negativos y positivos documentados.

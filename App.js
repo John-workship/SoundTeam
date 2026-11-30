@@ -1401,6 +1401,10 @@ export default function App() {
     }
     setSesionIniciada(false);
     setPerfilesDisponibles(data || []);
+    setSesionAuthSinPerfil(!Array.isArray(data) || data.length === 0);
+    setMensajeAuth(!Array.isArray(data) || data.length === 0
+      ? "Tu cuenta no tiene perfiles activos. Si recibiste una invitación, pega aquí el token para vincularte."
+      : "");
     setPerfilActivo(null);
     setOrganizacionId(null);
     setActorIntegranteId(null);

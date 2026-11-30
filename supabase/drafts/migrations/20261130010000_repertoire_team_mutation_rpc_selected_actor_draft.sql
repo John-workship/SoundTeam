@@ -287,7 +287,7 @@ begin
    and om.estado='activo'
   where i.organizacion_id=p_organizacion_id and i.id=p_actor_integrante_id;
 
-  if not found or v_rol_actor not in ('propietario','admin','lider') then
+  if not found or v_rol_actor not in ('propietario','admin','admin_sede','lider') then
     raise exception 'No tienes permisos para gestionar el equipo.';
   end if;
 
@@ -312,7 +312,7 @@ begin
   for update of i;
 
   if not found then raise exception 'El integrante no existe en tu organización o sede.'; end if;
-  if v_rol_actor='lider' and coalesce(v_rol_objetivo,'miembro')<>'miembro' then
+  if v_rol_actor in ('lider','admin_sede') and coalesce(v_rol_objetivo,'miembro')<>'miembro' then
     raise exception 'Un líder solo puede editar integrantes de su sede, no administradores ni otros líderes.';
   end if;
   if v_user_objetivo is not null and v_email<>pg_catalog.lower(coalesce(v_email_objetivo,'')) then

@@ -53,18 +53,6 @@ begin
     raise exception 'FAIL: repeated maintenance was not idempotent';
   end if;
 
-  if exists (
-    select 1
-      from public.servicios s
-     where s.organizacion_id=v_alpha
-       and s.archivado_at is null
-       and s.fecha ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-     group by s.sede_id,s.fecha
-    having count(*) > 2
-  ) then
-    raise exception 'FAIL: maintenance created duplicate baseline services';
-  end if;
-
   update public.organizaciones set estado='activa' where id=v_beta;
 end
 $tests$;

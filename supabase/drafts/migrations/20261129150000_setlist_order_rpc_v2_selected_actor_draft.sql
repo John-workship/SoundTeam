@@ -72,9 +72,9 @@ begin
 
   if exists (
     select 1
-    from pg_catalog.jsonb_array_elements(p_setlist) elemento
-    where pg_catalog.jsonb_typeof(elemento) <> 'object'
-      or nullif(pg_catalog.btrim(elemento ->> 'titulo'), '') is null
+    from pg_catalog.jsonb_array_elements(p_setlist) as e(elemento)
+    where pg_catalog.jsonb_typeof(e.elemento) <> 'object'
+      or nullif(pg_catalog.btrim(e.elemento ->> 'titulo'), '') is null
   ) then
     raise exception 'Cada canción del setlist debe ser un objeto con título.';
   end if;
@@ -123,7 +123,7 @@ as $function$
 declare
   v_actualizado integer;
 begin
-  if p_orden not in ('lenta-rapida', 'rapida-lenta') then
+  if p_orden is null or p_orden not in ('lenta-rapida', 'rapida-lenta') then
     raise exception 'El orden de bloques no es válido.';
   end if;
 

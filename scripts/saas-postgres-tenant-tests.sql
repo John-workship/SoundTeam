@@ -467,6 +467,25 @@ begin
     raise exception 'FAIL: Beta admin cannot read Beta service chat';
   end if;
 
+  -- Owners can revoke a pending invitation by profile without exposing invitation IDs.
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  select invitacion_id into invitation_id
+  from public.soundteam_crear_invitacion_v2(
+    alpha,1001,new_leader_member_id,'nuevo.por.lider@alpha.test'
+  );
+  if invitation_id is null or not public.soundteam_revocar_invitacion_perfil_v2(
+    alpha,1001,new_leader_member_id
+  ) then
+    raise exception 'FAIL: organization owner could not revoke a pending invitation by profile';
+  end if;
+  if not exists (
+    select 1 from public.organizacion_invitaciones
+    where id=invitation_id and estado='revocada'
+      and revoked_by_integrante_id=1001 and revoked_at is not null
+  ) then
+    raise exception 'FAIL: invitation revocation was not audited';
+  end if;
+
   -- Service archiving hides it from active lists but preserves the row and setlist.
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   if not public.soundteam_archivar_servicio_v2(2001,1001) then

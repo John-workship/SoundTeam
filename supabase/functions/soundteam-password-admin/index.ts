@@ -67,16 +67,6 @@ Deno.serve(async (req: Request) => {
   if (authError || !authData.user) return json(401, { error: "Debes iniciar sesión nuevamente." }, origin);
 
   const caller = authData.user;
-  const { data: callerProfile } = await adminClient
-    .from("integrantes")
-    .select("id, user_id, email, sede_id, rol_acceso")
-    .eq("user_id", caller.id)
-    .maybeSingle();
-
-  const globalAdmin =
-    caller.id === "3be393a8-b6f5-4bf1-b303-961f027e3416" &&
-    String(caller.email || "").trim().toLowerCase() === "johnbocal31@gmail.com";
-
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -90,39 +80,31 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Debes completar el cambio de contraseña antes de administrar otras cuentas." }, origin);
     }
     const memberId = Number(body.memberId);
-    if (!Number.isSafeInteger(memberId) || memberId <= 0) {
-      return json(400, { error: "Integrante no válido." }, origin);
+    const actorProfileId = Number(body.actorProfileId);
+    const organizationId = String(body.organizationId || "");
+    if (!Number.isSafeInteger(memberId) || memberId <= 0 ||
+        !Number.isSafeInteger(actorProfileId) || actorProfileId <= 0 ||
+        !/^[0-9a-f-]{36}$/i.test(organizationId)) {
+      return json(400, { error: "Organización, perfil administrador o integrante no válido." }, origin);
     }
 
-    const { data: target, error: targetError } = await adminClient
-      .from("integrantes")
-      .select("id, nombre, email, sede_id, rol_acceso, user_id")
-      .eq("id", memberId)
-      .maybeSingle();
-
-    if (targetError || !target) return json(404, { error: "No se encontró el integrante." }, origin);
-
-    const isSameSiteLeader =
-      !!callerProfile &&
-      String(callerProfile.rol_acceso || "").toLowerCase() === "lider" &&
-      !!callerProfile.sede_id &&
-      callerProfile.sede_id === target.sede_id;
-
-    if (isSameSiteLeader && String(target.rol_acceso || "").toLowerCase() !== "miembro") {
-      return json(403, { error: "El líder solo puede restablecer claves de integrantes de su sede." }, origin);
+    const { data: authorizedRows, error: authorizationError } = await callerClient.rpc(
+      "soundteam_autorizar_reinicio_clave_v2",
+      {
+        p_organizacion_id: organizationId,
+        p_actor_integrante_id: actorProfileId,
+        p_objetivo_integrante_id: memberId,
+      },
+    );
+    const authorized = Array.isArray(authorizedRows) ? authorizedRows[0] : authorizedRows;
+    if (authorizationError || !authorized?.target_user_id || !authorized?.target_email) {
+      return json(403, { error: authorizationError?.message || "No tienes permiso para restablecer esta cuenta." }, origin);
     }
-
-    if (!globalAdmin && !isSameSiteLeader) {
-      return json(403, { error: "Solo el administrador global o el líder de la misma sede puede generar esta clave." }, origin);
-    }
-
-    if (!target.user_id || !target.email) {
-      return json(409, { error: "Este integrante todavía no tiene una cuenta de acceso vinculada." }, origin);
-    }
-
-    if (target.user_id === "3be393a8-b6f5-4bf1-b303-961f027e3416" && !globalAdmin) {
-      return json(403, { error: "No puedes cambiar la clave del administrador global." }, origin);
-    }
+    const target = {
+      user_id: authorized.target_user_id,
+      email: authorized.target_email,
+      nombre: authorized.target_name || "Integrante",
+    };
 
     const { data: targetAuth, error: targetAuthError } =
       await adminClient.auth.admin.getUserById(target.user_id);

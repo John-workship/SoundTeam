@@ -28,7 +28,7 @@ create table if not exists public.organizacion_miembros (
   organizacion_id uuid not null references public.organizaciones(id) on delete restrict,
   auth_user_id uuid not null references auth.users(id) on delete cascade,
   integrante_id bigint not null references public.integrantes(id) on delete restrict,
-  rol text not null default 'miembro' check (rol in ('propietario','admin','lider','miembro')),
+  rol text not null default 'miembro' check (rol in ('propietario','admin','admin_sede','lider','miembro')),
   estado text not null default 'activo' check (estado in ('activo','invitado','suspendido')),
   created_at timestamptz not null default now(),
   constraint organizacion_miembros_perfil_unique unique (organizacion_id, integrante_id)

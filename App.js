@@ -3575,7 +3575,7 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{generandoClaveTemporalId === int.id ? "Generando..." : "🔑 Clave temporal"}</Text>
                             </TouchableOpacity>
                           )}
-                          {(!["admin","propietario"].includes(int.rolAcceso) && (esAdmin || int.rolAcceso === "miembro")) && (
+                          {(int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (esAdmin && int.rolAcceso !== "admin") || int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               style={{ backgroundColor: t.primary, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => {

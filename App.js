@@ -1250,6 +1250,8 @@ export default function App() {
     setOrganizacionId(null);
     setActorIntegranteId(null);
     setPerfilesDisponibles([]);
+    setSesionAuthSinPerfil(false);
+    setTokenInvitacionInput("");
     setIntegrantes([]);
     setEmailInput("");
     setPasswordInput("");
@@ -1271,7 +1273,17 @@ export default function App() {
       if (avatarError) { setGuardandoPerfil(false); alert(`No se pudo preparar la foto privada: ${avatarError.message}`); return false; }
       fotoVisible = avatarFirmado?.signedUrl || null;
     }
-    const { error } = await supabase.rpc("soundteam_actualizar_perfil", { p_nombre: nombreLimpio, p_avatar_url: nuevaFoto || null });
+    if (!organizacionId || !actorIntegranteId) {
+      setGuardandoPerfil(false);
+      alert("No hay una organización y perfil activos.");
+      return false;
+    }
+    const { error } = await supabase.rpc("soundteam_actualizar_perfil_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_nombre: nombreLimpio,
+      p_avatar_url: nuevaFoto || null,
+    });
     setGuardandoPerfil(false);
     if (error) { alert(`No se pudo guardar tu perfil: ${error.message}`); return false; }
     setUsuario(nombreLimpio);
@@ -1291,7 +1303,8 @@ export default function App() {
     try {
       setGuardandoPerfil(true);
       const extension = (asset.fileName || asset.uri.split(".").pop() || "jpg").split(".").pop().toLowerCase();
-      const ruta = `${usuarioId}/avatar-${Date.now()}.${extension}`;
+      if (!organizacionId || !actorIntegranteId) throw new Error("No hay un perfil activo para guardar la foto.");
+      const ruta = `${usuarioId}/${organizacionId}/${actorIntegranteId}/avatar-${Date.now()}.${extension}`;
       const respuesta = await fetch(asset.uri);
       const archivo = await respuesta.blob();
       const { error: uploadError } = await supabase.storage.from("avatars").upload(ruta, archivo, { upsert: true, contentType: asset.mimeType || "image/jpeg" });
@@ -1321,6 +1334,15 @@ export default function App() {
     setSedeIdSeleccionada(perfil.sede_id || "general");
     setFotoPerfil(null);
     setFotoPerfilRuta(null);
+    const { data: rutaAvatar, error: errorAvatar } = await supabase.rpc("soundteam_obtener_avatar_perfil_v2", {
+      p_organizacion_id: perfil.organizacion_id,
+      p_actor_integrante_id: perfil.integrante_id,
+    });
+    if (!errorAvatar && rutaAvatar) {
+      setFotoPerfilRuta(rutaAvatar);
+      const { data: avatarFirmado } = await supabase.storage.from("avatars").createSignedUrl(rutaAvatar, 3600);
+      setFotoPerfil(avatarFirmado?.signedUrl || null);
+    }
     setSesionIniciada(true);
     setPerfilesDisponibles([]);
     setIntegrantes([]);

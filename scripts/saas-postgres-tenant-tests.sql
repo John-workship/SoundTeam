@@ -541,10 +541,12 @@ end
 $tests$;
 
 -- The sensitive password-reset authorization RPC is callable only by the trusted Edge Function role.
+select set_config('test.alpha_organization_id',
+  (select id::text from public.organizaciones where slug='ipuc-m3'), false);
 set role service_role;
 select * from public.soundteam_autorizar_reinicio_clave_v2(
   '00000000-0000-4000-8000-000000000001',
-  (select id from public.organizaciones where slug='ipuc-m3'),
+  current_setting('test.alpha_organization_id')::uuid,
   1001,
   1005
 );

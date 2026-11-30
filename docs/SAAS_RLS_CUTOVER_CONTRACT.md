@@ -90,3 +90,10 @@ El run #186 aprobó build web y pruebas PostgreSQL con el corte RLS fail-closed.
 Los deployments con rama `saas-multiiglesia` aparecen como previews (`target: null`). El deployment de producción más reciente consultado pertenece a `soundteam-2.0`, commit `fadab11c`; la rama SaaS no se ha promovido.
 
 La secuencia pendiente ya no es migrar App.js: es validar backfill, Storage/Realtime y rollback en el proyecto remoto, y después aplicar Supabase + merge + producción sólo con autorización explícita.
+
+
+## Normalización de sede legacy
+
+Decisión confirmada: la sede histórica `principal` se fusiona en `general`. La migración `20261130090000_legacy_principal_site_normalization_draft.sql` mueve las referencias de integrantes, servicios, repertorio y mensajes sin cambiar IDs ni contenido, y elimina la clave `principal` redundante.
+
+El test de regresión crea registros legacy en la base desechable, repite la migración y comprueba preservación y destino. La migración no se ha aplicado al proyecto remoto.

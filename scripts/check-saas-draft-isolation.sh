@@ -86,7 +86,7 @@ if [[ -f "$INVITATION_DRAFT" ]]; then
     "created_by_integrante_id" \
     "revoked_by_integrante_id" \
     "get diagnostics v_rows = row_count" \
-    "estado = 'miembro'" \
+    "'miembro', 'activo'" \
     "grant execute on function public.soundteam_aceptar_invitacion_v2(text)" \
     "rollback;"; do
     if ! grep -Fqi "$required" "$INVITATION_DRAFT"; then

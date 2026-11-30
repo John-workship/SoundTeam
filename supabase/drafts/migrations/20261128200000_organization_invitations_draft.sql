@@ -214,6 +214,9 @@ begin
   where i.id = v_inv.integrante_id
     and i.organizacion_id = v_inv.organizacion_id
     and i.user_id is null
+    -- Re-check privilege at redemption; the legacy profile may have changed after issue.
+    and lower(btrim(coalesce(i.rol_acceso, ''))) not in
+      ('admin', 'administrador', 'lider', 'líder')
   for update;
 
   if not found then

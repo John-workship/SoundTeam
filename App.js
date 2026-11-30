@@ -227,6 +227,8 @@ export default function App() {
   const [sedeIdSeleccionada, setSedeIdSeleccionada] = useState("general");
   const [integrantes, setIntegrantes] = useState([]);
   const [perfilesDisponibles, setPerfilesDisponibles] = useState([]);
+  const [sesionAuthSinPerfil, setSesionAuthSinPerfil] = useState(false);
+  const [tokenInvitacionInput, setTokenInvitacionInput] = useState("");
   const [perfilActivo, setPerfilActivo] = useState(null);
   const [organizacionId, setOrganizacionId] = useState(null);
   const [actorIntegranteId, setActorIntegranteId] = useState(null);
@@ -298,6 +300,8 @@ export default function App() {
       setRolUsuario("miembro");
       setRolesMusicalesUsuario([]);
       setPerfilesDisponibles([]);
+      setSesionAuthSinPerfil(false);
+      setTokenInvitacionInput("");
       setPerfilActivo(null);
       setOrganizacionId(null);
       setActorIntegranteId(null);
@@ -334,7 +338,9 @@ export default function App() {
     }
     if (!Array.isArray(perfiles) || perfiles.length === 0) {
       setPerfilesDisponibles([]);
-      setErrorAuth("Tu cuenta no tiene perfiles activos en SoundTeam. Solicita una invitación al administrador de tu organización.");
+      setSesionAuthSinPerfil(true);
+      setErrorAuth("");
+      setMensajeAuth("Tu cuenta está autenticada, pero aún no tiene un perfil. Pega el token de invitación que te entregó el administrador.");
       setSesionIniciada(false);
       return;
     }
@@ -342,6 +348,7 @@ export default function App() {
     setEmailUsuario(session.user.email.trim().toLowerCase());
     setUsuarioId(session.user.id);
     setPerfilesDisponibles(perfiles);
+    setSesionAuthSinPerfil(false);
     setPerfilActivo(null);
     setOrganizacionId(null);
     setActorIntegranteId(null);
@@ -1092,6 +1099,31 @@ export default function App() {
   useEffect(() => {
     if (sesionIniciada && pestana === "chat") cargarMensajesSupabase();
   }, [idServicioChatActivo, sesionIniciada, pestana, organizacionId, actorIntegranteId]);
+
+  const aceptarInvitacion = async () => {
+    const token = tokenInvitacionInput.trim();
+    if (!/^[0-9a-fA-F]{64}$/.test(token)) {
+      setErrorAuth("El token de invitación debe tener 64 caracteres hexadecimales.");
+      return;
+    }
+    setCargandoAuth(true);
+    setErrorAuth("");
+    try {
+      const { error: errorAceptacion } = await supabase.rpc("soundteam_aceptar_invitacion_v2", { p_token: token });
+      if (errorAceptacion) throw errorAceptacion;
+      const { data: perfiles, error: errorPerfiles } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
+      if (errorPerfiles) throw errorPerfiles;
+      if (!Array.isArray(perfiles) || perfiles.length === 0) throw new Error("La invitación fue aceptada, pero no se encontró el perfil activo.");
+      setPerfilesDisponibles(perfiles);
+      setSesionAuthSinPerfil(false);
+      setTokenInvitacionInput("");
+      setMensajeAuth("Invitación aceptada. Selecciona la organización y el perfil para continuar.");
+    } catch (error) {
+      setErrorAuth(`No se pudo aceptar la invitación: ${error.message}`);
+    } finally {
+      setCargandoAuth(false);
+    }
+  };
 
   const handleLogin = async () => {
     const email = emailInput.trim().toLowerCase();
@@ -1885,6 +1917,28 @@ export default function App() {
                   <Text style={{ color: t.textSub, fontSize: 12, marginTop: 5 }}>{perfil.perfil_nombre} · {perfil.sede_id} · {String(perfil.rol_organizacion || "miembro").replace("_", " ")}</Text>
                 </TouchableOpacity>
               ))}
+              <TouchableOpacity onPress={handleLogout} style={{ padding: 10, alignItems: "center" }}>
+                <Text style={{ color: t.textSub, fontSize: 12, fontWeight: "700" }}>Cerrar sesión</Text>
+              </TouchableOpacity>
+            </View>
+          ) : sesionAuthSinPerfil ? (
+            <View style={{ marginTop: 16 }}>
+              <Text style={{ color: t.textSub, fontSize: 12, lineHeight: 18, marginBottom: 12 }}>Iniciaste sesión correctamente. Para vincular tu cuenta, pega aquí el token de invitación. Debes usar el mismo correo al que fue creada.</Text>
+              <Text style={[styles.inputLabel, { color: t.textMain }]}>Token de invitación</Text>
+              <TextInput
+                style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain }]}
+                placeholder="Pega el token de 64 caracteres"
+                placeholderTextColor={t.textSub}
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={tokenInvitacionInput}
+                onChangeText={setTokenInvitacionInput}
+              />
+              <TouchableOpacity style={[styles.loginButton, { backgroundColor: t.primary, marginTop: 8 }]} onPress={aceptarInvitacion} disabled={cargandoAuth}>
+                <Text style={styles.loginButtonText}>{cargandoAuth ? "Validando invitación..." : "Aceptar invitación"}</Text>
+              </TouchableOpacity>
+              {!!mensajeAuth && <Text style={{ color: "#16A34A", fontSize: 12, marginTop: 8 }}>{mensajeAuth}</Text>}
+              {!!errorAuth && <Text accessibilityRole="alert" style={{ color: "#EF4444", fontSize: 12, marginTop: 8 }}>{errorAuth}</Text>}
               <TouchableOpacity onPress={handleLogout} style={{ padding: 10, alignItems: "center" }}>
                 <Text style={{ color: t.textSub, fontSize: 12, fontWeight: "700" }}>Cerrar sesión</Text>
               </TouchableOpacity>
@@ -3315,19 +3369,23 @@ export default function App() {
                               }
                             }
                             if (idMiembroEditando === null) {
-                              const { data: invitacion, error: errorInvitacion } = await supabase.rpc("soundteam_crear_invitacion_v2", {
-                                p_organizacion_id: organizacionId,
-                                p_actor_integrante_id: actorIntegranteId,
-                                p_integrante_id: idObjetivo,
-                                p_email: correoMiembro,
-                              });
-                              if (errorInvitacion) {
-                                alert(`Perfil creado. No se pudo generar la invitación: ${errorInvitacion.message}`);
+                              if (esAdmin || rolUsuario === "admin_sede") {
+                                const { data: invitacion, error: errorInvitacion } = await supabase.rpc("soundteam_crear_invitacion_v2", {
+                                  p_organizacion_id: organizacionId,
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_integrante_id: idObjetivo,
+                                  p_email: correoMiembro,
+                                });
+                                if (errorInvitacion) {
+                                  alert(`Perfil creado. No se pudo generar la invitación: ${errorInvitacion.message}`);
+                                } else {
+                                  const token = Array.isArray(invitacion) ? invitacion[0]?.token : null;
+                                  alert(token
+                                    ? `Perfil creado. Comparte este token de invitación con ${correoMiembro}; vence en 72 horas:\n\n${token}\n\nLa persona debe iniciar sesión con ese mismo correo y aceptar la invitación.`
+                                    : "Perfil creado, pero el servidor no devolvió el token de invitación.");
+                                }
                               } else {
-                                const token = Array.isArray(invitacion) ? invitacion[0]?.token : null;
-                                alert(token
-                                  ? `Perfil creado. Comparte este token de invitación con ${correoMiembro}; vence en 72 horas:\n\n${token}\n\nLa persona debe iniciar sesión con ese mismo correo y aceptar la invitación.`
-                                  : "Perfil creado, pero el servidor no devolvió el token de invitación.");
+                                alert("Perfil creado. Un administrador de organización o de sede debe generar la invitación de acceso.");
                               }
                             }
                             await sincronizarDatosApp();
@@ -3344,7 +3402,7 @@ export default function App() {
                   {integrantesSeccionEquipo.map((int) => (
                     <View key={int.id} style={[styles.memberCard, { backgroundColor: t.cardBg, borderColor: t.border, borderRadius: 16, padding: esMovil ? 13 : 17, marginBottom: 10, borderWidth: 1 }]}>
                       <View style={styles.memberHeaderRow}>
-                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : "INTEGRANTE"}</Text></View>
+                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin" || int.rolAcceso === "propietario" ? "ADMINISTRADOR" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"}</Text></View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
                           {esAdminOLider && int.tieneCuenta === true && String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (
                             <TouchableOpacity

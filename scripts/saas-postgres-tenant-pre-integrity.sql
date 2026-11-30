@@ -3,6 +3,13 @@ insert into public.organizaciones(nombre,slug) values ('Beta Test','beta-test');
 insert into public.sedes(organizacion_id,clave,nombre)
 select id,'beta-central','Beta Central' from public.organizaciones where slug='beta-test';
 
+-- Real Beta rows make tenant isolation assertions meaningful.
+insert into public.servicios(id,fecha,titulo,sede_id,organizacion_id)
+select 2002,'2026-11-30','Servicio Beta','beta-central',id from public.organizaciones where slug='beta-test';
+insert into public.repertorio(titulo,sede_id,organizacion_id)
+select 'Canción Beta','beta-central',id from public.organizaciones where slug='beta-test';
+
+
 update public.integrantes
 set organizacion_id=(select id from public.organizaciones where slug='beta-test')
 where id=1004;

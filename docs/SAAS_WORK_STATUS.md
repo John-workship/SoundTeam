@@ -643,3 +643,24 @@ Contrato de corte y secuencia: `docs/SAAS_RLS_CUTOVER_CONTRACT.md`.
 5. Sólo después de aprobación explícita, planificar staging/producción.
 
 Sin cambios en Supabase remoto, Auth, Storage, cron, rama de producción ni despliegue productivo.
+
+
+## Verificación chat y preflight de integración frontend — 30 de noviembre de 2026
+
+### CI confirmado
+
+Los runs GitHub Actions #93 (commit `24f3d1041f9d76da8d8fc9de6bafd734b82935b1`) y #94 (commit `d7545ab4d055c07cb41480409abb4789e586245e`) finalizaron con ambos jobs en SUCCESS:
+- Static safety checks and Expo web build.
+- Disposable PostgreSQL tenant authorization tests.
+
+Quedan validados en PostgreSQL 17 desechable los cuatro RPC de chat: lectura tenant-scoped, envío con autor/Auth/sede derivados en servidor, edición propia/moderación y limpieza autorizada con auditoría. El run #94 también volvió a pasar el build web y controles estáticos después de incorporar el contrato del chat.
+
+### Preflight App.js
+
+Se volvió a inspeccionar el App.js de `saas-multiiglesia` (3671 líneas; blob SHA `24268067a744af182a01fad410490a6f595dafe6`). Sigue usando `claim_soundteam_profile()`, consulta de perfil único por `user_id`, lecturas directas de servicios/repertorio/mensajes y escrituras directas de chat, repertorio, servicios e integrantes.
+
+La integración del selector no debe ser un cambio visual aislado: la RPC `soundteam_listar_mis_perfiles_v2()` exige que la fundación SaaS esté instalada, y los datos de negocio deben cargarse sólo después de seleccionar el par organización+integrante. Los RPC de lectura de servicios, repertorio y equipo, y los cuatro RPC de chat, ya tienen drafts y pruebas; todavía no están instalados en Supabase remoto. Tampoco están completas las mutaciones v2 de repertorio/equipo/baja y el tratamiento seguro de Storage/Realtime.
+
+**Decisión técnica:** no conectar todavía el selector a las tablas legacy ni permitir que un perfil elegido ejecute escrituras directas. Primero completar los RPC de mutación pendientes y después hacer un corte de App.js coherente, con el frontend pasando organización y actor explícitos a cada operación. Dejar una mezcla de lecturas v2 y escrituras legacy abriría una brecha de autorización entre tenants.
+
+No se ejecutó SQL remoto, no se cambió Auth/Storage/RLS/cron, no hubo merge ni despliegue productivo. Costo incremental: $0.

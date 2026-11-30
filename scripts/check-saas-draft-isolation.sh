@@ -103,3 +103,24 @@ if [[ -f "$INVITATION_DRAFT" ]]; then
     exit 1
   fi
 fi
+
+# Service management RPCs must bind the exact actor profile and avoid direct-table writes.
+SERVICE_DRAFT="supabase/drafts/migrations/20261129180000_service_management_rpc_v2_selected_actor_draft.sql"
+if [[ -f "$SERVICE_DRAFT" ]]; then
+  for required in \
+    "soundteam_crear_servicio_v2" \
+    "soundteam_actualizar_datos_servicio_v2" \
+    "p_actor_integrante_id bigint" \
+    "soundteam_v2_actor_gestiona_sede" \
+    "organizacion_id, sede_id, fecha, titulo" \
+    "rollback;"; do
+    if ! grep -Fqi "$required" "$SERVICE_DRAFT"; then
+      echo "ERROR: falta control de gestión de servicios: $required"
+      exit 1
+    fi
+  done
+  if grep -Eiq "grant[[:space:]]+execute[[:space:]]+on[[:space:]]+function[[:space:]]+public[.]soundteam_v2_actor_gestiona_sede" "$SERVICE_DRAFT"; then
+    echo "ERROR: el helper interno de gestión de sede no debe exponerse a roles API."
+    exit 1
+  fi
+fi

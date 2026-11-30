@@ -59,6 +59,8 @@ def committed_copy(path: Path) -> str:
 def main() -> None:
     run_sql("Supabase-shaped disposable fixture", FIXTURE.read_text(encoding="utf-8"))
     for index, path in enumerate(FILES):
+        if index == 1:
+            run_sql("Tenant backfill assertions", (ROOT / "scripts" / "saas-postgres-backfill-assertions.sql").read_text(encoding="utf-8"))
         if index == 2:
             run_sql("Second-tenant fixture before composite constraints", PRE_INTEGRITY.read_text(encoding="utf-8"))
         run_sql(path.name + " (ephemeral commit)", committed_copy(path))

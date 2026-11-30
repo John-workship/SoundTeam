@@ -227,6 +227,11 @@ export default function App() {
   const [sedeIdSeleccionada, setSedeIdSeleccionada] = useState("general");
   const [integrantes, setIntegrantes] = useState([]);
   const [filtroEstadoIntegrantes, setFiltroEstadoIntegrantes] = useState("activo");
+  const [vistaEquipo, setVistaEquipo] = useState("miembros");
+  const [auditoriaItems, setAuditoriaItems] = useState([]);
+  const [cargandoAuditoria, setCargandoAuditoria] = useState(false);
+  const [errorAuditoria, setErrorAuditoria] = useState("");
+  const [filtroAuditoriaSede, setFiltroAuditoriaSede] = useState("");
   const [perfilesDisponibles, setPerfilesDisponibles] = useState([]);
   const [sesionAuthSinPerfil, setSesionAuthSinPerfil] = useState(false);
   const [tokenInvitacionInput, setTokenInvitacionInput] = useState("");
@@ -1572,6 +1577,25 @@ export default function App() {
     }
     await Promise.all([cargarServiciosSupabase(), cargarServiciosChatSupabase()]);
     alert("Servicio archivado. Su historial se conservó.");
+  };
+
+  const cargarAuditoria = async (sedeFiltro = filtroAuditoriaSede) => {
+    if (!organizacionId || !actorIntegranteId) return;
+    setCargandoAuditoria(true);
+    setErrorAuditoria("");
+    const { data, error } = await supabase.rpc("soundteam_listar_auditoria_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_sede_id: sedeFiltro || null,
+      p_limite: 100,
+    });
+    if (error) {
+      setErrorAuditoria(error.message || "No se pudo cargar la auditoría.");
+      setAuditoriaItems([]);
+    } else {
+      setAuditoriaItems(data || []);
+    }
+    setCargandoAuditoria(false);
   };
 
   const suspenderIntegrante = async (integrante) => {
@@ -3557,6 +3581,22 @@ export default function App() {
                     >
                       <Text style={styles.programBtnText}>＋ Agregar integrante</Text>
                     </TouchableOpacity>
+                    {["propietario","admin","admin_sede"].includes(rolUsuario) && (
+                      <TouchableOpacity
+                        style={[styles.programBtn, { backgroundColor: vistaEquipo === "auditoria" ? t.primary : t.bg, borderWidth: 1, borderColor: t.primary }]}
+                        onPress={() => {
+                          if (vistaEquipo === "auditoria") {
+                            setVistaEquipo("miembros");
+                          } else {
+                            setVistaEquipo("auditoria");
+                            setFiltroAuditoriaSede("");
+                            cargarAuditoria("");
+                          }
+                        }}
+                      >
+                        <Text style={[styles.programBtnText, { color: vistaEquipo === "auditoria" ? "#FFFFFF" : t.primary }]}>▤ Auditoría</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
 
 
@@ -3687,6 +3727,8 @@ export default function App() {
                     </View>
                   )}
 
+                  {vistaEquipo === "miembros" && (
+                    <>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
                     {[
                       { key: "activo", label: `Activos (${integrantesActivosSeccion.length})` },
@@ -3783,6 +3825,59 @@ export default function App() {
                       </View>
                     </View>
                   ))}
+                    </>
+                  )}
+                  {vistaEquipo === "auditoria" && (
+                    <View style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 14, padding: esMovil ? 12 : 16 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Registro de auditoría</Text>
+                          <Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>Últimos 100 movimientos administrativos</Text>
+                        </View>
+                        <TouchableOpacity onPress={() => cargarAuditoria()} style={{ backgroundColor: t.primary, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9 }}>
+                          <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Actualizar</Text>
+                        </TouchableOpacity>
+                      </View>
+                      {["propietario","admin"].includes(rolUsuario) && (
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                          {[
+                            { key: "", label: "Todas las sedes" },
+                            { key: "general", label: "General" },
+                            { key: "norte", label: "Norte" },
+                            { key: "sur", label: "Sur" },
+                            { key: "occidente", label: "Occidente" },
+                          ].map((op) => (
+                            <TouchableOpacity key={op.key || "todas"} onPress={() => { setFiltroAuditoriaSede(op.key); cargarAuditoria(op.key); }} style={{ borderRadius: 18, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderColor: filtroAuditoriaSede === op.key ? t.primary : t.border, backgroundColor: filtroAuditoriaSede === op.key ? t.primary : t.cardBg }}>
+                              <Text style={{ color: filtroAuditoriaSede === op.key ? "#FFFFFF" : t.textMain, fontSize: 9, fontWeight: "800" }}>{op.label}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+                      {cargandoAuditoria && <Text style={{ color: t.textSub, fontSize: 11, paddingVertical: 12 }}>Cargando movimientos...</Text>}
+                      {!!errorAuditoria && <Text style={{ color: "#DC2626", fontSize: 11, paddingVertical: 10 }}>{errorAuditoria}</Text>}
+                      {!cargandoAuditoria && !errorAuditoria && auditoriaItems.length === 0 && (
+                        <Text style={{ color: t.textSub, fontSize: 11, paddingVertical: 16, textAlign: "center" }}>Todavía no hay movimientos registrados para este filtro.</Text>
+                      )}
+                      {auditoriaItems.map((evento) => (
+                        <View key={evento.id} style={{ backgroundColor: t.cardBg, borderColor: t.border, borderWidth: 1, borderRadius: 11, padding: 12, marginBottom: 8 }}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                            <Text style={{ color: t.primary, fontSize: 10, fontWeight: "900", flex: 1 }}>{String(evento.accion || "movimiento").replace(/_/g, " ").toUpperCase()}</Text>
+                            <Text style={{ color: t.textSub, fontSize: 9 }}>{evento.sede_id || "Sin sede"}</Text>
+                          </View>
+                          <Text style={{ color: t.textMain, fontSize: 12, fontWeight: "800", marginTop: 6 }}>{evento.objetivo_nombre || "Registro administrativo"}</Text>
+                          <Text style={{ color: t.textSub, fontSize: 10, marginTop: 4 }}>Por {evento.actor_nombre || "Sistema"}{evento.actor_rol ? " · " + evento.actor_rol : ""}</Text>
+                          <Text style={{ color: t.textSub, fontSize: 9, marginTop: 3 }}>{evento.entidad} · {new Date(evento.created_at).toLocaleString("es-CO")}</Text>
+                          {(evento.datos_antes || evento.datos_despues) && (
+                            <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: t.border }}>
+                              {!!evento.datos_antes && <Text style={{ color: t.textSub, fontSize: 9, lineHeight: 14 }}>Antes: {JSON.stringify(evento.datos_antes)}</Text>}
+                              {!!evento.datos_despues && <Text style={{ color: t.textSub, fontSize: 9, lineHeight: 14, marginTop: 3 }}>Después: {JSON.stringify(evento.datos_despues)}</Text>}
+                            </View>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
                 </View>
                 </View>
               )}

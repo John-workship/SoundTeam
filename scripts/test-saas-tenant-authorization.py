@@ -63,6 +63,7 @@ def main() -> None:
             run_sql("Second-tenant fixture before composite constraints", PRE_INTEGRITY.read_text(encoding="utf-8"))
         run_sql(path.name + " (ephemeral commit)", committed_copy(path))
     run_sql("Tenant authorization assertions", TESTS.read_text(encoding="utf-8"))
+    # Seed a fifth historical key only after the main count-sensitive suite.
     run_sql("Legacy principal site regression seed", (ROOT / "scripts" / "saas-postgres-legacy-site-seed.sql").read_text(encoding="utf-8"))
     normalization = MIGRATIONS / "20261130090000_legacy_principal_site_normalization_draft.sql"
     run_sql("Legacy principal site normalization (repeatability)", committed_copy(normalization))

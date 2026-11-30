@@ -4,6 +4,7 @@
 begin;
 
 create or replace function public.soundteam_autorizar_reinicio_clave_v2(
+  p_caller_auth_user_id uuid,
   p_organizacion_id uuid,
   p_actor_integrante_id bigint,
   p_objetivo_integrante_id bigint
@@ -26,10 +27,8 @@ declare
   v_target_email text;
   v_target_name text;
 begin
-  if not public.soundteam_validar_perfil_seleccionado(
-    p_organizacion_id, p_actor_integrante_id
-  ) then
-    raise exception 'El perfil administrador seleccionado no está autorizado.';
+  if p_caller_auth_user_id is null then
+    raise exception 'No se pudo validar la identidad de quien solicita el restablecimiento.';
   end if;
 
   select i.sede_id, om.rol
@@ -38,10 +37,11 @@ begin
   join public.organizacion_miembros om
     on om.organizacion_id = i.organizacion_id
    and om.integrante_id = i.id
-   and om.auth_user_id = (select auth.uid())
+   and om.auth_user_id = p_caller_auth_user_id
    and om.estado = 'activo'
   where i.organizacion_id = p_organizacion_id
-    and i.id = p_actor_integrante_id;
+    and i.id = p_actor_integrante_id
+    and i.user_id = p_caller_auth_user_id;
 
   select i.sede_id, om.rol, i.user_id, i.email, i.nombre
     into v_target_sede, v_target_rol, v_target_user, v_target_email, v_target_name
@@ -90,9 +90,9 @@ begin
 end;
 $function$;
 
-revoke all on function public.soundteam_autorizar_reinicio_clave_v2(uuid,bigint,bigint)
-  from public, anon;
-grant execute on function public.soundteam_autorizar_reinicio_clave_v2(uuid,bigint,bigint)
-  to authenticated;
+revoke all on function public.soundteam_autorizar_reinicio_clave_v2(uuid,uuid,bigint,bigint)
+  from public, anon, authenticated;
+grant execute on function public.soundteam_autorizar_reinicio_clave_v2(uuid,uuid,bigint,bigint)
+  to service_role;
 
 rollback;

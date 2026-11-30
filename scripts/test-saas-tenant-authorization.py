@@ -11,6 +11,7 @@ MIGRATIONS = ROOT / "supabase" / "drafts" / "migrations"
 # The quarantined implicit-profile legacy artifact is intentionally excluded.
 FILES = [
     MIGRATIONS / "20261128150000_saas_tenant_foundation_draft.sql",
+    MIGRATIONS / "20261130090000_legacy_principal_site_normalization_draft.sql",
     MIGRATIONS / "20261128170000_tenant_authorization_helpers_draft.sql",
     MIGRATIONS / "20261128213000_selected_profile_authorization_helpers_draft.sql",
     MIGRATIONS / "20261128200000_organization_invitations_draft.sql",
@@ -62,7 +63,11 @@ def main() -> None:
             run_sql("Second-tenant fixture before composite constraints", PRE_INTEGRITY.read_text(encoding="utf-8"))
         run_sql(path.name + " (ephemeral commit)", committed_copy(path))
     run_sql("Tenant authorization assertions", TESTS.read_text(encoding="utf-8"))
-    print("OK: tenant foundation + helper drafts executed in disposable PostgreSQL.")
+    run_sql("Legacy principal site regression seed", (ROOT / "scripts" / "saas-postgres-legacy-site-seed.sql").read_text(encoding="utf-8"))
+    normalization = MIGRATIONS / "20261130090000_legacy_principal_site_normalization_draft.sql"
+    run_sql("Legacy principal site normalization (repeatability)", committed_copy(normalization))
+    run_sql("Legacy principal site regression assertions", (ROOT / "scripts" / "saas-postgres-legacy-site-assertions.sql").read_text(encoding="utf-8"))
+    print("OK: tenant foundation + helper drafts + legacy site normalization executed in disposable PostgreSQL.")
 
 if __name__ == "__main__":
     try:

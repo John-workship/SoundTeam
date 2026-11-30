@@ -90,11 +90,15 @@ begin
     raise exception 'FAIL: multiple services per day/site were not preserved';
   end if;
 
-  assignment_id := public.soundteam_postularse_servicio_v2(2001,1001,'piano');
+  -- Self-postulation must use a profile assigned to the service site.
+  -- The confirmed organization owner is in General; service 2001 belongs to Norte.
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+  assignment_id := public.soundteam_postularse_servicio_v2(2001,1003,'piano');
   if assignment_id is null then raise exception 'FAIL: self-postulation did not return assignment ID'; end if;
-  if (select count(*) from public.soundteam_listar_asignaciones_servicio_v2(2001,1001)) <> 1 then
+  if (select count(*) from public.soundteam_listar_asignaciones_servicio_v2(2001,1003)) <> 1 then
     raise exception 'FAIL: assigned musician cannot list service assignments';
   end if;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   if not public.soundteam_actualizar_setlist_servicio_v2(2001,1001,'Prueba CI','[{"titulo":"Canción de prueba"}]'::jsonb) then
     raise exception 'FAIL: manager could not update service setlist';
   end if;

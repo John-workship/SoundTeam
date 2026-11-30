@@ -36,7 +36,7 @@ select 'Beta Admin','Mensaje Beta','08:00 PM','servicio',false,'beta-central',
 from public.organizaciones o where o.slug='beta-test';
 
 
-update public.integrantes set roles_musicales='["piano"]'::jsonb where id=1001;
+update public.integrantes set roles_musicales='["piano"]'::jsonb where id in (1001,1003);
 update public.integrantes set roles_musicales='["vozPrincipal"]'::jsonb where id=1002;
 
 -- Invitation targets and Auth identity are prepared before composite tenant FKs.

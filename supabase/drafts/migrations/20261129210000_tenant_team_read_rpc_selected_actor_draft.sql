@@ -11,7 +11,7 @@ returns table (
   id bigint,
   nombre text,
   email text,
-  user_id uuid,
+  tiene_cuenta boolean,
   sede_id text,
   rol_acceso text,
   roles_musicales jsonb
@@ -46,7 +46,7 @@ begin
   return query
   select i.id, i.nombre,
          case when v_puede_ver_datos_contacto then i.email else null end,
-         case when v_puede_ver_datos_contacto then i.user_id else null end,
+         case when v_puede_ver_datos_contacto then (i.user_id is not null) else null end,
          i.sede_id,
          case
            when om.rol in ('propietario','admin') then 'admin'

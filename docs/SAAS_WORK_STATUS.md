@@ -529,3 +529,28 @@ La revisión detectó y corrigió un error de alcance en el helper de asignacion
 Se amplió el control estático para estas RPC. Sigue pendiente validar los drafts con PostgreSQL real; el parser pglast en CI solo valida sintaxis exterior, no compila cuerpos PL/pgSQL ni resuelve dependencias. App.js aún hace INSERT/UPDATE directo de servicios y no envía perfil actor. No se conectará hasta completar pruebas SQL y el reemplazo coordinado de RLS.
 
 No hubo cambios en producción, Supabase remoto, Auth, Storage, cron, ni despliegues. Sin merge ni costos incrementales.
+
+
+## Matriz completa de integración App.js — 29 de noviembre de 2026
+
+Se añadió `docs/SAAS_APPJS_SUPABASE_CALLSITE_MIGRATION_MATRIX.md` (commit `3d1e5e9`) tras recorrer todos los callsites Supabase de App.js.
+
+La matriz cubre:
+- login/claim y consulta de perfil único;
+- lecturas de servicios, repertorio y chat;
+- CRUD de repertorio e importación masiva;
+- envío, edición y limpieza del chat;
+- postulación y retiro de asignaciones;
+- edición de setlist, orden, creación, actualización y borrado de servicios;
+- CRUD de integrantes;
+- Storage privado de avatares y canales Realtime de proyección.
+
+Hallazgos funcionales añadidos:
+- El chat permite al cliente falsificar autor, user_id y sede si la política/RPC no los deriva del servidor.
+- Importación de repertorio tiene una carrera entre SELECT previo e INSERT.
+- Borrados físicos de servicios/integrantes necesitan política de retención y reglas FK.
+- Realtime debe aplicar autorización por recurso; el nombre del canal no es una frontera de seguridad.
+- El líder debe poder crear perfiles de miembros de su sede, pero no elevarlos a admin/líder ni asignarles Auth IDs.
+- Múltiples servicios por fecha/sede deben mantenerse permitidos.
+
+No se modificó App.js todavía. Se migrará después de las pruebas backend y del reemplazo coordinado de RLS; así se evita dejar el frontend apuntando a RPC que no existen en el proyecto real.

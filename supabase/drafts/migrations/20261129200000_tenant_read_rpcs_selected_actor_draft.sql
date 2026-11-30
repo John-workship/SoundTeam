@@ -84,23 +84,28 @@ set search_path = ''
 as $function$
 declare
   v_sede text;
+  v_rol text;
 begin
   if not public.soundteam_validar_perfil_seleccionado(p_organizacion_id, p_actor_integrante_id) then
     raise exception 'El perfil seleccionado no está autorizado.';
   end if;
 
-  select i.sede_id into v_sede
+  select i.sede_id,om.rol into v_sede,v_rol
   from public.integrantes i
+  join public.organizacion_miembros om
+    on om.organizacion_id=i.organizacion_id
+   and om.integrante_id=i.id
+   and om.auth_user_id=(select auth.uid())
+   and om.estado='activo'
   where i.organizacion_id = p_organizacion_id
-    and i.id = p_actor_integrante_id
-    and i.user_id = (select auth.uid());
+    and i.id = p_actor_integrante_id;
 
   return query
   select r.id, r.titulo, r.artista, r.tono, r.bpm, r.etiquetas,
          r.letra, r.sede_id, r.created_at, r.tipo_set, r.compas
   from public.repertorio r
   where r.organizacion_id = p_organizacion_id
-    and r.sede_id = v_sede
+    and (v_rol in ('propietario','admin') or r.sede_id = v_sede)
   order by r.titulo, r.id;
 end;
 $function$;

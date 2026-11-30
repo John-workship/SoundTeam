@@ -39,6 +39,12 @@ jobs:
       - name: Check SaaS draft isolation
         run: bash scripts/check-saas-draft-isolation.sh
 
+      - name: Install PostgreSQL SQL parser
+        run: python -m pip install --disable-pip-version-check pglast==7.7
+
+      - name: Parse all isolated SQL drafts
+        run: python scripts/validate-saas-sql-syntax.py
+
       - name: Build Expo web application
         run: npm run build:web
 

@@ -434,7 +434,7 @@ Se añadió `supabase/drafts/migrations/20261129100000_membership_discovery_sele
 Incluye:
 - RPC `soundteam_listar_mis_perfiles_v2()`: implementa el contrato de identidad existente; lista únicamente perfiles activos del usuario autenticado, sin parámetros de identidad y sin devolver correo, Auth UUID, PIN ni tokens.
 - RPC `soundteam_validar_perfil_seleccionado(organizacion_id, integrante_id)`: valida pertenencia, organización, estado y coincidencia entre `organizacion_miembros.auth_user_id` e `integrantes.user_id`.
-- Privilegios explícitos: ejecución para `authenticated`, revocada a `PUBLIC` y `anon`.
+- Privilegios explícitos: solo el listado de perfiles se concede a `authenticated`; el validador exacto es helper interno y tiene EXECUTE revocado también a `authenticated` (commit `5090bea`).
 - Casos de verificación negativos y positivos documentados.
 
 **Límite:** sigue siendo un borrador transaccional con `ROLLBACK`. No está instalado en Supabase. Las RPC de negocio aún deben recibir y validar el perfil seleccionado; App.js todavía no consume este contrato. No se habilita el selector hasta completar y probar ese corte coordinado.

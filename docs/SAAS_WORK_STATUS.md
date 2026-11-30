@@ -732,3 +732,17 @@ No hubo cambios en Supabase remoto, merge ni despliegue de producción. Costo in
 5. Aplicar las migraciones remotas, hacer merge y desplegar sólo después de autorización explícita.
 
 Todos los SQL SaaS siguen en drafts aislados con `ROLLBACK`. No se aplicó nada en Supabase remoto, no hubo merge ni despliegue productivo. Costo incremental: $0.
+
+
+## Retención, invitaciones y archivo lógico — 30 de noviembre de 2026
+
+Se añadieron dos operaciones para evitar eliminaciones físicas:
+- `soundteam_suspender_integrante_v2`: suspende la membresía de un integrante, registra auditoría y conserva perfil, asignaciones y mensajes.
+- `soundteam_archivar_servicio_v2`: archiva el servicio y lo oculta de las listas activas; conserva fila, setlist y relaciones históricas.
+- `soundteam_revocar_invitacion_perfil_v2`: revoca la invitación pendiente por perfil, sin exponer el ID interno de invitación al frontend.
+
+App.js ya presenta acciones de suspender integrante, archivar servicio, renovar/generar invitación y revocar invitación. El flujo de invitación sigue usando entrega manual del token; el administrador debe compartirlo directamente. El registro Auth requiere confirmar el correo cuando Supabase tenga confirmación habilitada.
+
+GitHub Actions run #158 aprobó build web y pruebas PostgreSQL antes del último bloque de invitaciones. Run #162 contiene la integración completa de archivo lógico e invitaciones y está pendiente de resultado.
+
+No se aplicaron migraciones en Supabase remoto, no hubo merge ni despliegue de producción. Costo incremental: $0.

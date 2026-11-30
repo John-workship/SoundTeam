@@ -498,7 +498,7 @@ begin
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   select invitacion_id into invitation_id
   from public.soundteam_crear_invitacion_v2(
-    alpha,1001,new_leader_member_id,'nuevo.por.lider@alpha.test'
+    alpha,1001,new_leader_member_id,'nuevo.lider@alpha.test'
   );
   if invitation_id is null or not public.soundteam_revocar_invitacion_perfil_v2(
     alpha,1001,new_leader_member_id

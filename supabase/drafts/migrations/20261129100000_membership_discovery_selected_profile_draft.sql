@@ -39,7 +39,7 @@ begin
     o.nombre,
     o.slug,
     i.id,
-    i.nombre,
+    coalesce(nullif(i.nombre_perfil, ''), i.nombre),
     i.sede_id,
     i.roles_musicales,
     om.rol,

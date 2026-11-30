@@ -1,0 +1,46 @@
+name: SoundTeam SaaS branch validation
+
+on:
+  push:
+    branches:
+      - saas-multiiglesia
+  pull_request:
+    branches:
+      - saas-multiiglesia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: saas-branch-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Static safety checks and Expo web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Check SaaS draft isolation
+        run: bash scripts/check-saas-draft-isolation.sh
+
+      - name: Build Expo web application
+        run: npm run build:web
+
+      - name: Confirm build output
+        run: test -s dist/index.html

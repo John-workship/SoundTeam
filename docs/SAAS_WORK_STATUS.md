@@ -862,6 +862,11 @@ Se endureció el draft de fundación `20261128150000_saas_tenant_foundation_draf
 
 Se añadió `scripts/saas-postgres-backfill-assertions.sql` y se integró al runner CI inmediatamente después de la fundación. Verifica la organización IPUC M3, las cuatro sedes canónicas, las membresías Auth coincidentes, los roles mínimos y que ningún perfil haya sido promovido a propietario. Estas pruebas se ejecutan únicamente en PostgreSQL desechable.
 
-**Decisión pendiente y bloqueante para la puesta en marcha:** designar explícitamente qué cuenta será `propietario` de IPUC M3. El único perfil legacy `admin` se conserva como `admin`; no se le eleva por inferencia. No se ha asignado propietario ni se ha tocado el esquema remoto.
+**Designación confirmada por el usuario:** el propietario inicial de IPUC M3 será el perfil Alex que ya tiene el rol legacy `admin` en la sede `general`. La migración no selecciona por nombre (hay nombres repetidos): exige exactamente un perfil legacy `admin`/`administrador` vinculado a Auth en `general`, verifica que no exista otro propietario y eleva únicamente esa membresía a `propietario`. Los demás administradores conservan `admin`. La prueba de backfill comprueba que existe exactamente un propietario y que corresponde al perfil de General confirmado. Si el perfil no es único, no tiene Auth válido o hay conflicto con otro propietario, la migración aborta.
 
 El backfill sigue siendo un borrador. No se ha aplicado en Supabase remoto, no hay merge ni despliegue de producción y el costo incremental sigue en $0.
+
+
+## Designación explícita del propietario inicial — 30 de noviembre de 2026
+
+El usuario confirmó que el propietario inicial de IPUC M3 será el perfil Alex que ya tiene rol legacy `admin` en `general`. Se implementó el selector seguro por organización + sede canónica + rol legacy + cuenta Auth, nunca por nombre visible. La migración exige exactamente un candidato y aborta ante ambigüedad, Auth no válido o propietario previo distinto. El resto de administradores conserva su rol. El fixture PostgreSQL desechable ahora modela al administrador confirmado en General y las assertions exigen un propietario único, los otros roles esperados y la identidad Auth coincidente. Esta designación permanece en el draft; no se ha aplicado al proyecto Supabase remoto.

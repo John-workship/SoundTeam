@@ -232,6 +232,8 @@ export default function App() {
   const [cargandoAuditoria, setCargandoAuditoria] = useState(false);
   const [errorAuditoria, setErrorAuditoria] = useState("");
   const [filtroAuditoriaSede, setFiltroAuditoriaSede] = useState("");
+  const [busquedaAuditoria, setBusquedaAuditoria] = useState("");
+  const [filtroAuditoriaTipo, setFiltroAuditoriaTipo] = useState("todos");
   const [perfilesDisponibles, setPerfilesDisponibles] = useState([]);
   const [sesionAuthSinPerfil, setSesionAuthSinPerfil] = useState(false);
   const [tokenInvitacionInput, setTokenInvitacionInput] = useState("");
@@ -445,6 +447,11 @@ export default function App() {
   const integrantesFiltradosSeccion = filtroEstadoIntegrantes === "todos"
     ? integrantesSeccionEquipo
     : integrantesSeccionEquipo.filter((m) => m.estadoMembresia === filtroEstadoIntegrantes);
+  const auditoriaFiltrada = auditoriaItems.filter((evento) => {
+    const termino = busquedaAuditoria.trim().toLowerCase();
+    const texto = [evento.actor_nombre, evento.objetivo_nombre, evento.accion, evento.entidad].filter(Boolean).join(" ").toLowerCase();
+    return (!termino || texto.includes(termino)) && (filtroAuditoriaTipo === "todos" || evento.entidad === filtroAuditoriaTipo);
+  });
 
   const nombresMeses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
   const fechaActualObj = new Date();
@@ -3833,6 +3840,25 @@ export default function App() {
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Registro de auditoría</Text>
                           <Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>Últimos 100 movimientos administrativos</Text>
+                        <TextInput
+                          style={[styles.loginInput, { backgroundColor: t.cardBg, borderColor: t.border, color: t.textMain, borderRadius: 10, minHeight: 42, marginTop: 10 }]}
+                          placeholder="Buscar integrante o responsable"
+                          placeholderTextColor={t.textSub}
+                          value={busquedaAuditoria}
+                          onChangeText={setBusquedaAuditoria}
+                        />
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                          {[
+                            { key: "todos", label: "Todos" },
+                            { key: "integrante", label: "Integrantes" },
+                            { key: "membresia", label: "Membresías" },
+                            { key: "invitacion", label: "Invitaciones" },
+                          ].map((op) => (
+                            <TouchableOpacity key={op.key} onPress={() => setFiltroAuditoriaTipo(op.key)} style={{ borderRadius: 18, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderColor: filtroAuditoriaTipo === op.key ? t.primary : t.border, backgroundColor: filtroAuditoriaTipo === op.key ? t.primary : t.cardBg }}>
+                              <Text style={{ color: filtroAuditoriaTipo === op.key ? "#FFFFFF" : t.textMain, fontSize: 9, fontWeight: "800" }}>{op.label}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
                         </View>
                         <TouchableOpacity onPress={() => cargarAuditoria()} style={{ backgroundColor: t.primary, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9 }}>
                           <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Actualizar</Text>
@@ -3855,10 +3881,10 @@ export default function App() {
                       )}
                       {cargandoAuditoria && <Text style={{ color: t.textSub, fontSize: 11, paddingVertical: 12 }}>Cargando movimientos...</Text>}
                       {!!errorAuditoria && <Text style={{ color: "#DC2626", fontSize: 11, paddingVertical: 10 }}>{errorAuditoria}</Text>}
-                      {!cargandoAuditoria && !errorAuditoria && auditoriaItems.length === 0 && (
+                      {!cargandoAuditoria && !errorAuditoria && auditoriaFiltrada.length === 0 && (
                         <Text style={{ color: t.textSub, fontSize: 11, paddingVertical: 16, textAlign: "center" }}>Todavía no hay movimientos registrados para este filtro.</Text>
                       )}
-                      {auditoriaItems.map((evento) => (
+                      {auditoriaFiltrada.map((evento) => (
                         <View key={evento.id} style={{ backgroundColor: t.cardBg, borderColor: t.border, borderWidth: 1, borderRadius: 11, padding: 12, marginBottom: 8 }}>
                           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                             <Text style={{ color: t.primary, fontSize: 10, fontWeight: "900", flex: 1 }}>{String(evento.accion || "movimiento").replace(/_/g, " ").toUpperCase()}</Text>

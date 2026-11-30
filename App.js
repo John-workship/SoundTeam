@@ -387,6 +387,10 @@ export default function App() {
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       Promise.resolve().then(() => {
         if (!mounted) return;
+        // Renovar el token no cambia la identidad ni el perfil activo.
+        // Volver a ejecutar verificarSesionActiva en TOKEN_REFRESHED reactivaba
+        // el perfil, vaciaba los estados y dejaba sin recargar servicios/canciones.
+        if (_event === "TOKEN_REFRESHED") return;
         if (_event === "PASSWORD_RECOVERY") {
           setCambioPasswordTemporal(session?.user?.app_metadata?.soundteam_must_change_password === true);
           setModoRecuperacionPassword(true);

@@ -1426,6 +1426,44 @@ export default function App() {
   const esAdmin = rolUsuario === "propietario" || rolUsuario === "admin";
   const esAdminOLider = esAdmin || rolUsuario === "admin_sede" || rolUsuario === "lider";
 
+  const generarInvitacionIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id || !integrante?.email) {
+      alert("El perfil debe tener un correo válido antes de generar la invitación.");
+      return;
+    }
+    const { data, error } = await supabase.rpc("soundteam_crear_invitacion_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_integrante_id: integrante.id,
+      p_email: integrante.email,
+    });
+    if (error) {
+      alert(`No se pudo generar la invitación: ${error.message}`);
+      return;
+    }
+    const token = Array.isArray(data) ? data[0]?.token : null;
+    if (!token) {
+      alert("El servidor no devolvió el token de invitación.");
+      return;
+    }
+    alert(`Invitación para ${integrante.nombre}. Compártela directamente con esa persona; vence en 72 horas:\n\n${token}\n\nDebe crear o usar una cuenta Auth con este mismo correo y aceptar el token en SoundTeam.`);
+  };
+
+  const revocarInvitacionIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id) return;
+    if (!confirm(`¿Revocar la invitación pendiente de ${integrante.nombre}?`)) return;
+    const { data, error } = await supabase.rpc("soundteam_revocar_invitacion_perfil_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_integrante_id: integrante.id,
+    });
+    if (error) {
+      alert(`No se pudo revocar la invitación: ${error.message}`);
+      return;
+    }
+    alert(data ? "Invitación revocada." : "Este perfil no tiene una invitación pendiente.");
+  };
+
   const archivarServicio = async (servicio) => {
     if (!organizacionId || !actorIntegranteId || !servicio?.id) return;
     if (!confirm(`¿Archivar "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Se conservarán el setlist, las asignaciones y el historial.`)) return;
@@ -3551,6 +3589,22 @@ export default function App() {
                             >
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>✏️ Editar</Text>
                             </TouchableOpacity>
+                          )}
+                          {int.tieneCuenta === false && (esAdmin || rolUsuario === "admin_sede") && (
+                            <>
+                              <TouchableOpacity
+                                style={{ backgroundColor: "#2563EB", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                                onPress={() => generarInvitacionIntegrante(int)}
+                              >
+                                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Invitar / renovar</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={{ backgroundColor: "#B45309", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                                onPress={() => revocarInvitacionIntegrante(int)}
+                              >
+                                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Revocar invitación</Text>
+                              </TouchableOpacity>
+                            </>
                           )}
                           {int.tieneCuenta === true && (rolUsuario === "propietario" || (rolUsuario === "admin" && int.rolAcceso !== "admin") || (rolUsuario === "admin_sede" && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity

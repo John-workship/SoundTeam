@@ -81,3 +81,12 @@ El run #185 aprobó build web y pruebas PostgreSQL. El run #186 valida un ajuste
 ## Restricciones de liberación
 
 No aplicar el draft remoto, no hacer merge ni desplegar hasta que el usuario autorice expresamente. Antes de ese paso se requiere respaldo/export de esquema y datos, verificación del backfill tenant, plan de rollback de políticas/grants y smoke tests como `authenticated` contra el proyecto de staging/producción.
+
+
+## Resultado de validación y estado de Vercel — 30 de noviembre de 2026
+
+El run #186 aprobó build web y pruebas PostgreSQL con el corte RLS fail-closed. La matriz de migración frontend y los contratos de RPC están actualizados.
+
+Los deployments con rama `saas-multiiglesia` aparecen como previews (`target: null`). El deployment de producción más reciente consultado pertenece a `soundteam-2.0`, commit `fadab11c`; la rama SaaS no se ha promovido.
+
+La secuencia pendiente ya no es migrar App.js: es validar backfill, Storage/Realtime y rollback en el proyecto remoto, y después aplicar Supabase + merge + producción sólo con autorización explícita.

@@ -172,7 +172,7 @@ begin
            pg_catalog.btrim(raw.item->>'titulo') as titulo,
            pg_catalog.row_number() over (
              partition by pg_catalog.regexp_replace(
-               pg_catalog.lower(pg_catalog.btrim(raw.item->>'titulo')),'\\s+',' ','g'
+               pg_catalog.lower(pg_catalog.btrim(raw.item->>'titulo')),'\s+',' ','g'
              ) order by raw.ordinality
            ) as duplicate_rank
     from pg_catalog.jsonb_array_elements(p_canciones) with ordinality as raw(item,ordinality)

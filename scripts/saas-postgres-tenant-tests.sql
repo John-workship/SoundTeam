@@ -540,4 +540,35 @@ begin
 end
 $tests$;
 
+-- The sensitive password-reset authorization RPC is callable only by the trusted Edge Function role.
+set role service_role;
+select * from public.soundteam_autorizar_reinicio_clave_v2(
+  '00000000-0000-4000-8000-000000000001',
+  (select id from public.organizaciones where slug='ipuc-m3'),
+  1001,
+  1005
+);
+reset role;
+
+set role authenticated;
+do $restricted$
+declare
+  denied boolean := false;
+  org_id uuid;
+begin
+  select id into org_id from public.organizaciones where slug='ipuc-m3';
+  begin
+    perform * from public.soundteam_autorizar_reinicio_clave_v2(
+      '00000000-0000-4000-8000-000000000001', org_id, 1001, 1005
+    );
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then
+    raise exception 'FAIL: authenticated role can call sensitive password reset authorization RPC';
+  end if;
+end
+$restricted$;
+reset role;
+
 select 'OK: organization and site authorization runtime assertions passed' as result;

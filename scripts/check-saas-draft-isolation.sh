@@ -51,3 +51,28 @@ echo "OK: rama $BRANCH"
 echo "OK: $DRAFT_COUNT borradores aislados fuera de supabase/migrations/"
 echo "OK: no se ejecutó SQL ni se contactó Supabase."
 echo "NOTA: este script no valida sintaxis SQL ni sustituye las pruebas en una base local desechable."
+
+# Internal assignment/setlist authorization helpers must never be exposed.
+ASSIGNMENT_DRAFT="supabase/drafts/migrations/20261129130000_assignment_rpc_v2_selected_actor_draft.sql"
+SETLIST_DRAFT="supabase/drafts/migrations/20261129150000_setlist_order_rpc_v2_selected_actor_draft.sql"
+for helper in soundteam_v2_actor_autorizado_servicio soundteam_v2_puede_editar_contenido_servicio; do
+  if grep -Eiq "grant[[:space:]]+execute[[:space:]]+on[[:space:]]+function[[:space:]]+public\\.${helper}" "$ASSIGNMENT_DRAFT" "$SETLIST_DRAFT" 2>/dev/null; then
+    echo "ERROR: el helper interno ${helper} no debe concederse a roles API."
+    exit 1
+  fi
+done
+
+if [[ -f "$SETLIST_DRAFT" ]]; then
+  grep -q "p_actor_integrante_id bigint" "$SETLIST_DRAFT" || {
+    echo "ERROR: las RPC de setlist deben recibir perfil actor explícito."
+    exit 1
+  }
+  grep -q "servicio_asignaciones" "$SETLIST_DRAFT" || {
+    echo "ERROR: la edición musical debe comprobar asignación efectiva al servicio."
+    exit 1
+  }
+  grep -q "orden_bloques_setlist = p_orden" "$SETLIST_DRAFT" || {
+    echo "ERROR: falta la mutación controlada del orden de bloques."
+    exit 1
+  }
+fi

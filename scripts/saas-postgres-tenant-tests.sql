@@ -205,17 +205,17 @@ begin
   exception when others then failed_as_expected := true;
   end;
   if not failed_as_expected then raise exception 'FAIL: leader reset authorization accepted organization owner'; end if;
-  if public.soundteam_guardar_integrante_v2(
-    alpha,1002,new_member_id,'Nuevo integrante editado por líder','nuevo.lider@alpha.test','["bajo"]'::jsonb
-  ) <> new_member_id then
-    raise exception 'FAIL: leader could not update a member in own site';
-  end if;
   new_leader_member_id := public.soundteam_guardar_integrante_v2(
     alpha,1002,null,'Nuevo miembro por líder','nuevo.por.lider@alpha.test','["coros"]'::jsonb
   );
   if not exists (select 1 from public.integrantes
       where id=new_leader_member_id and sede_id='norte' and rol_acceso='miembro' and user_id is null) then
     raise exception 'FAIL: leader created profile outside safe member-only scope';
+  end if;
+  if public.soundteam_guardar_integrante_v2(
+    alpha,1002,new_leader_member_id,'Miembro actualizado por líder','nuevo.lider@alpha.test','["bajo"]'::jsonb
+  ) <> new_leader_member_id then
+    raise exception 'FAIL: leader could not update a member in own site';
   end if;
   failed_as_expected := false;
   begin

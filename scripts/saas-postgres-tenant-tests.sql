@@ -3,24 +3,63 @@ do $tests$
 declare
   alpha uuid;
   beta uuid;
+  profile_count integer;
+  service_a bigint;
+  service_b bigint;
+  assignment_id bigint;
+  failed_as_expected boolean;
 begin
   select id into alpha from public.organizaciones where slug='ipuc-m3';
   select id into beta from public.organizaciones where slug='beta-test';
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  select count(*) into profile_count from public.soundteam_listar_mis_perfiles_v2();
+  if profile_count <> 1 then raise exception 'FAIL: profile discovery did not return exactly one profile'; end if;
+  if not public.soundteam_validar_perfil_seleccionado(alpha,1001) then raise exception 'FAIL: selected profile validation rejected owner'; end if;
+  if not public.soundteam_v2_actor_autorizado_servicio(2001,1001,true) then raise exception 'FAIL: selected owner actor rejected'; end if;
+  if not public.soundteam_v2_actor_gestiona_sede(alpha,'sur',1001) then raise exception 'FAIL: owner cannot manage another active site'; end if;
   if not public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: admin cannot view own site'; end if;
   if not public.soundteam_puede_ver_sede(alpha,'sur') then raise exception 'FAIL: org admin cannot view another site'; end if;
   if not public.soundteam_puede_gestionar_sede(alpha,'sur') then raise exception 'FAIL: org admin cannot manage another site'; end if;
+
+  -- The same date and site may have multiple distinct services.
+  service_a := public.soundteam_crear_servicio_v2(alpha,1001,'norte','2026-12-01','Servicio adicional A',null,'[]'::jsonb,3,'lenta-rapida');
+  service_b := public.soundteam_crear_servicio_v2(alpha,1001,'norte','2026-12-01','Servicio adicional B',null,'[]'::jsonb,3,'lenta-rapida');
+  if service_a = service_b then raise exception 'FAIL: service IDs were not unique'; end if;
+  if (select count(*) from public.servicios where organizacion_id=alpha and sede_id='norte' and fecha='2026-12-01') <> 2 then
+    raise exception 'FAIL: multiple services per day/site were not preserved';
+  end if;
+
+  assignment_id := public.soundteam_postularse_servicio_v2(2001,1001,'piano');
+  if assignment_id is null then raise exception 'FAIL: self-postulation did not return assignment ID'; end if;
+  if (select count(*) from public.soundteam_listar_asignaciones_servicio_v2(2001,1001)) <> 1 then
+    raise exception 'FAIL: assigned musician cannot list service assignments';
+  end if;
+  if not public.soundteam_actualizar_setlist_servicio_v2(2001,1001,'Prueba CI','[{"titulo":"Canción de prueba"}]'::jsonb) then
+    raise exception 'FAIL: manager could not update service setlist';
+  end if;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
   if not public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: leader cannot view own site'; end if;
   if public.soundteam_puede_ver_sede(alpha,'sur') then raise exception 'FAIL: leader crossed site boundary'; end if;
   if not public.soundteam_puede_gestionar_sede(alpha,'norte') then raise exception 'FAIL: leader cannot manage own site'; end if;
   if public.soundteam_puede_gestionar_sede(alpha,'sur') then raise exception 'FAIL: leader managed another site'; end if;
+  if not public.soundteam_v2_actor_autorizado_servicio(2001,1002,true) then raise exception 'FAIL: leader cannot manage assigned site'; end if;
+  if public.soundteam_v2_actor_gestiona_sede(alpha,'sur',1002) then raise exception 'FAIL: leader managed another site through service RPC'; end if;
+  if not public.soundteam_actualizar_orden_bloques_servicio_v2(2001,1002,'rapida-lenta') then raise exception 'FAIL: leader could not update assigned service order'; end if;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
   if not public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: member cannot view own site'; end if;
   if public.soundteam_puede_gestionar_sede(alpha,'norte') then raise exception 'FAIL: member can manage site'; end if;
+  if public.soundteam_v2_actor_autorizado_servicio(2001,1003,true) then raise exception 'FAIL: member used management actor';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_actualizar_setlist_servicio_v2(2001,1003,'No autorizado','[]'::jsonb);
+  exception when others then
+    failed_as_expected := true;
+  end;
+  if not failed_as_expected then raise exception 'FAIL: unassigned member edited service setlist'; end if;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
   if not public.soundteam_puede_ver_sede(beta,'beta-central') then raise exception 'FAIL: Beta admin cannot view Beta'; end if;

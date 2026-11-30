@@ -162,8 +162,59 @@ where i.organizacion_id is not null
   and i.user_id is not null
 on conflict (organizacion_id, integrante_id) do nothing;
 
+-- The explicitly confirmed initial owner is the unique legacy organization admin
+-- assigned to the canonical General site. Do not select by display name: names can repeat.
+-- Abort if the designation is ambiguous, unlinked, or conflicts with another owner.
+do $owner_designation$
+declare
+  v_org uuid;
+  v_owner_profile bigint;
+  v_owner_auth uuid;
+  v_candidates integer;
+begin
+  select id into v_org from public.organizaciones where slug='ipuc-m3';
+  select count(*) into v_candidates
+  from public.integrantes i
+  where i.organizacion_id=v_org
+    and i.sede_id='general'
+    and lower(coalesce(i.rol_acceso,'')) in ('admin','administrador')
+    and i.user_id is not null;
+
+  if v_candidates <> 1 then
+    raise exception 'Designación de propietario detenida: se esperaba exactamente un admin legacy vinculado en General; encontrados %.', v_candidates;
+  end if;
+
+  select i.id, i.user_id into v_owner_profile, v_owner_auth
+  from public.integrantes i
+  join auth.users u on u.id=i.user_id
+  where i.organizacion_id=v_org
+    and i.sede_id='general'
+    and lower(coalesce(i.rol_acceso,'')) in ('admin','administrador');
+
+  if exists (
+    select 1 from public.organizacion_miembros om
+    where om.organizacion_id=v_org
+      and om.rol='propietario'
+      and om.auth_user_id<>v_owner_auth
+  ) then
+    raise exception 'Designación de propietario detenida: ya existe otro propietario para IPUC M3.';
+  end if;
+
+  update public.organizacion_miembros
+  set rol='propietario'
+  where organizacion_id=v_org
+    and integrante_id=v_owner_profile
+    and auth_user_id=v_owner_auth;
+
+  if not found then
+    raise exception 'Designación de propietario detenida: no existe la membresía Auth esperada para el perfil confirmado.';
+  end if;
+end;
+$owner_designation$;
+
 -- Existing memberships for the same Auth identity are preserved on rerun.
--- A different Auth identity is rejected by the preflight above.
+-- The confirmed General-site legacy admin is explicitly designated as owner.
+-- All other legacy administrators retain their admin role.
 
 -- Indexes aid tenant-scoped reads; they do not replace RLS.
 create index if not exists integrantes_org_sede_idx

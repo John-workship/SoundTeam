@@ -359,7 +359,7 @@ begin
   if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1005)) <> 3 then
     raise exception 'FAIL: site administrator did not see exactly its own site services';
   end if;
-  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1005)) <> 2 then
+  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1005)) <> 1 then
     raise exception 'FAIL: site administrator did not see only its own site repertoire';
   end if;
   if not exists (

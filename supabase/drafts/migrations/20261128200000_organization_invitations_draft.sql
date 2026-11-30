@@ -46,7 +46,7 @@ create table if not exists public.organizacion_invitaciones (
   constraint organizacion_invitaciones_email_check
     check (email_normalizado = lower(btrim(email_normalizado))),
   constraint organizacion_invitaciones_token_hash_check
-    check (token_hash ~ '^[0-9a-f]{64}
+    check (token_hash ~ '^[0-9a-f]{64}$')
 
 create index if not exists organizacion_invitaciones_org_estado_idx
   on public.organizacion_invitaciones (organizacion_id, estado, expires_at);

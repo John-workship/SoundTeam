@@ -701,3 +701,34 @@ La migración `20261130020000_site_admin_role_scope_draft.sql` y las migraciones
 - Regresión funcional completa antes del corte RLS.
 
 No hubo cambios en Supabase remoto, merge ni despliegue de producción. Costo incremental: $0.
+
+
+## Integración SaaS de App.js — actualización 30 de noviembre de 2026
+
+### Migración frontend incorporada en `saas-multiiglesia`
+
+- Login descubre perfiles con `soundteam_listar_mis_perfiles_v2` y exige selección explícita de organización + perfil, incluso cuando sólo hay uno.
+- Se añadió registro Auth, aceptación de invitación con token y cambio de perfil.
+- Equipo, servicios y repertorio se leen con RPC tenant-scoped.
+- Chat usa RPC v2 para lectura, envío, edición y limpieza; la propiedad del mensaje usa `es_mio`, no el Auth UUID del participante.
+- Repertorio usa RPC v2 para alta/edición, importación transaccional y eliminación.
+- Equipo usa RPC v2 para crear/editar perfiles, asignar roles y generar invitaciones. La asignación de `admin_sede` y `admin` queda controlada por membresía y rol actor.
+- Servicios y asignaciones usan RPC v2; se preserva la posibilidad de varios servicios en una misma fecha/sede.
+- Datos personales y avatar se actualizan por perfil seleccionado. Los nuevos paths de avatar incluyen Auth UID/organización/perfil y conservan el primer segmento requerido por las políticas privadas actuales de Storage.
+- La Edge Function de claves temporales ya no busca un perfil único por Auth UID: solicita autorización server-side con organización, actor y objetivo.
+- La baja de integrantes es lógica y auditada; se revoca su membresía sin borrar integrante ni historial. Los perfiles suspendidos salen del directorio activo.
+
+### Estado CI
+
+- Run #149, commit `cfe4820b`: ambos jobs SUCCESS (build web y pruebas PostgreSQL desechables).
+- Run #150, commit `e745cba1`: validación en curso al momento de esta actualización.
+
+### Pendientes antes de producción
+
+1. Terminar y aprobar el CI del último commit.
+2. Implementar archivo/archivo lógico de servicios y el flujo de revocación de invitaciones pendientes desde el directorio.
+3. Revisar Realtime/proyección y cualquier canal compartido; el nombre de canal no es autorización.
+4. Completar pruebas con rol `authenticated` y RLS/grants reales, revisar Storage y preparar corte RLS atómico con rollback.
+5. Aplicar las migraciones remotas, hacer merge y desplegar sólo después de autorización explícita.
+
+Todos los SQL SaaS siguen en drafts aislados con `ROLLBACK`. No se aplicó nada en Supabase remoto, no hubo merge ni despliegue productivo. Costo incremental: $0.

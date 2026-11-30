@@ -68,16 +68,23 @@ insert into public.organizaciones (nombre, slug)
 values ('IPUC M3', 'ipuc-m3')
 on conflict (slug) do update set nombre = excluded.nombre;
 
--- Seed represented keys; the immediately following normalization migration merges legacy 'principal' into 'general' before relational integrity constraints are added.
+-- Seed the four confirmed IPUC M3 sites even when one currently has no profiles or songs.
+-- Also preserve any additional legacy key found in the represented data.
+-- The immediately following normalization migration merges legacy 'principal' into 'general'.
 insert into public.sedes (organizacion_id, clave, nombre)
-select o.id, x.clave, x.clave
+select o.id, x.clave, x.nombre
 from public.organizaciones o
 cross join (
-  select sede_id as clave from public.integrantes where sede_id is not null
+  select 'general'::text as clave, 'General'::text as nombre
+  union all select 'norte', 'Norte'
+  union all select 'sur', 'Sur'
+  union all select 'occidente', 'Occidente'
   union
-  select sede_id from public.servicios where sede_id is not null
+  select sede_id, sede_id from public.integrantes where sede_id is not null
   union
-  select sede_id from public.repertorio where sede_id is not null
+  select sede_id, sede_id from public.servicios where sede_id is not null
+  union
+  select sede_id, sede_id from public.repertorio where sede_id is not null
 ) x
 where o.slug = 'ipuc-m3'
 on conflict (organizacion_id, clave) do nothing;
@@ -104,7 +111,40 @@ from public.servicios s
 where m.servicio_id = s.id
   and m.organizacion_id is null;
 
--- Only create memberships for profiles already linked to a real Auth user.
+-- Fail closed on stale/mismatched Auth links before creating memberships.
+do $preflight$
+begin
+  if exists (
+    select 1
+    from public.integrantes i
+    left join auth.users u on u.id = i.user_id
+    where i.user_id is not null
+      and (
+        u.id is null
+        or (i.email is not null and u.email is not null
+            and lower(i.email) <> lower(u.email))
+      )
+  ) then
+    raise exception 'Backfill detenido: hay perfiles con Auth inexistente o correo distinto; revisar manualmente.';
+  end if;
+
+  if exists (
+    select 1
+    from public.integrantes i
+    join public.organizacion_miembros om
+      on om.organizacion_id = i.organizacion_id
+     and om.integrante_id = i.id
+    where i.user_id is not null
+      and om.auth_user_id <> i.user_id
+  ) then
+    raise exception 'Backfill detenido: una membresía existente apunta a otra cuenta Auth.';
+  end if;
+end;
+$preflight$;
+
+-- Only create memberships for profiles linked to an existing Auth user.
+-- Legacy admin stays organization admin; leader stays leader; all others are members.
+-- No legacy role is promoted to propietario automatically.
 insert into public.organizacion_miembros
   (organizacion_id, auth_user_id, integrante_id, rol, estado)
 select i.organizacion_id,
@@ -117,12 +157,13 @@ select i.organizacion_id,
        end,
        'activo'
 from public.integrantes i
+join auth.users u on u.id = i.user_id
 where i.organizacion_id is not null
   and i.user_id is not null
 on conflict (organizacion_id, integrante_id) do nothing;
 
--- Do not silently transfer an existing membership to another Auth account.
--- Any conflict must be inspected and reconciled explicitly before proceeding.
+-- Existing memberships for the same Auth identity are preserved on rerun.
+-- A different Auth identity is rejected by the preflight above.
 
 -- Indexes aid tenant-scoped reads; they do not replace RLS.
 create index if not exists integrantes_org_sede_idx

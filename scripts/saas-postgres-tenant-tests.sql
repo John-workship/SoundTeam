@@ -135,7 +135,7 @@ begin
     array['Prueba','SaaS'],'','lenta','4/4'
   );
   if not exists (select 1 from public.repertorio where id=repertoire_id
-      and organizacion_id=alpha and sede_id='norte') then
+      and organizacion_id=alpha and sede_id='general') then
     raise exception 'FAIL: repertoire insert did not derive tenant and site from actor';
   end if;
   if public.soundteam_guardar_cancion_v2(

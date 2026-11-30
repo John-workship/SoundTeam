@@ -42,6 +42,18 @@ begin
     raise exception 'FAIL: manager could not update service setlist';
   end if;
 
+  -- Tenant-scoped read RPCs honor the explicitly selected actor profile.
+  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1001)) < 1 then
+    raise exception 'FAIL: owner cannot list services in own organization';
+  end if;
+  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1001)) < 1 then
+    raise exception 'FAIL: owner cannot list repertoire in own site';
+  end if;
+  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1001)
+      where sede_id='sur') <> 0 then
+    raise exception 'FAIL: no unexpected Alpha service should appear in other site fixture';
+  end if;
+
   -- Invitation is bound to the exact profile email and selected owner actor.
   select invitacion_id, token into invitation_id, invitation_token
   from public.soundteam_crear_invitacion_v2(alpha,1001,1005,'invite@alpha.test');
@@ -95,6 +107,22 @@ begin
   if not failed_as_expected then raise exception 'FAIL: invitation token was accepted more than once'; end if;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1002)) < 1 then
+    raise exception 'FAIL: leader cannot list services in own site';
+  end if;
+  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1002)) < 1 then
+    raise exception 'FAIL: leader cannot list repertoire in own site';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform * from public.soundteam_listar_servicios_v2(alpha,1001);
+  exception when others then
+    failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: leader was able to read using another profile as actor';
+  end if;
+
   if not public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: leader cannot view own site'; end if;
   if public.soundteam_puede_ver_sede(alpha,'sur') then raise exception 'FAIL: leader crossed site boundary'; end if;
   if not public.soundteam_puede_gestionar_sede(alpha,'norte') then raise exception 'FAIL: leader cannot manage own site'; end if;
@@ -120,6 +148,10 @@ begin
   if not public.soundteam_puede_ver_sede(beta,'beta-central') then raise exception 'FAIL: Beta admin cannot view Beta'; end if;
   if public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: Beta admin crossed organization boundary'; end if;
   if public.soundteam_es_admin_plataforma() then raise exception 'FAIL: ordinary Beta admin treated as platform admin'; end if;
+  if (select count(*) from public.soundteam_listar_servicios_v2(beta,1004)) <> 0 then
+    raise exception 'FAIL: Beta fixture unexpectedly contains services';
+  end if;
+
 end
 $tests$;
 

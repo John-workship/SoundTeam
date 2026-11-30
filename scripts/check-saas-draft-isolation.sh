@@ -76,3 +76,30 @@ if [[ -f "$SETLIST_DRAFT" ]]; then
     exit 1
   }
 fi
+
+# Invitation lifecycle must require an explicit actor profile and preserve audit.
+INVITATION_DRAFT="supabase/drafts/migrations/20261128200000_organization_invitations_draft.sql"
+if [[ -f "$INVITATION_DRAFT" ]]; then
+  for required in \
+    "soundteam_crear_invitacion_v2" \
+    "p_actor_integrante_id bigint" \
+    "created_by_integrante_id" \
+    "revoked_by_integrante_id" \
+    "get diagnostics v_rows = row_count" \
+    "estado = 'miembro'" \
+    "grant execute on function public.soundteam_aceptar_invitacion_v2(text)" \
+    "rollback;"; do
+    if ! grep -Fqi "$required" "$INVITATION_DRAFT"; then
+      echo "ERROR: falta control de invitaciones: $required"
+      exit 1
+    fi
+  done
+  if grep -Eiq "soundteam_es_admin_plataforma" "$INVITATION_DRAFT"; then
+    echo "ERROR: administración de plataforma no debe saltarse el permiso ordinario de invitaciones."
+    exit 1
+  fi
+  if grep -Eiq "grant[[:space:]]+.*organizacion_invitaciones.*(anon|authenticated)" "$INVITATION_DRAFT"; then
+    echo "ERROR: la tabla interna de invitaciones no debe exponerse directamente."
+    exit 1
+  fi
+fi

@@ -141,7 +141,7 @@ begin
   if exists (
     select 1 from pg_catalog.jsonb_array_elements(p_canciones) e(item)
     where pg_catalog.jsonb_typeof(e.item) <> 'object'
-       or nullif(pg_catalog.btrim(e.item->>'titulo'),'') is null
+       or nullif(e.titulo,'') is null
        or pg_catalog.char_length(e.item->>'titulo') > 180
   ) then
     raise exception 'Cada canción del lote debe tener un título válido.';
@@ -167,8 +167,18 @@ begin
          coalesce(e.item->>'letra',''),
          coalesce(nullif(e.item->>'tipo_set',''),'lenta'),
          coalesce(nullif(e.item->>'compas',''),'4/4')
-  from pg_catalog.jsonb_array_elements(p_canciones) e(item)
-  where not exists (
+  from (
+    select raw.item,
+           pg_catalog.btrim(raw.item->>'titulo') as titulo,
+           pg_catalog.row_number() over (
+             partition by pg_catalog.regexp_replace(
+               pg_catalog.lower(pg_catalog.btrim(raw.item->>'titulo')),'\\s+',' ','g'
+             ) order by raw.ordinality
+           ) as duplicate_rank
+    from pg_catalog.jsonb_array_elements(p_canciones) with ordinality as raw(item,ordinality)
+  ) e
+  where e.duplicate_rank=1
+    and not exists (
     select 1 from public.repertorio r
     where r.organizacion_id=p_organizacion_id
       and r.sede_id=v_sede
@@ -251,7 +261,9 @@ begin
      or exists (
        select 1 from pg_catalog.jsonb_array_elements_text(coalesce(p_roles_musicales,'[]'::jsonb)) r(rol)
        where r.rol not in ('vozPrincipal','coros','piano','guitarra','bajo','bateria')
-     ) then
+     )
+     or (select count(*) from pg_catalog.jsonb_array_elements_text(coalesce(p_roles_musicales,'[]'::jsonb)))
+        <> (select count(distinct rol) from pg_catalog.jsonb_array_elements_text(coalesce(p_roles_musicales,'[]'::jsonb)) r(rol)) then
     raise exception 'Los roles musicales no son válidos.';
   end if;
 

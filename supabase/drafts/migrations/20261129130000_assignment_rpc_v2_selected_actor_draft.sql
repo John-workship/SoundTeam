@@ -43,7 +43,7 @@ as $function$
             coalesce(p_requiere_gestion, false)
             and (
               om.rol in ('propietario', 'admin')
-              or (om.rol = 'lider' and i.sede_id = s.sede_id)
+              or (om.rol in ('admin_sede','lider') and i.sede_id = s.sede_id)
             )
           )
           or

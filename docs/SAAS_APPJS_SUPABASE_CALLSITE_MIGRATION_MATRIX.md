@@ -46,6 +46,12 @@ Realtime:
 7. Gestión de integrantes permite crear perfiles con rol según UI, pero el backend debe imponer que un líder solo cree miembros de su sede y no pueda otorgar admin/líder ni vincular Auth IDs.
 8. El borrado físico de servicios/integrantes puede afectar historial; se debe decidir baja lógica y reglas FK antes de habilitarlo.
 
+## Estado de implementación backend (30 de noviembre de 2026)
+
+Ya existen drafts v2 y pruebas PostgreSQL 17 desechables para: descubrimiento/validación de perfil, lecturas de servicios y repertorio, lectura de equipo y lectura/envío/edición/limpieza del chat. Los runs #93 y #94 pasaron ambos jobs (build web/controles estáticos y pruebas tenant authorization).
+
+Siguen pendientes: selector de perfil y estado activo en App.js; mutaciones v2 de repertorio, equipo y baja; revisión Storage/Realtime; y sustitución coordinada de todos los callsites legacy. Ninguno de estos drafts está aplicado en Supabase remoto.
+
 ## Decisión de integración
 
 No se editó App.js en esta fase. La sustitución debe realizarse después de:

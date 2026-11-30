@@ -503,6 +503,16 @@ begin
   ) then
     raise exception 'FAIL: service archive removed or modified service history';
   end if;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_actualizar_setlist_servicio_v2(2001,1002,'No debe editarse','[]'::jsonb);
+  exception when others then
+    failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: archived service still accepted setlist mutations';
+  end if;
 
 end
 $tests$;

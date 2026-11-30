@@ -849,3 +849,19 @@ Auditoría remota read-only de la estructura legacy:
 Todos los perfiles tienen identidad Auth disponible, por lo que el backfill no requiere inventar ni crear cuentas. Los roles legacy deben mapearse con mínimo privilegio; no se debe promover ningún perfil a propietario sin una asignación explícita. La sede del líder se conserva como `norte`.
 
 El cambio puntual `principal`→`general` está aplicado. El resto del backfill SaaS y las migraciones de esquema siguen sin ejecutarse en remoto.
+
+
+## Backfill tenant endurecido y pruebas específicas — 30 de noviembre de 2026
+
+Se endureció el draft de fundación `20261128150000_saas_tenant_foundation_draft.sql`:
+- Crea siempre las cuatro sedes canónicas `general`, `norte`, `sur` y `occidente`, incluso si alguna no tiene perfiles/canciones en el momento del backfill.
+- Conserva además cualquier clave legacy adicional representada en los datos, sin inventar asignaciones.
+- Antes de crear membresías, aborta si un `user_id` de integrante no existe en `auth.users`, si el correo del perfil y Auth discrepa cuando ambos están presentes, o si una membresía existente apunta a otra cuenta Auth.
+- Mapea `admin` legacy a `admin`, `lider` a `lider` y los demás a `miembro`. Nunca asigna `propietario` automáticamente.
+- En una repetición, conserva una membresía ya creada para la misma identidad Auth; no transfiere su cuenta.
+
+Se añadió `scripts/saas-postgres-backfill-assertions.sql` y se integró al runner CI inmediatamente después de la fundación. Verifica la organización IPUC M3, las cuatro sedes canónicas, las membresías Auth coincidentes, los roles mínimos y que ningún perfil haya sido promovido a propietario. Estas pruebas se ejecutan únicamente en PostgreSQL desechable.
+
+**Decisión pendiente y bloqueante para la puesta en marcha:** designar explícitamente qué cuenta será `propietario` de IPUC M3. El único perfil legacy `admin` se conserva como `admin`; no se le eleva por inferencia. No se ha asignado propietario ni se ha tocado el esquema remoto.
+
+El backfill sigue siendo un borrador. No se ha aplicado en Supabase remoto, no hay merge ni despliegue de producción y el costo incremental sigue en $0.

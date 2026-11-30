@@ -41,13 +41,13 @@ begin
   if profile_count <> 1 then raise exception 'FAIL: profile discovery did not return exactly one profile'; end if;
   if not public.soundteam_validar_perfil_seleccionado(alpha,1001) then raise exception 'FAIL: selected profile validation rejected owner'; end if;
   if not exists (
-    select 1 from public.soundteam_autorizar_reinicio_clave_v2(alpha,1001,1003)
+    select 1 from public.soundteam_autorizar_reinicio_clave_v2('00000000-0000-4000-8000-000000000001',alpha,1001,1003)
     where target_user_id='00000000-0000-4000-8000-000000000003'
       and target_email='member@alpha.test'
   ) then raise exception 'FAIL: organization owner could not authorize single-organization password reset'; end if;
   failed_as_expected := false;
   begin
-    perform * from public.soundteam_autorizar_reinicio_clave_v2(alpha,1001,1002);
+    perform * from public.soundteam_autorizar_reinicio_clave_v2('00000000-0000-4000-8000-000000000001',alpha,1001,1002);
   exception when others then failed_as_expected := true;
   end;
   if not failed_as_expected then
@@ -191,13 +191,13 @@ begin
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
   if not exists (
-    select 1 from public.soundteam_autorizar_reinicio_clave_v2(alpha,1002,1003)
+    select 1 from public.soundteam_autorizar_reinicio_clave_v2('00000000-0000-4000-8000-000000000002',alpha,1002,1003)
     where target_user_id='00000000-0000-4000-8000-000000000003'
       and target_email='member@alpha.test'
   ) then raise exception 'FAIL: site leader could not authorize same-site member password reset'; end if;
   failed_as_expected := false;
   begin
-    perform * from public.soundteam_autorizar_reinicio_clave_v2(alpha,1002,1001);
+    perform * from public.soundteam_autorizar_reinicio_clave_v2('00000000-0000-4000-8000-000000000002',alpha,1002,1001);
   exception when others then failed_as_expected := true;
   end;
   if not failed_as_expected then raise exception 'FAIL: leader reset authorization accepted organization owner'; end if;

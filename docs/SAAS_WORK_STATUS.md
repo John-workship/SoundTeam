@@ -512,3 +512,20 @@ Se añadió `docs/SAAS_INVITATIONS_V2_SECURITY_CONTRACT.md` (commit `6dc4b32 / C
 - El parser no compila PL/pgSQL ni verifica objetos, ACL o runtime; siguen pendientes pruebas PostgreSQL reales como rol authenticated no-superusuario.
 
 Los drafts siguen aislados en `supabase/drafts/migrations` y terminan en ROLLBACK. No se modificó App.js, Supabase remoto, Auth, Storage, cron ni producción. Sin merge ni despliegue; costo incremental $0.
+
+
+## RPC v2 para creación y metadatos de servicios — 29 de noviembre de 2026
+
+Se añadió `supabase/drafts/migrations/20261129180000_service_management_rpc_v2_selected_actor_draft.sql` (commit `45ba551`), con:
+- creación de servicio usando organización y perfil actor explícitos;
+- actualización de título/cupos separada de la edición musical;
+- autorización server-side: propietario/admin en cualquier sede activa de su organización; líder solo en su sede; miembro sin capacidad de gestión;
+- validación de fecha ISO, título, setlist, cupos y orden;
+- sede legacy `text` vinculada a `sedes.clave`;
+- múltiples servicios por fecha/sede permitidos.
+
+La revisión detectó y corrigió un error de alcance en el helper de asignaciones: el admin de organización ahora puede gestionar otras sedes; el líder continúa limitado a su sede y el miembro solo puede auto-postularse en su propia sede. Correcciones en commits `22b9878` y `6ac7a38`.
+
+Se amplió el control estático para estas RPC. Sigue pendiente validar los drafts con PostgreSQL real; el parser pglast en CI solo valida sintaxis exterior, no compila cuerpos PL/pgSQL ni resuelve dependencias. App.js aún hace INSERT/UPDATE directo de servicios y no envía perfil actor. No se conectará hasta completar pruebas SQL y el reemplazo coordinado de RLS.
+
+No hubo cambios en producción, Supabase remoto, Auth, Storage, cron, ni despliegues. Sin merge ni costos incrementales.

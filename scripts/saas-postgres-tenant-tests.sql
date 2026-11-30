@@ -370,7 +370,7 @@ begin
   end if;
   if not exists (
     select 1 from public.soundteam_crear_invitacion_v2(
-      alpha,1005,new_leader_member_id,'nuevo.por.lider@alpha.test'
+      alpha,1005,new_leader_member_id,'nuevo.lider@alpha.test'
     )
   ) then
     raise exception 'FAIL: site administrator could not invite a member in own site';

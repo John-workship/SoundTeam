@@ -61,6 +61,7 @@ begin
    and om.integrante_id = i.id
    and om.estado = 'activo'
   where i.organizacion_id = p_organizacion_id
+    and (om.id is not null or i.user_id is null)
     and (
       v_rol in ('propietario','admin')
       or i.sede_id = v_sede

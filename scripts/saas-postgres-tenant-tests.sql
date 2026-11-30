@@ -25,7 +25,7 @@ begin
   -- One Auth user can have independent profiles in multiple organizations.
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
   shared_member_id := public.soundteam_guardar_integrante_v2(
-    beta,1004,null,'Shared Alpha/Beta account','shared.account@beta.test','[]'::jsonb
+    beta,1004,null,'Shared Alpha/Beta account','leader@alpha.test','[]'::jsonb
   );
   update public.integrantes set user_id='00000000-0000-4000-8000-000000000002'
   where id=shared_member_id;

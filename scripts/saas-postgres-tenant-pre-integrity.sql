@@ -19,6 +19,10 @@ where integrante_id=1004;
 
 insert into public.sedes(organizacion_id,clave,nombre)
 select id,'sur','Sur' from public.organizaciones where slug='ipuc-m3';
+insert into public.servicios(id,fecha,titulo,sede_id,organizacion_id)
+select 2003,'2026-11-30','Servicio Alpha Sur','sur',id from public.organizaciones where slug='ipuc-m3';
+insert into public.repertorio(titulo,sede_id,organizacion_id)
+select 'Canción Alpha Sur','sur',id from public.organizaciones where slug='ipuc-m3';
 
 update public.integrantes set roles_musicales='["piano"]'::jsonb where id=1001;
 update public.integrantes set roles_musicales='["vozPrincipal"]'::jsonb where id=1002;

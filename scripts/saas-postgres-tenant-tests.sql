@@ -54,6 +54,17 @@ begin
     raise exception 'FAIL: owner cannot see service in another site of own organization';
   end if;
 
+  -- Team directory is tenant/site scoped; contact details are manager-only.
+  if (select count(*) from public.soundteam_listar_integrantes_v2(alpha,1001)) <> 5 then
+    raise exception 'FAIL: Alpha admin cannot list the complete organization team';
+  end if;
+  if exists (
+    select 1 from public.soundteam_listar_integrantes_v2(alpha,1001)
+    where email is null and id in (1001,1002,1003)
+  ) then
+    raise exception 'FAIL: manager cannot see team contact details';
+  end if;
+
   -- Invitation is bound to the exact profile email and selected owner actor.
   select invitacion_id, token into invitation_id, invitation_token
   from public.soundteam_crear_invitacion_v2(alpha,1001,1005,'invite@alpha.test');
@@ -137,6 +148,12 @@ begin
   end if;
   if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1003)) <> 1 then
     raise exception 'FAIL: member cannot read own-site repertoire';
+  end if;
+  if exists (
+    select 1 from public.soundteam_listar_integrantes_v2(alpha,1003)
+    where email is not null or user_id is not null
+  ) then
+    raise exception 'FAIL: member received other profiles contact or Auth identifiers';
   end if;
   if not public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: member cannot view own site'; end if;
   if public.soundteam_puede_gestionar_sede(alpha,'norte') then raise exception 'FAIL: member can manage site'; end if;

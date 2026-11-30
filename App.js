@@ -2715,14 +2715,14 @@ export default function App() {
           )}
           <View style={{ flex: 1, minWidth: 0, width: esEscritorio ? undefined : "100%", height: esEscritorio ? "100%" : undefined, position: "relative" }}>
           <View style={[styles.header, esMovil && styles.headerMobile, esTablet && styles.headerTablet, { backgroundColor: t.cardBg, borderBottomColor: t.border }]}>
-            <View style={styles.headerTopRow}>
-              <View style={{ flex: 1 }}>
+            <View style={[styles.headerTopRow, esMovil && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
+              <View style={esMovil ? { width: "100%", minWidth: 0, flexShrink: 1 } : { flex: 1, minWidth: 0 }}>
                 <Text style={[styles.headerTitle, { color: t.textMain }]}>SoundTeam • {sedeActual.nombre}</Text>
                 <Text style={[styles.headerSubtitle, { color: t.textSub }]} numberOfLines={1}>
                   👤 {usuario} • <Text style={{ color: t.primary, fontWeight: "bold" }}>ROL: {rolUsuario.toUpperCase()}</Text>
                 </Text>
               </View>
-              <View style={styles.headerActions}>
+              <View style={[styles.headerActions, esMovil && { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", alignItems: "center" }]}>
                 <TouchableOpacity style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={volverASeleccionPerfiles}>
                   <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>Cambiar perfil</Text>
                 </TouchableOpacity>
@@ -3751,9 +3751,9 @@ export default function App() {
                   </View>
                   {integrantesFiltradosSeccion.map((int) => (
                     <View key={int.id} style={[styles.memberCard, { backgroundColor: t.cardBg, borderColor: t.border, borderRadius: 16, padding: esMovil ? 13 : 17, marginBottom: 10, borderWidth: 1 }]}>
-                      <View style={styles.memberHeaderRow}>
-                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"} · {int.estadoMembresia === "suspendido" ? "SUSPENDIDO" : int.estadoMembresia === "retirado" ? "RETIRADO" : int.estadoMembresia === "invitado" ? "INVITADO" : "ACTIVO"}</Text></View>
-                        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
+                      <View style={[styles.memberHeaderRow, esMovil && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
+                        <View style={{ flex: 1, minWidth: 0, width: esMovil ? "100%" : undefined, paddingRight: 0 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"} · {int.estadoMembresia === "suspendido" ? "SUSPENDIDO" : int.estadoMembresia === "retirado" ? "RETIRADO" : int.estadoMembresia === "invitado" ? "INVITADO" : "ACTIVO"}</Text></View>
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: esMovil ? "flex-start" : "flex-end", alignItems: "center", gap: 7, width: esMovil ? "100%" : undefined }}>
                           {int.tieneCuenta === true && int.estadoMembresia === "activo" && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}

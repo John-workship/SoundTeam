@@ -24,6 +24,17 @@ select 2003,'2026-11-30','Servicio Alpha Sur','sur',id from public.organizacione
 insert into public.repertorio(titulo,sede_id,organizacion_id)
 select 'Canción Alpha Sur','sur',id from public.organizaciones where slug='ipuc-m3';
 
+-- Chat fixture messages inherit tenant ownership from their parent service.
+insert into public.mensajes(autor,texto,hora,canal,editado,sede,user_id,servicio_id,organizacion_id)
+select 'Leader Alpha','Mensaje inicial','08:00 PM','servicio',false,'norte',
+       '00000000-0000-4000-8000-000000000002',2001,o.id
+from public.organizaciones o where o.slug='ipuc-m3';
+insert into public.mensajes(autor,texto,hora,canal,editado,sede,user_id,servicio_id,organizacion_id)
+select 'Beta Admin','Mensaje Beta','08:00 PM','servicio',false,'beta-central',
+       '00000000-0000-4000-8000-000000000004',2002,o.id
+from public.organizaciones o where o.slug='beta-test';
+
+
 update public.integrantes set roles_musicales='["piano"]'::jsonb where id=1001;
 update public.integrantes set roles_musicales='["vozPrincipal"]'::jsonb where id=1002;
 

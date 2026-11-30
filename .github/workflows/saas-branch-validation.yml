@@ -12,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# Keep each push validation alive; rapid documentation/security commits must not
+# continually cancel the only full SQL-parser and Expo build run.
 concurrency:
   group: saas-branch-validation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   validate:

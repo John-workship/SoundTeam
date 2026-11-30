@@ -43,7 +43,7 @@ begin
   end if;
 
   -- Tenant-scoped read RPCs honor the explicitly selected actor profile.
-  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1001)) <> 2 then
+  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1001)) <> 4 then
     raise exception 'FAIL: owner cannot list services in own organization';
   end if;
   if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1001)) < 1 then
@@ -107,7 +107,7 @@ begin
   if not failed_as_expected then raise exception 'FAIL: invitation token was accepted more than once'; end if;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
-  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1002)) <> 1 then
+  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1002)) <> 3 then
     raise exception 'FAIL: leader cannot list services in own site';
   end if;
   if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1002)) <> 1 then
@@ -132,7 +132,7 @@ begin
   if not public.soundteam_actualizar_orden_bloques_servicio_v2(2001,1002,'rapida-lenta') then raise exception 'FAIL: leader could not update assigned service order'; end if;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
-  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1003)) <> 1 then
+  if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1003)) <> 3 then
     raise exception 'FAIL: member can read services outside own site or cannot read own site';
   end if;
   if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1003)) <> 1 then

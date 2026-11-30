@@ -171,7 +171,7 @@ begin
   if not exists (
     select 1 from public.integrantes i
     where i.id=new_member_id and i.organizacion_id=alpha
-      and i.sede_id='norte' and i.rol_acceso='miembro'
+      and i.sede_id='general' and i.rol_acceso='miembro'
       and i.user_id is null and i.pin is null
       and i.email='nuevo.integrante@alpha.test'
   ) then

@@ -384,12 +384,13 @@ export default function App() {
     }
 
     let mounted = true;
+    // Supabase puede emitir SIGNED_IN nuevamente al sincronizar la sesión
+    // entre pestañas. No debemos reactivar el perfil si la identidad no cambió:
+    // activarPerfilSeleccionado limpia los estados antes de volver a cargarlos.
+    const identidadAuthProcesadaRef = { current: null };
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       Promise.resolve().then(() => {
         if (!mounted) return;
-        // Renovar el token no cambia la identidad ni el perfil activo.
-        // Volver a ejecutar verificarSesionActiva en TOKEN_REFRESHED reactivaba
-        // el perfil, vaciaba los estados y dejaba sin recargar servicios/canciones.
         if (_event === "TOKEN_REFRESHED") return;
         if (_event === "PASSWORD_RECOVERY") {
           setCambioPasswordTemporal(session?.user?.app_metadata?.soundteam_must_change_password === true);
@@ -398,6 +399,16 @@ export default function App() {
           setErrorAuth("");
           setMensajeAuth("");
           return;
+        }
+        if (_event === "SIGNED_OUT") {
+          identidadAuthProcesadaRef.current = null;
+          verificarSesionActiva(null);
+          return;
+        }
+        const userId = session?.user?.id || null;
+        if ((_event === "INITIAL_SESSION" || _event === "SIGNED_IN") && userId) {
+          if (identidadAuthProcesadaRef.current === userId) return;
+          identidadAuthProcesadaRef.current = userId;
         }
         verificarSesionActiva(session);
       });

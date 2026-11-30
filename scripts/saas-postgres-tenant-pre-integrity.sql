@@ -18,7 +18,7 @@ set organizacion_id=(select id from public.organizaciones where slug='beta-test'
 where integrante_id=1004;
 
 insert into public.sedes(organizacion_id,clave,nombre)
-select id,'sur','Sur' from public.organizaciones where slug='ipuc-m3';
+select id,'sur','Sur' from public.organizaciones where slug='ipuc-m3'
 on conflict (organizacion_id,clave) do nothing;
 insert into public.servicios(id,fecha,titulo,sede_id,organizacion_id)
 select 2003,'2026-11-30','Servicio Alpha Sur','sur',id from public.organizaciones where slug='ipuc-m3';

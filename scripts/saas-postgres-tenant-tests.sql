@@ -136,8 +136,8 @@ begin
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
   if public.soundteam_guardar_integrante_v2(
-    alpha,1002,1003,'Member Alpha Updated','member.updated@alpha.test','["bajo"]'::jsonb
-  ) <> 1003 then
+    alpha,1002,new_member_id,'Nuevo integrante editado por líder','nuevo.lider@alpha.test','["bajo"]'::jsonb
+  ) <> new_member_id then
     raise exception 'FAIL: leader could not update a member in own site';
   end if;
   new_leader_member_id := public.soundteam_guardar_integrante_v2(

@@ -62,6 +62,59 @@ grant execute on function public.soundteam_archivar_servicio_v2(bigint,bigint)
   to authenticated;
 
 
+
+-- Archived services become read-only/inaccessible through every service RPC.
+create or replace function public.soundteam_v2_actor_autorizado_servicio(
+  p_servicio_id bigint,
+  p_actor_integrante_id bigint,
+  p_requiere_gestion boolean default false
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select
+    (select auth.uid()) is not null
+    and (select public.soundteam_acceso_habilitado())
+    and exists (
+      select 1
+      from public.servicios s
+      join public.organizaciones o on o.id = s.organizacion_id
+      join public.integrantes i
+        on i.id = p_actor_integrante_id
+       and i.organizacion_id = s.organizacion_id
+       and i.user_id = (select auth.uid())
+      join public.organizacion_miembros om
+        on om.organizacion_id = s.organizacion_id
+       and om.integrante_id = i.id
+       and om.auth_user_id = (select auth.uid())
+       and om.estado = 'activo'
+      where s.id = p_servicio_id
+        and s.organizacion_id is not null
+        and s.archivado_at is null
+        and o.estado = 'activa'
+        and (
+          (
+            coalesce(p_requiere_gestion, false)
+            and (
+              om.rol in ('propietario', 'admin')
+              or (om.rol in ('admin_sede','lider') and i.sede_id = s.sede_id)
+            )
+          )
+          or
+          (
+            not coalesce(p_requiere_gestion, false)
+            and i.sede_id = s.sede_id
+          )
+        )
+    );
+$function$;
+
+revoke all on function public.soundteam_v2_actor_autorizado_servicio(bigint,bigint,boolean)
+  from public, anon, authenticated;
+
 create or replace function public.soundteam_listar_servicios_v2(
   p_organizacion_id uuid,
   p_actor_integrante_id bigint

@@ -1,25 +1,23 @@
 -- SoundTeam SaaS: membership discovery and explicit profile validation
 -- DRAFT ONLY. Depends on 20261128150000_saas_tenant_foundation_draft.sql.
+-- Implements docs/SAAS_IDENTITY_PROFILE_LIST_RPC_CONTRACT.md.
 -- Do not apply to production. This file intentionally ends in ROLLBACK.
 
 begin;
 
--- Returns only memberships belonging to the authenticated user. The frontend
--- must show a selector when more than one row is returned and retain the
--- selected integrante_id as the actor context for every subsequent RPC.
-create or replace function public.soundteam_listar_membresias_activas()
+-- No identity/organization/role parameters: the authenticated account is
+-- derived exclusively from auth.uid(). Never select a profile automatically.
+create or replace function public.soundteam_listar_mis_perfiles_v2()
 returns table (
   organizacion_id uuid,
   organizacion_nombre text,
   organizacion_slug text,
   integrante_id bigint,
-  integrante_nombre text,
-  nombre_perfil text,
+  perfil_nombre text,
   sede_id text,
-  rol text,
-  rol_acceso text,
   roles_musicales jsonb,
-  avatar_url text
+  rol_organizacion text,
+  membresia_id uuid
 )
 language plpgsql
 stable
@@ -42,12 +40,10 @@ begin
     o.slug,
     i.id,
     i.nombre,
-    i.nombre_perfil,
     i.sede_id,
-    om.rol,
-    i.rol_acceso,
     i.roles_musicales,
-    i.avatar_url
+    om.rol,
+    om.id
   from public.organizacion_miembros om
   join public.organizaciones o
     on o.id = om.organizacion_id
@@ -58,13 +54,12 @@ begin
   where om.auth_user_id = (select auth.uid())
     and om.estado = 'activo'
     and o.estado = 'activa'
-  order by o.nombre, i.nombre, i.id;
+  order by o.nombre, i.sede_id, i.nombre, i.id;
 end;
 $function$;
 
--- Every tenant-aware RPC must validate the actor profile supplied by the
--- client. Never infer the actor with LIMIT 1 or aggregate permissions across
--- all profiles owned by the same Auth user.
+-- Each business RPC must validate the exact actor profile selected in the UI.
+-- The selected ID is a context hint, never proof of authority by itself.
 create or replace function public.soundteam_validar_perfil_seleccionado(
   p_organizacion_id uuid,
   p_integrante_id bigint
@@ -95,24 +90,22 @@ as $function$
     );
 $function$;
 
-revoke all on function public.soundteam_listar_membresias_activas() from public, anon;
+revoke all on function public.soundteam_listar_mis_perfiles_v2() from public, anon;
 revoke all on function public.soundteam_validar_perfil_seleccionado(uuid, bigint) from public, anon;
-grant execute on function public.soundteam_listar_membresias_activas() to authenticated;
+grant execute on function public.soundteam_listar_mis_perfiles_v2() to authenticated;
 grant execute on function public.soundteam_validar_perfil_seleccionado(uuid, bigint) to authenticated;
 
 -- Local verification checklist:
--- 1. User with no memberships receives zero rows.
--- 2. User with one membership receives exactly one row.
--- 3. User with multiple profiles receives all and only their active profiles.
--- 4. Suspended membership and suspended organization are excluded.
--- 5. Profile belonging to another Auth user is excluded even if membership data
---    is inconsistent.
--- 6. soundteam_validar_perfil_seleccionado returns false for cross-org,
---    cross-user, suspended, and nonexistent profile IDs.
+-- 1. No memberships -> zero rows.
+-- 2. One membership -> exactly one row.
+-- 3. Multiple profiles in one/multiple organizations -> all and only active rows.
+-- 4. Suspended membership/organization -> excluded.
+-- 5. Inconsistent membership/profile Auth IDs -> excluded.
+-- 6. Cross-org, cross-user, suspended, and nonexistent profile IDs -> false.
 -- 7. Temporary-password users cannot list or validate memberships.
+-- 8. Output contains no email, Auth UUID, PIN, token, or temporary-password data.
 --
--- This is only the discovery/validation layer. Existing business RPCs still
--- need explicit p_organizacion_id and p_integrante_id arguments before the
--- frontend selector can be enabled.
+-- This is only the identity discovery/validation layer. Business RPCs and App.js
+-- must be migrated to carry the selected integrante_id before enabling it.
 
 rollback;

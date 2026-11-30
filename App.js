@@ -270,6 +270,10 @@ export default function App() {
     return true;
   };
 
+  useEffect(() => {
+    if (sesionIniciada && organizacionId && actorIntegranteId) sincronizarDatosApp();
+  }, [sesionIniciada, organizacionId, actorIntegranteId]);
+
   const verificarSesionActiva = async (sessionRecibida = undefined) => {
     if (!isSupabaseConfigured) {
       setErrorAuth("Falta configurar EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY en el entorno de despliegue.");
@@ -468,12 +472,12 @@ export default function App() {
 
   useEffect(() => {
     if (sesionIniciada) cargarServiciosSupabase();
-  }, [sedeIdSeleccionada, sesionIniciada]);
+  }, [sedeIdSeleccionada, sesionIniciada, organizacionId, actorIntegranteId]);
 
   useEffect(() => {
     if (sesionIniciada) cargarServiciosChatSupabase();
     else setServiciosChatFuente([]);
-  }, [sesionIniciada]);
+  }, [sesionIniciada, organizacionId, actorIntegranteId]);
 
   const [modalProgramarVisible, setModalProgramarVisible] = useState(false);
   const [modalPostularVisible, setModalPostularVisible] = useState(false);
@@ -1040,7 +1044,7 @@ export default function App() {
 
   useEffect(() => {
     if (sesionIniciada) cargarRepertorioSupabase();
-  }, [sedeIdSeleccionada, sesionIniciada]);
+  }, [sedeIdSeleccionada, sesionIniciada, organizacionId, actorIntegranteId]);
 
   const [cancionSeleccionadaDetalle, setCancionSeleccionadaDetalle] = useState(null);
 
@@ -1209,6 +1213,11 @@ export default function App() {
     setSesionIniciada(false);
     setUsuario("");
     setUsuarioId(null);
+    setPerfilActivo(null);
+    setOrganizacionId(null);
+    setActorIntegranteId(null);
+    setPerfilesDisponibles([]);
+    setIntegrantes([]);
     setEmailInput("");
     setPasswordInput("");
     setRolUsuario("miembro");

@@ -17,19 +17,42 @@ declare
   repertoire_id bigint;
   imported_count integer;
   avatar_path text;
+  shared_member_id bigint;
 begin
   select id into alpha from public.organizaciones where slug='ipuc-m3';
   select id into beta from public.organizaciones where slug='beta-test';
+
+  -- One Auth user can have independent profiles in multiple organizations.
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
+  shared_member_id := public.soundteam_guardar_integrante_v2(
+    beta,1004,null,'Shared Alpha/Beta account','shared.account@beta.test','[]'::jsonb
+  );
+  update public.integrantes set user_id='00000000-0000-4000-8000-000000000002'
+  where id=shared_member_id;
+  insert into public.organizacion_miembros(
+    organizacion_id,auth_user_id,integrante_id,rol,estado
+  ) values (
+    beta,'00000000-0000-4000-8000-000000000002',shared_member_id,'miembro','activo'
+  ) on conflict (organizacion_id,integrante_id) do update
+    set auth_user_id=excluded.auth_user_id, rol=excluded.rol, estado='activo';
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   select count(*) into profile_count from public.soundteam_listar_mis_perfiles_v2();
   if profile_count <> 1 then raise exception 'FAIL: profile discovery did not return exactly one profile'; end if;
   if not public.soundteam_validar_perfil_seleccionado(alpha,1001) then raise exception 'FAIL: selected profile validation rejected owner'; end if;
   if not exists (
-    select 1 from public.soundteam_autorizar_reinicio_clave_v2(alpha,1001,1002)
-    where target_user_id='00000000-0000-4000-8000-000000000002'
-      and target_email='leader@alpha.test'
-  ) then raise exception 'FAIL: organization owner could not authorize same-organization password reset'; end if;
+    select 1 from public.soundteam_autorizar_reinicio_clave_v2(alpha,1001,1003)
+    where target_user_id='00000000-0000-4000-8000-000000000003'
+      and target_email='member@alpha.test'
+  ) then raise exception 'FAIL: organization owner could not authorize single-organization password reset'; end if;
+  failed_as_expected := false;
+  begin
+    perform * from public.soundteam_autorizar_reinicio_clave_v2(alpha,1001,1002);
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: tenant admin reset a shared Auth account used by another organization';
+  end if;
 
   -- Personal display name and avatar metadata are bound to the selected profile.
   if not public.soundteam_actualizar_perfil_v2(alpha,1001,'Perfil personal Alpha',

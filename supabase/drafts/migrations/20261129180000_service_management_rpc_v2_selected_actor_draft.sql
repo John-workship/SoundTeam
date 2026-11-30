@@ -40,7 +40,7 @@ as $function$
         and o.estado = 'activa'
         and (
           om.rol in ('propietario','admin')
-          or (om.rol = 'lider' and actor.sede_id = p_sede_clave)
+          or (om.rol in ('admin_sede','lider') and actor.sede_id = p_sede_clave)
         )
     );
 $function$;

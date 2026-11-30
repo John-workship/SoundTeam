@@ -40,6 +40,13 @@ while IFS= read -r draft_file; do
   fi
 done < <(find supabase/drafts/migrations -maxdepth 1 -type f -name '*.sql' | sort)
 
+# Internal selected-profile validator must never be exposed as a client RPC.
+IDENTITY_DRAFT="supabase/drafts/migrations/20261129100000_membership_discovery_selected_profile_draft.sql"
+if [[ -f "$IDENTITY_DRAFT" ]] && grep -Eiq 'grant[[:space:]]+execute[[:space:]]+on[[:space:]]+function[[:space:]]+public\.soundteam_validar_perfil_seleccionado' "$IDENTITY_DRAFT"; then
+  echo "ERROR: el validador interno de perfil seleccionado no debe concederse a roles API."
+  exit 1
+fi
+
 echo "OK: rama $BRANCH"
 echo "OK: $DRAFT_COUNT borradores aislados fuera de supabase/migrations/"
 echo "OK: no se ejecutó SQL ni se contactó Supabase."

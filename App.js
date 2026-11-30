@@ -917,6 +917,7 @@ export default function App() {
 
   const [modalMiembroVisible, setModalMiembroVisible] = useState(false);
   const [idMiembroEditando, setIdMiembroEditando] = useState(null);
+  const [sedeDestinoNuevo, setSedeDestinoNuevo] = useState("general");
   const [nombreNuevoMiembro, setNombreNuevoMiembro] = useState("");
   const [emailNuevoMiembro, setEmailNuevoMiembro] = useState("");
   const [rolAccesoNuevo, setRolAccesoNuevo] = useState("miembro");
@@ -3579,6 +3580,7 @@ export default function App() {
                       style={[styles.programBtn, { backgroundColor: t.primary }]}
                       onPress={() => {
                         setIdMiembroEditando(null);
+                        setSedeDestinoNuevo(sedeIdSeleccionada);
                         setNombreNuevoMiembro("");
                         setEmailNuevoMiembro("");
                         setRolAccesoNuevo("miembro");
@@ -3628,6 +3630,22 @@ export default function App() {
                         value={emailNuevoMiembro}
                         onChangeText={setEmailNuevoMiembro}
                       />
+                      {rolUsuario === "propietario" && idMiembroEditando !== null && (
+                        <View style={{ marginBottom: 12 }}>
+                          <Text style={[styles.inputLabel, { color: t.textMain, marginTop: 4 }]}>Sede asignada</Text>
+                          <Text style={{ color: t.textSub, fontSize: 10, marginBottom: 7 }}>Solo el propietario puede trasladar integrantes entre sedes.</Text>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+                            {SEDES_DISPONIBLES.map((sede) => {
+                              const activa = sedeDestinoNuevo === sede.id;
+                              return (
+                                <TouchableOpacity key={sede.id} onPress={() => setSedeDestinoNuevo(sede.id)} style={{ borderRadius: 10, borderWidth: 1, borderColor: activa ? t.primary : t.border, backgroundColor: activa ? t.primary : t.cardBg, paddingHorizontal: 11, paddingVertical: 9 }}>
+                                  <Text style={{ color: activa ? "#FFFFFF" : t.textMain, fontSize: 10, fontWeight: "800" }}>{sede.nombre}{activa ? " ✓" : ""}</Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      )}
                       <Text style={[styles.inputLabel, { color: t.textMain, marginTop: 4 }]}>Permisos musicales</Text>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
                         {[
@@ -3678,6 +3696,10 @@ export default function App() {
                         style={[styles.loginButton, { backgroundColor: t.primary, padding: 10, marginTop: 6 }]}
                         onPress={async () => {
                           if (nombreNuevoMiembro.trim() !== "") {
+                            const miembroActual = idMiembroEditando !== null ? integrantes.find(m => m.id === idMiembroEditando) : null;
+                            const sedeOrigen = miembroActual?.sedeId || sedeIdSeleccionada;
+                            const requiereTraslado = rolUsuario === "propietario" && idMiembroEditando !== null && sedeDestinoNuevo !== sedeOrigen;
+                            if (requiereTraslado && !confirm(`¿Trasladar a ${nombreNuevoMiembro.trim()} de ${sedeOrigen} a ${sedeDestinoNuevo}? Su membresía y su historial se conservarán.`)) return;
                             const correoMiembro = emailNuevoMiembro.trim().toLowerCase();
                             if (!correoMiembro) { alert("Ingresa el correo que usará para iniciar sesión."); return; }
                             if (!organizacionId || !actorIntegranteId) { alert("No hay una organización y perfil activos."); return; }
@@ -3701,6 +3723,19 @@ export default function App() {
                                   p_nuevo_rol: rolAccesoNuevo,
                                 });
                                 if (errorRol) { alert(`El perfil se guardó, pero no se pudo cambiar el rol: ${errorRol.message}`); await sincronizarDatosApp(); return; }
+                              }
+                            }
+                            if (requiereTraslado) {
+                              const { error: errorTraslado } = await supabase.rpc("soundteam_trasladar_integrante_sede_v2", {
+                                p_organizacion_id: organizacionId,
+                                p_actor_integrante_id: actorIntegranteId,
+                                p_objetivo_integrante_id: idObjetivo,
+                                p_nueva_sede_id: sedeDestinoNuevo,
+                              });
+                              if (errorTraslado) {
+                                alert(`Los datos del integrante se guardaron, pero no se pudo trasladar de sede: ${errorTraslado.message}`);
+                                await sincronizarDatosApp();
+                                return;
                               }
                             }
                             if (idMiembroEditando === null) {
@@ -3768,6 +3803,7 @@ export default function App() {
                               style={{ backgroundColor: t.primary, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => {
                                 setIdMiembroEditando(int.id);
+                                setSedeDestinoNuevo(int.sedeId || "general");
                                 setNombreNuevoMiembro(int.nombre || "");
                                 setEmailNuevoMiembro(int.email || "");
                                 setRolAccesoNuevo(["miembro","lider","admin_sede","admin"].includes(int.rolAcceso) ? int.rolAcceso : "miembro");

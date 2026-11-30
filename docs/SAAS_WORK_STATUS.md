@@ -834,3 +834,18 @@ Verificación posterior:
 La unificación puntual de datos quedó aplicada y verificada. Esto NO equivale a instalar el esquema SaaS: las tablas tenant, RPC v2 y el corte RLS siguen sin aplicarse en Supabase remoto. No hubo merge ni despliegue de producción.
 
 La migración idempotente y la regresión siguen en la rama de trabajo. GitHub Actions run #198 aprobó ambos jobs (build web y PostgreSQL tenant + principal→general).
+
+
+## Preflight de backfill tenant después de unificar — 30 de noviembre de 2026
+
+Auditoría remota read-only de la estructura legacy:
+- 5 perfiles, todos vinculados a una cuenta Auth y con email: 3 miembros, 1 admin y 1 líder.
+- Distribución de perfiles: 4 en `general`, 1 en `norte`.
+- Servicios: `general` 70, `norte` 69, `occidente` 69, `sur` 69 (277 total).
+- Repertorio: 40 canciones, todas en `general`.
+- Los cuatro grupos de servicios tienen 52 registros futuros cada uno al momento de la auditoría.
+- No existen todavía `organizaciones`, `sedes`, `organizacion_miembros` ni `organizacion_invitaciones` en el proyecto remoto.
+
+Todos los perfiles tienen identidad Auth disponible, por lo que el backfill no requiere inventar ni crear cuentas. Los roles legacy deben mapearse con mínimo privilegio; no se debe promover ningún perfil a propietario sin una asignación explícita. La sede del líder se conserva como `norte`.
+
+El cambio puntual `principal`→`general` está aplicado. El resto del backfill SaaS y las migraciones de esquema siguen sin ejecutarse en remoto.

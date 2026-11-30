@@ -56,7 +56,7 @@ echo "NOTA: este script no valida sintaxis SQL ni sustituye las pruebas en una b
 ASSIGNMENT_DRAFT="supabase/drafts/migrations/20261129130000_assignment_rpc_v2_selected_actor_draft.sql"
 SETLIST_DRAFT="supabase/drafts/migrations/20261129150000_setlist_order_rpc_v2_selected_actor_draft.sql"
 for helper in soundteam_v2_actor_autorizado_servicio soundteam_v2_puede_editar_contenido_servicio; do
-  if grep -Eiq "grant[[:space:]]+execute[[:space:]]+on[[:space:]]+function[[:space:]]+public\\.${helper}" "$ASSIGNMENT_DRAFT" "$SETLIST_DRAFT" 2>/dev/null; then
+  if grep -Eiq "grant[[:space:]]+execute[[:space:]]+on[[:space:]]+function[[:space:]]+public[.]${helper}" "$ASSIGNMENT_DRAFT" "$SETLIST_DRAFT" 2>/dev/null; then
     echo "ERROR: el helper interno ${helper} no debe concederse a roles API."
     exit 1
   fi

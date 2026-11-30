@@ -226,6 +226,10 @@ export default function App() {
   const [modoNashville, setModoNashville] = useState(false);
   const [sedeIdSeleccionada, setSedeIdSeleccionada] = useState("general");
   const [integrantes, setIntegrantes] = useState([]);
+  const [perfilesDisponibles, setPerfilesDisponibles] = useState([]);
+  const [perfilActivo, setPerfilActivo] = useState(null);
+  const [organizacionId, setOrganizacionId] = useState(null);
+  const [actorIntegranteId, setActorIntegranteId] = useState(null);
   const [usuario, setUsuario] = useState("");
   const [emailUsuario, setEmailUsuario] = useState("");
   const [usuarioId, setUsuarioId] = useState(null);
@@ -244,16 +248,19 @@ export default function App() {
   const [errorDatos, setErrorDatos] = useState("");
 
   const sincronizarDatosApp = async () => {
-    const { data: dataInt, error } = await supabase
-      .rpc("soundteam_listar_integrantes_visibilidad")
-      .order("nombre", { ascending: true });
+    if (!organizacionId || !actorIntegranteId) return false;
+    const { data: dataInt, error } = await supabase.rpc("soundteam_listar_integrantes_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los integrantes: ${error.message}`);
       return false;
     }
     setIntegrantes((dataInt || []).map((m) => ({
       id: m.id,
-      userId: m.user_id || null,
+      userId: null,
+      tieneCuenta: m.tiene_cuenta === true,
       nombre: m.nombre || "",
       email: m.email ? m.email.trim().toLowerCase() : "",
       sedeId: (m.sede_id || "general").toLowerCase(),
@@ -286,6 +293,11 @@ export default function App() {
       setUsuarioId(null);
       setRolUsuario("miembro");
       setRolesMusicalesUsuario([]);
+      setPerfilesDisponibles([]);
+      setPerfilActivo(null);
+      setOrganizacionId(null);
+      setActorIntegranteId(null);
+      setIntegrantes([]);
       return;
     }
 
@@ -309,47 +321,27 @@ export default function App() {
     }
     setCambioPasswordTemporal(false);
 
-    // Vincula el perfil previamente creado por un administrador con la cuenta autenticada.
-    const { error: claimError } = await supabase.rpc("claim_soundteam_profile");
-    if (claimError) {
-      setErrorAuth(`No se pudo validar tu perfil en SoundTeam: ${claimError.message}`);
+    // La identidad puede tener varios perfiles; nunca se elige uno automáticamente.
+    const { data: perfiles, error: perfilesError } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
+    if (perfilesError) {
+      setErrorAuth(`No se pudieron consultar tus perfiles: ${perfilesError.message}`);
       setSesionIniciada(false);
       return;
     }
-
-    const { data: perfil, error: perfilError } = await supabase
-      .from("integrantes")
-      .select("id, nombre, nombre_perfil, sede_id, rol_acceso, roles_musicales, user_id, avatar_url")
-      .eq("user_id", session.user.id)
-      .maybeSingle();
-
-    if (perfilError || !perfil) {
-      setErrorAuth(perfilError?.message || "Tu cuenta inició sesión, pero todavía no tiene un perfil autorizado en SoundTeam. Solicita al administrador que registre tu correo.");
+    if (!Array.isArray(perfiles) || perfiles.length === 0) {
+      setPerfilesDisponibles([]);
+      setErrorAuth("Tu cuenta no tiene perfiles activos en SoundTeam. Solicita una invitación al administrador de tu organización.");
       setSesionIniciada(false);
       return;
     }
-
     setErrorAuth("");
-    setUsuario(perfil.nombre_perfil || perfil.nombre || session.user.email);
-    setNombrePerfilInput(perfil.nombre_perfil || perfil.nombre || session.user.email);
-    let rutaAvatar = perfil.avatar_url || null;
-    if (rutaAvatar && rutaAvatar.includes("/storage/v1/object/public/avatars/")) {
-      rutaAvatar = decodeURIComponent(rutaAvatar.split("/avatars/").pop().split("?")[0]);
-    }
-    setFotoPerfilRuta(rutaAvatar);
-    if (rutaAvatar) {
-      const { data: avatarFirmado } = await supabase.storage.from("avatars").createSignedUrl(rutaAvatar, 3600);
-      setFotoPerfil(avatarFirmado?.signedUrl || null);
-    } else {
-      setFotoPerfil(null);
-    }
-    setUsuarioId(session.user.id);
     setEmailUsuario(session.user.email.trim().toLowerCase());
-    setRolUsuario((perfil.rol_acceso || "miembro").toLowerCase());
-    setRolesMusicalesUsuario(Array.isArray(perfil.roles_musicales) ? perfil.roles_musicales : []);
-    setSedeIdSeleccionada(perfil.sede_id || "general");
-    setSesionIniciada(true);
-    await sincronizarDatosApp();
+    setUsuarioId(session.user.id);
+    setPerfilesDisponibles(perfiles);
+    setPerfilActivo(null);
+    setOrganizacionId(null);
+    setActorIntegranteId(null);
+    setSesionIniciada(false);
   };
 
   useEffect(() => {
@@ -424,13 +416,17 @@ export default function App() {
 
   const cargarServiciosSupabase = async () => {
     if (!sesionIniciada) return;
-    const { data, error } = await supabase.from("servicios").select("*").eq("sede_id", sedeIdSeleccionada);
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_servicios_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los servicios: ${error.message}`);
       return;
     }
     if (data) {
-      setServicios(data.map((s) => ({
+      setServicios(data.filter((s) => String(s.sede_id || "general").toLowerCase() === String(sedeIdSeleccionada).toLowerCase()).map((s) => ({
         id: s.id,
         fecha: s.fecha,
         titulo: s.titulo,
@@ -451,9 +447,11 @@ export default function App() {
   // a su sede y permite al administrador global consultar todas las sedes.
   const cargarServiciosChatSupabase = async () => {
     if (!sesionIniciada) return;
-    const { data, error } = await supabase
-      .from("servicios")
-      .select("id, fecha, titulo, sede_id, voces, instrumentos");
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_servicios_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los chats: ${error.message}`);
       return;
@@ -1014,13 +1012,17 @@ export default function App() {
 
   const cargarRepertorioSupabase = async () => {
     if (!sesionIniciada) return;
-    const { data, error } = await supabase.from("repertorio").select("*").eq("sede_id", sedeIdSeleccionada);
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_repertorio_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudo cargar el repertorio: ${error.message}`);
       return;
     }
     if (data) {
-      setRepertorio(data.map((c) => ({
+      setRepertorio(data.filter((c) => String(c.sede_id || "general").toLowerCase() === String(sedeIdSeleccionada).toLowerCase()).map((c) => ({
         id: c.id,
         titulo: c.titulo,
         artista: c.artista || "Sin artista",
@@ -1264,23 +1266,67 @@ export default function App() {
     await guardarPerfilPersonal(nombrePerfilInput, null);
   };
 
+  const activarPerfilSeleccionado = async (perfil) => {
+    if (!perfil?.organizacion_id || !perfil?.integrante_id) return;
+    setErrorAuth("");
+    setPerfilActivo(perfil);
+    setOrganizacionId(perfil.organizacion_id);
+    setActorIntegranteId(perfil.integrante_id);
+    setUsuario(perfil.perfil_nombre || "Integrante");
+    setNombrePerfilInput(perfil.perfil_nombre || "");
+    setRolUsuario(String(perfil.rol_organizacion || "miembro").toLowerCase());
+    setRolesMusicalesUsuario(Array.isArray(perfil.roles_musicales) ? perfil.roles_musicales : []);
+    setSedeIdSeleccionada(perfil.sede_id || "general");
+    setFotoPerfil(null);
+    setFotoPerfilRuta(null);
+    setSesionIniciada(true);
+    setPerfilesDisponibles([]);
+    setIntegrantes([]);
+    setServicios([]);
+    setServiciosChatFuente([]);
+    setRepertorio([]);
+    setMensajesChat([]);
+    setIdServicioChatActivo(null);
+    await sincronizarDatosApp();
+  };
+
+  const volverASeleccionPerfiles = async () => {
+    const { data, error } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
+    if (error) {
+      alert(`No se pudieron consultar tus perfiles: ${error.message}`);
+      return;
+    }
+    setSesionIniciada(false);
+    setPerfilesDisponibles(data || []);
+    setPerfilActivo(null);
+    setOrganizacionId(null);
+    setActorIntegranteId(null);
+    setIntegrantes([]);
+    setServicios([]);
+    setServiciosChatFuente([]);
+    setRepertorio([]);
+    setMensajesChat([]);
+    setIdServicioChatActivo(null);
+  };
+
   const recargarDatosApp = async () => {
     setErrorDatos("");
-    await verificarSesionActiva();
     await Promise.all([
+      sincronizarDatosApp(),
       cargarServiciosSupabase(),
+      cargarServiciosChatSupabase(),
       cargarRepertorioSupabase(),
       cargarMensajesSupabase(),
     ]);
   };
 
-  const esAdmin = emailUsuario === "johnbocal31@gmail.com";
-  const esAdminOLider = esAdmin || rolUsuario === "lider";
+  const esAdmin = rolUsuario === "propietario" || rolUsuario === "admin";
+  const esAdminOLider = esAdmin || rolUsuario === "admin_sede" || rolUsuario === "lider";
 
   const generarClaveTemporal = async (integrante) => {
     if (!esAdminOLider) return;
-    if (!integrante?.userId) {
-      alert("Este integrante todavía no ha vinculado su cuenta de acceso. Primero debe completar su registro con el correo asignado.");
+    if (integrante?.tieneCuenta !== true) {
+      alert("Este integrante todavía no ha aceptado su invitación y vinculado su cuenta.");
       return;
     }
     if (!confirm(`¿Generar una nueva contraseña temporal para ${integrante.nombre}? La contraseña actual dejará de funcionar.`)) return;
@@ -1822,8 +1868,22 @@ export default function App() {
       <View style={[styles.loginContainer, { backgroundColor: t.bg }]}>
         <View style={[styles.loginCard, { backgroundColor: t.cardBg, borderColor: t.border }]}>
           <Text style={[styles.loginTitle, { color: t.textMain }]}>SoundTeam</Text>
-          <Text style={[styles.loginSubtitle, { color: t.textSub }]}>Inicio de Sesión</Text>
-          
+          <Text style={[styles.loginSubtitle, { color: t.textSub }]}>{perfilesDisponibles.length ? "Selecciona tu organización y perfil" : "Inicio de Sesión"}</Text>
+          {perfilesDisponibles.length > 0 ? (
+            <View style={{ marginTop: 16, gap: 10 }}>
+              <Text style={{ color: t.textSub, fontSize: 12, lineHeight: 18 }}>Tu cuenta tiene {perfilesDisponibles.length} perfil(es) activo(s). Elige con cuál vas a trabajar.</Text>
+              {perfilesDisponibles.map((perfil) => (
+                <TouchableOpacity key={`${perfil.organizacion_id}-${perfil.integrante_id}`} onPress={() => activarPerfilSeleccionado(perfil)} style={{ backgroundColor: t.bg, borderColor: t.primary, borderWidth: 1, borderRadius: 12, padding: 14 }}>
+                  <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "800" }}>{perfil.organizacion_nombre}</Text>
+                  <Text style={{ color: t.textSub, fontSize: 12, marginTop: 5 }}>{perfil.perfil_nombre} · {perfil.sede_id} · {String(perfil.rol_organizacion || "miembro").replace("_", " ")}</Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity onPress={handleLogout} style={{ padding: 10, alignItems: "center" }}>
+                <Text style={{ color: t.textSub, fontSize: 12, fontWeight: "700" }}>Cerrar sesión</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+          <>
           <Text style={[styles.inputLabel, { color: t.textMain }]}>📧 Usuario / Correo</Text>
           <TextInput
             style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain }]}
@@ -1915,6 +1975,8 @@ export default function App() {
                 <Text style={styles.loginButtonText}>{cargandoAuth ? "Actualizando..." : "Guardar nueva contraseña"}</Text>
               </TouchableOpacity>
             </View>
+          )}
+          </>
           )}
 
         </View>
@@ -2289,6 +2351,9 @@ export default function App() {
                 </Text>
               </View>
               <View style={styles.headerActions}>
+                <TouchableOpacity style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={volverASeleccionPerfiles}>
+                  <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>Cambiar perfil</Text>
+                </TouchableOpacity>
                 <TouchableOpacity style={{ backgroundColor: t.primary, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={recargarDatosApp}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 12 }}>↻ Refrescar</Text>
                 </TouchableOpacity>
@@ -3253,7 +3318,7 @@ export default function App() {
                       <View style={styles.memberHeaderRow}>
                         <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : "INTEGRANTE"}</Text></View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
-                          {esAdminOLider && int.userId && int.userId !== usuarioId && String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (
+                          {esAdminOLider && int.tieneCuenta === true && String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}
                               style={{ backgroundColor: "#2563EB", opacity: generandoClaveTemporalId === int.id ? 0.6 : 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}

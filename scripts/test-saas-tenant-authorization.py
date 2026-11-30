@@ -33,6 +33,7 @@ FILES = [
     MIGRATIONS / "20261130060000_service_archive_selected_actor_draft.sql",
     MIGRATIONS / "20261130070000_invitation_revoke_by_profile_draft.sql",
     MIGRATIONS / "20261130080000_rls_tenant_cutover_draft.sql",
+    MIGRATIONS / "20261130100000_tenant_aware_service_maintenance_draft.sql",
 ]
 FIXTURE = ROOT / "scripts" / "saas-postgres-tenant-fixture.sql"
 PRE_INTEGRITY = ROOT / "scripts" / "saas-postgres-tenant-pre-integrity.sql"
@@ -65,6 +66,7 @@ def main() -> None:
             run_sql("Second-tenant fixture before composite constraints", PRE_INTEGRITY.read_text(encoding="utf-8"))
         run_sql(path.name + " (ephemeral commit)", committed_copy(path))
     run_sql("Tenant authorization assertions", TESTS.read_text(encoding="utf-8"))
+    run_sql("Tenant-aware service maintenance assertions", (ROOT / "scripts" / "saas-postgres-cron-tests.sql").read_text(encoding="utf-8"))
     # Seed a fifth historical key only after the main count-sensitive suite.
     run_sql("Legacy principal site regression seed", (ROOT / "scripts" / "saas-postgres-legacy-site-seed.sql").read_text(encoding="utf-8"))
     normalization = MIGRATIONS / "20261130090000_legacy_principal_site_normalization_draft.sql"

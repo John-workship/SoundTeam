@@ -469,3 +469,24 @@ Incluye:
 **Límite importante:** sigue siendo un borrador con `ROLLBACK`; no se ha compilado ni ejecutado contra el baseline PostgreSQL. Depende de la fundación tenant, de `servicio_asignaciones` y de las RPC/helpers del borrador anterior. La columna `orden_bloques_setlist` y los tipos exactos deben confirmarse contra el baseline reproducible antes de considerar la migración ejecutable. App.js aún no llama estas RPC; no se modificó el frontend ni se sustituyeron las rutas legacy.
 
 No se modificó Supabase remoto, producción, Auth, Storage, RLS, cron ni Vercel. No se fusionó ni desplegó. Sin pagos ni servicios nuevos.
+
+
+## Auditoría remota de seguridad y compatibilidad — 29 de noviembre de 2026
+
+Se completó una inspección de solo lectura del esquema remoto y Security Advisors, y se guardó evidencia reproducible:
+
+- `docs/SAAS_REMOTE_SECURITY_COMPATIBILITY_AUDIT_20261129.md`
+- `supabase/verification/20261129_remote_saas_preflight_readonly.sql`
+
+Hallazgos confirmados:
+- El esquema remoto sigue siendo legacy: aún no existen `organizaciones`, `sedes`, `organizacion_miembros`, `administradores_plataforma` ni `servicio_asignaciones`; tampoco hay `organizacion_id` en las tablas legacy inspeccionadas.
+- La compatibilidad puntual de setlist/orden sí está confirmada: `orden_bloques_setlist` es text, el frontend usa `lenta-rapida` / `rapida-lenta`, y las canciones usan `titulo`.
+- App.js sigue llamando las RPC legacy, usa `claim_soundteam_profile()`, resuelve un solo perfil con `maybeSingle()`, y crea servicios con INSERT directo. No está conectado al contrato multiperfil ni a los wrappers v2.
+- Se observaron 16 policies permisivas en `integrantes`, `servicios`, `repertorio` y `mensajes`, basadas en helpers de sede y administrador global. Añadir policies SaaS sin retirar estas policies en el mismo corte deja rutas de autorización legacy por la combinación OR.
+- Security Advisors reportó 9 tablas con RLS sin policies y 15 funciones SECURITY DEFINER ejecutables por authenticated; también reportó deshabilitada la protección de contraseñas filtradas.
+- Los triggers históricos `soundteam_proteger_integrantes` y `soundteam_bloquear_servicio_clave_temporal` siguen presentes y deben preservarse durante la migración.
+- El draft de invitaciones conserva buenos controles criptográficos, pero sigue bloqueado por constraints de auditoría incompletas, falta de actor perfil explícito, falta de comprobación ROW_COUNT, ACL directa de tabla no cerrada y ausencia de canal seguro de entrega.
+
+El archivo SQL añadido contiene únicamente SELECT de catálogos y puede usarse como manifiesto de preflight; no contiene cambios de esquema ni consultas de filas personales. La auditoría remota no ejecutó DDL/DML ni RPC de negocio.
+
+**Decisión:** no merge ni despliegue SaaS. No modificar App.js hasta que la fundación, RPC, RLS y pruebas tenant-aware estén validadas contra un baseline reproducible. Producción y Supabase remoto permanecen intactos. Costo incremental: $0.

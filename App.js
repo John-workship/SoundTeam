@@ -350,6 +350,26 @@ export default function App() {
     setUsuarioId(session.user.id);
     setPerfilesDisponibles(perfiles);
     setSesionAuthSinPerfil(false);
+
+    // Restaurar solo la selección previamente guardada para esta identidad,
+    // después de confirmar que sigue siendo un perfil activo en Supabase.
+    let perfilGuardado = null;
+    if (Platform.OS === "web" && typeof localStorage !== "undefined") {
+      try {
+        const guardado = JSON.parse(localStorage.getItem(`soundteam:selected-profile:${session.user.id}`) || "null");
+        if (guardado?.organizacion_id && guardado?.integrante_id) {
+          perfilGuardado = perfiles.find((p) =>
+            p.organizacion_id === guardado.organizacion_id &&
+            String(p.integrante_id) === String(guardado.integrante_id)
+          ) || null;
+        }
+      } catch (_) {}
+    }
+    if (perfilGuardado) {
+      await activarPerfilSeleccionado(perfilGuardado);
+      return;
+    }
+
     setPerfilActivo(null);
     setOrganizacionId(null);
     setActorIntegranteId(null);
@@ -1276,6 +1296,9 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    if (Platform.OS === "web" && typeof localStorage !== "undefined" && usuarioId) {
+      try { localStorage.removeItem(`soundteam:selected-profile:${usuarioId}`); } catch (_) {}
+    }
     if (canalProyeccionRef.current) { try { await cerrarProyeccion(); } catch (_) {} }
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -1371,6 +1394,14 @@ export default function App() {
   const activarPerfilSeleccionado = async (perfil) => {
     if (!perfil?.organizacion_id || !perfil?.integrante_id) return;
     setErrorAuth("");
+    if (Platform.OS === "web" && typeof localStorage !== "undefined" && usuarioId) {
+      try {
+        localStorage.setItem(`soundteam:selected-profile:${usuarioId}`, JSON.stringify({
+          organizacion_id: perfil.organizacion_id,
+          integrante_id: perfil.integrante_id,
+        }));
+      } catch (_) {}
+    }
     setPerfilActivo(perfil);
     setOrganizacionId(perfil.organizacion_id);
     setActorIntegranteId(perfil.integrante_id);
@@ -1402,6 +1433,9 @@ export default function App() {
   };
 
   const volverASeleccionPerfiles = async () => {
+    if (Platform.OS === "web" && typeof localStorage !== "undefined" && usuarioId) {
+      try { localStorage.removeItem(`soundteam:selected-profile:${usuarioId}`); } catch (_) {}
+    }
     if (canalProyeccionRef.current) await cerrarProyeccion();
     const { data, error } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
     if (error) {

@@ -63,3 +63,21 @@ No se editó App.js en esta fase. La sustitución debe realizarse después de:
 - ejecutar build web y regresión funcional.
 
 Este inventario es estático, basado en el App.js de la rama indicada. No se hicieron cambios en producción ni en Supabase remoto.
+
+
+## Nuevas operaciones backend validadas — 30 de noviembre de 2026
+
+| Área | RPC v2 | Alcance |
+|---|---|---|
+| Repertorio | `soundteam_guardar_cancion_v2` | Crear por gestor/músico asignado; editar sólo gestor; tenant/sede derivados. |
+| Repertorio | `soundteam_importar_repertorio_v2` | Lote transaccional con deduplicación de títulos. |
+| Repertorio | `soundteam_eliminar_cancion_v2` | Gestor, misma organización y sede. |
+| Equipo | `soundteam_guardar_integrante_v2` | Crear perfil miembro no vinculado o editar perfil dentro del alcance permitido. |
+| Membresía | `soundteam_asignar_rol_membresia_v2` | Sólo propietario/admin; sólo propietario concede admin de organización. |
+| Invitaciones | `soundteam_crear_invitacion_v2` / `soundteam_revocar_invitacion_v2` | Admin de sede limitado a perfiles de su misma sede. |
+
+El rol `admin_sede` está validado en CI: puede gestionar su sede, no cruzar a otra y no puede asignar roles. El miembro conserva lectura de su propia sede.
+
+GitHub Actions run #109 aprobó repertorio/equipo y run #121 aprobó rol admin_sede + permisos de lectura/escritura por sede. Ambos jobs de cada run quedaron SUCCESS.
+
+Estas RPC todavía no están instaladas en Supabase remoto. App.js sigue sin migrar y conserva callsites legacy directos. La eliminación de integrantes sigue bloqueada hasta implementar baja lógica y preservar historial; no se debe conservar el DELETE físico actual.

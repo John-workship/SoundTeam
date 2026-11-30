@@ -1,5 +1,6 @@
--- SoundTeam SaaS: tenant-aware RPC and trigger draft
--- DRAFT ONLY. DO NOT EXECUTE in production or staging.
+-- SUPERSEDED / QUARANTINED LEGACY DRAFT.
+-- Its resolver selects a profile implicitly and its mutation wrappers lack an actor ID.
+-- Do not apply this file. Use selected-profile discovery and the v2 RPC drafts instead.
 -- This file is a review artifact. The transaction ends with ROLLBACK intentionally.
 --
 -- Preconditions:
@@ -28,34 +29,8 @@ declare
   v_count integer;
   v_integrante_id bigint;
 begin
-  if (select auth.uid()) is null then
-    raise exception 'Debes iniciar sesión.';
-  end if;
-
-  if not (select public.soundteam_acceso_habilitado()) then
-    raise exception 'Debes cambiar tu contraseña temporal antes de continuar.';
-  end if;
-
-  select count(*), min(i.id)
-    into v_count, v_integrante_id
-  from public.organizacion_miembros om
-  join public.integrantes i
-    on i.id = om.integrante_id
-   and i.organizacion_id = om.organizacion_id
-  join public.organizaciones o
-    on o.id = om.organizacion_id
-  where om.organizacion_id = p_organizacion_id
-    and om.auth_user_id = (select auth.uid())
-    and om.estado = 'activo'
-    and o.estado = 'activa';
-
-  if v_count = 0 then
-    raise exception 'No tienes una membresía activa en esta organización.';
-  elsif v_count > 1 then
-    raise exception 'Tienes varios perfiles en esta organización. Selecciona un perfil antes de continuar.';
-  end if;
-
-  return v_integrante_id;
+  raise exception 'Esta operación legacy está deshabilitada. Selecciona un perfil y usa la RPC v2.';
+  return null;
 end;
 $function$;
 
@@ -69,9 +44,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select
-    (select public.soundteam_es_admin_plataforma())
-    or exists (
+  select exists (
       select 1
       from public.organizacion_miembros om
       join public.integrantes i
@@ -164,8 +137,7 @@ as $function$
     where s.id = p_servicio_id
       and s.organizacion_id is not null
       and (
-        (select public.soundteam_es_admin_plataforma())
-        or (select public.soundteam_tenant_puede_gestionar_sede(s.organizacion_id, s.sede_id))
+        (select public.soundteam_tenant_puede_gestionar_sede(s.organizacion_id, s.sede_id))
         or (select public.soundteam_tenant_es_participante_servicio(s.id))
       )
   );
@@ -442,10 +414,16 @@ revoke all on function public.soundteam_tenant_puede_gestionar_sede(uuid, text) 
 revoke all on function public.soundteam_tenant_es_participante_servicio(bigint) from public, anon;
 revoke all on function public.soundteam_tenant_puede_acceder_chat_servicio(bigint) from public, anon;
 
-grant execute on function public.soundteam_tenant_perfil_usuario(uuid) to authenticated;
-grant execute on function public.soundteam_tenant_puede_gestionar_sede(uuid, text) to authenticated;
-grant execute on function public.soundteam_tenant_es_participante_servicio(bigint) to authenticated;
-grant execute on function public.soundteam_tenant_puede_acceder_chat_servicio(bigint) to authenticated;
+-- No client grants: this legacy resolver/trigger artifact is superseded.
+-- The old mutation RPCs are also revoked; only selected-actor v2 wrappers may be exposed.
+revoke all on function public.soundteam_tenant_perfil_usuario(uuid) from public, anon, authenticated;
+revoke all on function public.soundteam_tenant_puede_gestionar_sede(uuid, text) from public, anon, authenticated;
+revoke all on function public.soundteam_tenant_es_participante_servicio(bigint) from public, anon, authenticated;
+revoke all on function public.soundteam_tenant_puede_acceder_chat_servicio(bigint) from public, anon, authenticated;
+revoke all on function public.postularse_servicio(bigint, text) from public, anon, authenticated;
+revoke all on function public.retirar_postulacion_servicio(bigint, text, text) from public, anon, authenticated;
+revoke all on function public.soundteam_actualizar_orden_bloques(bigint, text) from public, anon, authenticated;
+revoke all on function public.soundteam_actualizar_servicio_asignado(bigint, text, jsonb) from public, anon, authenticated;
 
 -- REVIEW BEFORE ANY FUTURE EXECUTION:
 -- * Confirm all referenced columns and exact PostgreSQL function behavior in disposable staging.

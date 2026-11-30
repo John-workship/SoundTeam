@@ -51,3 +51,13 @@ El frontend SaaS ya presenta y permite asignar `admin_sede` desde propietario/ad
 La generación de claves temporales ahora pasa organización, perfil actor y perfil objetivo a la Edge Function. Ésta obtiene el Auth UID/email objetivo sólo después de que `soundteam_autorizar_reinicio_clave_v2` autorice el reset. Propietario/admin pueden administrar objetivos permitidos en la organización; admin_sede sólo miembros de su sede. El propietario no puede ser suspendido ni restablecido por este flujo.
 
 La suspensión de integrantes se implementa con `soundteam_suspender_integrante_v2`: cambia `organizacion_miembros.estado` a `suspendido`, crea auditoría y conserva el perfil, asignaciones y mensajes. No es borrado físico. Las pruebas están en PostgreSQL desechable; falta aprobar el run #150 del último commit.
+
+
+## Suspensión, archivo e invitaciones
+
+- Propietario/admin pueden suspender perfiles de la organización dentro de las restricciones de jerarquía; admin_sede puede suspender miembros de su propia sede. La suspensión cambia el estado de membresía a `suspendido`, crea auditoría y no borra el perfil ni su historial.
+- Propietario/admin/admin_sede pueden generar o renovar invitaciones dentro de su alcance. La revocación se hace por perfil, y queda auditada por la RPC de invitaciones.
+- Propietario/admin/admin_sede/líder pueden archivar servicios de su sede según el helper de gestión; el servicio se oculta de la lista activa, pero no se elimina ni pierde setlist/asignaciones.
+- Las claves temporales se autorizan mediante organización, perfil actor y objetivo. Admin_sede y líder sólo pueden restablecer miembros de su misma sede; propietario/admin aplican las reglas jerárquicas de organización.
+
+Estas operaciones tienen drafts aislados y pruebas automatizadas en PostgreSQL desechable. El run #162, que integra el último bloque de archivo e invitaciones, está pendiente de resultado.

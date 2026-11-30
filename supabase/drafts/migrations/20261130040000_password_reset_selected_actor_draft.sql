@@ -61,6 +61,17 @@ begin
     raise exception 'No se puede restablecer la clave del propietario desde este flujo.';
   end if;
 
+  -- Auth credentials are shared across every organization membership for this user.
+  -- A reset initiated in one tenant must not affect access in another tenant.
+  if exists (
+    select 1 from public.organizacion_miembros other_membership
+    where other_membership.auth_user_id = v_target_user
+      and other_membership.estado = 'activo'
+      and other_membership.organizacion_id <> p_organizacion_id
+  ) then
+    raise exception 'Esta cuenta pertenece a más de una organización. El cambio de clave debe hacerlo el propio usuario.';
+  end if;
+
   if v_actor_rol = 'propietario' then
     null;
   elsif v_actor_rol = 'admin' then

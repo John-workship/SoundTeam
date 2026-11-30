@@ -78,7 +78,7 @@ as $function$
         and om.estado = 'activo'
         and (
           om.rol in ('propietario', 'admin')
-          or (om.rol in ('admin_sede','lider') and i.sede_id = p_sede_id)
+          or i.sede_id = p_sede_id
         )
     );
 $function$;

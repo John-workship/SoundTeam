@@ -8,6 +8,9 @@ declare
   service_b bigint;
   assignment_id bigint;
   failed_as_expected boolean;
+  invitation_id uuid;
+  invitation_token text;
+  invited_membership_id uuid;
 begin
   select id into alpha from public.organizaciones where slug='ipuc-m3';
   select id into beta from public.organizaciones where slug='beta-test';
@@ -38,6 +41,58 @@ begin
   if not public.soundteam_actualizar_setlist_servicio_v2(2001,1001,'Prueba CI','[{"titulo":"Canción de prueba"}]'::jsonb) then
     raise exception 'FAIL: manager could not update service setlist';
   end if;
+
+  -- Invitation is bound to the exact profile email and selected owner actor.
+  select invitacion_id, token into invitation_id, invitation_token
+  from public.soundteam_crear_invitacion_v2(alpha,1001,1005,'invite@alpha.test');
+  if length(invitation_token) <> 64 then raise exception 'FAIL: invitation token is not 32-byte hex'; end if;
+  if not exists (
+    select 1 from public.organizacion_invitaciones oi
+    where oi.id=invitation_id
+      and oi.created_by_integrante_id=1001
+      and oi.token_hash <> invitation_token
+      and length(oi.token_hash)=64
+      and oi.estado='pendiente'
+  ) then raise exception 'FAIL: invitation digest/audit was not stored correctly'; end if;
+
+  failed_as_expected := false;
+  begin
+    perform * from public.soundteam_crear_invitacion_v2(alpha,1001,1005,'wrong@alpha.test');
+  exception when others then
+    failed_as_expected := true;
+  end;
+  if not failed_as_expected then raise exception 'FAIL: invitation accepted an email different from the profile email'; end if;
+
+  failed_as_expected := false;
+  begin
+    perform * from public.soundteam_crear_invitacion_v2(alpha,1001,1006,'privileged@alpha.test');
+  exception when others then
+    failed_as_expected := true;
+  end;
+  if not failed_as_expected then raise exception 'FAIL: invitation flow accepted a privileged legacy profile'; end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000005',true);
+  invited_membership_id := public.soundteam_aceptar_invitacion_v2(invitation_token);
+  if invited_membership_id is null then raise exception 'FAIL: invitation acceptance did not create membership'; end if;
+  if not exists (
+    select 1 from public.organizacion_miembros om
+    where om.id=invited_membership_id and om.organizacion_id=alpha
+      and om.integrante_id=1005 and om.auth_user_id='00000000-0000-4000-8000-000000000005'
+      and om.rol='miembro' and om.estado='activo'
+  ) then raise exception 'FAIL: invitation did not create a member-only membership'; end if;
+  if not exists (
+    select 1 from public.organizacion_invitaciones oi
+    where oi.id=invitation_id and oi.estado='aceptada'
+      and oi.redeemed_by='00000000-0000-4000-8000-000000000005'
+  ) then raise exception 'FAIL: invitation redemption audit is missing'; end if;
+
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_aceptar_invitacion_v2(invitation_token);
+  exception when others then
+    failed_as_expected := true;
+  end;
+  if not failed_as_expected then raise exception 'FAIL: invitation token was accepted more than once'; end if;
 
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
   if not public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: leader cannot view own site'; end if;

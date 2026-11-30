@@ -450,15 +450,16 @@ begin
   ) then
     raise exception 'FAIL: member suspension was not audited';
   end if;
-  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
-  if (select count(*) from public.soundteam_listar_mis_perfiles_v2()) <> 0 then
-    raise exception 'FAIL: suspended member retained organization profile discovery';
-  end if;
   if exists (
     select 1 from public.soundteam_listar_integrantes_v2(alpha,1001) where id=1003
   ) then
     raise exception 'FAIL: suspended member remained in active team directory';
   end if;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+  if (select count(*) from public.soundteam_listar_mis_perfiles_v2()) <> 0 then
+    raise exception 'FAIL: suspended member retained organization profile discovery';
+  end if;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
   if (select count(*) from public.soundteam_listar_repertorio_v2(beta,1004)) <> 1 then
     raise exception 'FAIL: Beta admin did not see exactly its own repertoire';
   end if;

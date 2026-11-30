@@ -49,7 +49,8 @@ begin
          case when v_puede_ver_datos_contacto then (i.user_id is not null) else null end,
          i.sede_id,
          case
-           when om.rol in ('propietario','admin') then 'admin'
+           when om.rol = 'propietario' then 'propietario'
+           when om.rol = 'admin' then 'admin'
            when om.rol = 'admin_sede' then 'admin_sede'
            when om.rol = 'lider' then 'lider'
            else 'miembro'

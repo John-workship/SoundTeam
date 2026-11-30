@@ -29,6 +29,7 @@ FILES = [
     MIGRATIONS / "20261130030000_selected_profile_personal_data_draft.sql",
     MIGRATIONS / "20261130040000_password_reset_selected_actor_draft.sql",
     MIGRATIONS / "20261130050000_member_suspension_selected_actor_draft.sql",
+    MIGRATIONS / "20261130060000_service_archive_selected_actor_draft.sql",
 ]
 FIXTURE = ROOT / "scripts" / "saas-postgres-tenant-fixture.sql"
 PRE_INTEGRITY = ROOT / "scripts" / "saas-postgres-tenant-pre-integrity.sql"

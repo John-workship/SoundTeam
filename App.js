@@ -1470,6 +1470,29 @@ export default function App() {
     ]);
   };
 
+  // Recuperar datos al volver a esta pestaña del navegador.
+  // La pestaña puede quedar suspendida en segundo plano y perder sincronía
+  // aunque la sesión y los datos de Supabase sigan intactos.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    let ultimaRecarga = 0;
+    let enRecarga = false;
+    const recuperarAlVolver = () => {
+      if (document.visibilityState !== "visible" || !sesionIniciada || !organizacionId || !actorIntegranteId) return;
+      const ahora = Date.now();
+      if (enRecarga || ahora - ultimaRecarga < 2500) return;
+      ultimaRecarga = ahora;
+      enRecarga = true;
+      Promise.resolve(recargarDatosApp()).finally(() => { enRecarga = false; });
+    };
+    document.addEventListener("visibilitychange", recuperarAlVolver);
+    window.addEventListener("focus", recuperarAlVolver);
+    return () => {
+      document.removeEventListener("visibilitychange", recuperarAlVolver);
+      window.removeEventListener("focus", recuperarAlVolver);
+    };
+  }, [sesionIniciada, organizacionId, actorIntegranteId, sedeIdSeleccionada]);
+
   const esAdmin = rolUsuario === "propietario" || rolUsuario === "admin";
   const esAdminOLider = esAdmin || rolUsuario === "admin_sede" || rolUsuario === "lider";
 

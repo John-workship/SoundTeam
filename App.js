@@ -227,6 +227,13 @@ export default function App() {
   const [sedeIdSeleccionada, setSedeIdSeleccionada] = useState("general");
   const [integrantes, setIntegrantes] = useState([]);
   const [filtroEstadoIntegrantes, setFiltroEstadoIntegrantes] = useState("activo");
+  const [vistaEquipo, setVistaEquipo] = useState("miembros");
+  const [auditoriaItems, setAuditoriaItems] = useState([]);
+  const [cargandoAuditoria, setCargandoAuditoria] = useState(false);
+  const [errorAuditoria, setErrorAuditoria] = useState("");
+  const [filtroAuditoriaSede, setFiltroAuditoriaSede] = useState("");
+  const [busquedaAuditoria, setBusquedaAuditoria] = useState("");
+  const [filtroAuditoriaTipo, setFiltroAuditoriaTipo] = useState("todos");
   const [perfilesDisponibles, setPerfilesDisponibles] = useState([]);
   const [sesionAuthSinPerfil, setSesionAuthSinPerfil] = useState(false);
   const [tokenInvitacionInput, setTokenInvitacionInput] = useState("");
@@ -440,6 +447,11 @@ export default function App() {
   const integrantesFiltradosSeccion = filtroEstadoIntegrantes === "todos"
     ? integrantesSeccionEquipo
     : integrantesSeccionEquipo.filter((m) => m.estadoMembresia === filtroEstadoIntegrantes);
+  const auditoriaFiltrada = auditoriaItems.filter((evento) => {
+    const termino = busquedaAuditoria.trim().toLowerCase();
+    const texto = [evento.actor_nombre, evento.objetivo_nombre, evento.accion, evento.entidad].filter(Boolean).join(" ").toLowerCase();
+    return (!termino || texto.includes(termino)) && (filtroAuditoriaTipo === "todos" || evento.entidad === filtroAuditoriaTipo);
+  });
 
   const nombresMeses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
   const fechaActualObj = new Date();
@@ -905,6 +917,7 @@ export default function App() {
 
   const [modalMiembroVisible, setModalMiembroVisible] = useState(false);
   const [idMiembroEditando, setIdMiembroEditando] = useState(null);
+  const [sedeDestinoNuevo, setSedeDestinoNuevo] = useState("general");
   const [nombreNuevoMiembro, setNombreNuevoMiembro] = useState("");
   const [emailNuevoMiembro, setEmailNuevoMiembro] = useState("");
   const [rolAccesoNuevo, setRolAccesoNuevo] = useState("miembro");
@@ -1572,6 +1585,25 @@ export default function App() {
     }
     await Promise.all([cargarServiciosSupabase(), cargarServiciosChatSupabase()]);
     alert("Servicio archivado. Su historial se conservó.");
+  };
+
+  const cargarAuditoria = async (sedeFiltro = filtroAuditoriaSede) => {
+    if (!organizacionId || !actorIntegranteId) return;
+    setCargandoAuditoria(true);
+    setErrorAuditoria("");
+    const { data, error } = await supabase.rpc("soundteam_listar_auditoria_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_sede_id: sedeFiltro || null,
+      p_limite: 100,
+    });
+    if (error) {
+      setErrorAuditoria(error.message || "No se pudo cargar la auditoría.");
+      setAuditoriaItems([]);
+    } else {
+      setAuditoriaItems(data || []);
+    }
+    setCargandoAuditoria(false);
   };
 
   const suspenderIntegrante = async (integrante) => {
@@ -2684,14 +2716,14 @@ export default function App() {
           )}
           <View style={{ flex: 1, minWidth: 0, width: esEscritorio ? undefined : "100%", height: esEscritorio ? "100%" : undefined, position: "relative" }}>
           <View style={[styles.header, esMovil && styles.headerMobile, esTablet && styles.headerTablet, { backgroundColor: t.cardBg, borderBottomColor: t.border }]}>
-            <View style={styles.headerTopRow}>
-              <View style={{ flex: 1 }}>
+            <View style={[styles.headerTopRow, anchoVentana < 900 && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
+              <View style={anchoVentana < 900 ? { width: "100%", minWidth: 0, flexShrink: 1, alignSelf: "stretch" } : { flex: 1, minWidth: 0 }}>
                 <Text style={[styles.headerTitle, { color: t.textMain }]}>SoundTeam • {sedeActual.nombre}</Text>
                 <Text style={[styles.headerSubtitle, { color: t.textSub }]} numberOfLines={1}>
                   👤 {usuario} • <Text style={{ color: t.primary, fontWeight: "bold" }}>ROL: {rolUsuario.toUpperCase()}</Text>
                 </Text>
               </View>
-              <View style={styles.headerActions}>
+              <View style={[styles.headerActions, anchoVentana < 900 && { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", alignItems: "center", gap: 8 }]}>
                 <TouchableOpacity style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={volverASeleccionPerfiles}>
                   <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>Cambiar perfil</Text>
                 </TouchableOpacity>
@@ -3548,6 +3580,7 @@ export default function App() {
                       style={[styles.programBtn, { backgroundColor: t.primary }]}
                       onPress={() => {
                         setIdMiembroEditando(null);
+                        setSedeDestinoNuevo(sedeIdSeleccionada);
                         setNombreNuevoMiembro("");
                         setEmailNuevoMiembro("");
                         setRolAccesoNuevo("miembro");
@@ -3557,6 +3590,22 @@ export default function App() {
                     >
                       <Text style={styles.programBtnText}>＋ Agregar integrante</Text>
                     </TouchableOpacity>
+                    {["propietario","admin","admin_sede"].includes(rolUsuario) && (
+                      <TouchableOpacity
+                        style={[styles.programBtn, { backgroundColor: vistaEquipo === "auditoria" ? t.primary : t.bg, borderWidth: 1, borderColor: t.primary }]}
+                        onPress={() => {
+                          if (vistaEquipo === "auditoria") {
+                            setVistaEquipo("miembros");
+                          } else {
+                            setVistaEquipo("auditoria");
+                            setFiltroAuditoriaSede("");
+                            cargarAuditoria("");
+                          }
+                        }}
+                      >
+                        <Text style={[styles.programBtnText, { color: vistaEquipo === "auditoria" ? "#FFFFFF" : t.primary }]}>▤ Auditoría</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
 
 
@@ -3581,6 +3630,22 @@ export default function App() {
                         value={emailNuevoMiembro}
                         onChangeText={setEmailNuevoMiembro}
                       />
+                      {rolUsuario === "propietario" && idMiembroEditando !== null && (
+                        <View style={{ marginBottom: 12 }}>
+                          <Text style={[styles.inputLabel, { color: t.textMain, marginTop: 4 }]}>Sede asignada</Text>
+                          <Text style={{ color: t.textSub, fontSize: 10, marginBottom: 7 }}>Solo el propietario puede trasladar integrantes entre sedes.</Text>
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+                            {SEDES_DISPONIBLES.map((sede) => {
+                              const activa = sedeDestinoNuevo === sede.id;
+                              return (
+                                <TouchableOpacity key={sede.id} onPress={() => setSedeDestinoNuevo(sede.id)} style={{ borderRadius: 10, borderWidth: 1, borderColor: activa ? t.primary : t.border, backgroundColor: activa ? t.primary : t.cardBg, paddingHorizontal: 11, paddingVertical: 9 }}>
+                                  <Text style={{ color: activa ? "#FFFFFF" : t.textMain, fontSize: 10, fontWeight: "800" }}>{sede.nombre}{activa ? " ✓" : ""}</Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      )}
                       <Text style={[styles.inputLabel, { color: t.textMain, marginTop: 4 }]}>Permisos musicales</Text>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 12 }}>
                         {[
@@ -3631,6 +3696,10 @@ export default function App() {
                         style={[styles.loginButton, { backgroundColor: t.primary, padding: 10, marginTop: 6 }]}
                         onPress={async () => {
                           if (nombreNuevoMiembro.trim() !== "") {
+                            const miembroActual = idMiembroEditando !== null ? integrantes.find(m => m.id === idMiembroEditando) : null;
+                            const sedeOrigen = miembroActual?.sedeId || sedeIdSeleccionada;
+                            const requiereTraslado = rolUsuario === "propietario" && idMiembroEditando !== null && sedeDestinoNuevo !== sedeOrigen;
+                            if (requiereTraslado && !confirm(`¿Trasladar a ${nombreNuevoMiembro.trim()} de ${sedeOrigen} a ${sedeDestinoNuevo}? Su membresía y su historial se conservarán.`)) return;
                             const correoMiembro = emailNuevoMiembro.trim().toLowerCase();
                             if (!correoMiembro) { alert("Ingresa el correo que usará para iniciar sesión."); return; }
                             if (!organizacionId || !actorIntegranteId) { alert("No hay una organización y perfil activos."); return; }
@@ -3654,6 +3723,19 @@ export default function App() {
                                   p_nuevo_rol: rolAccesoNuevo,
                                 });
                                 if (errorRol) { alert(`El perfil se guardó, pero no se pudo cambiar el rol: ${errorRol.message}`); await sincronizarDatosApp(); return; }
+                              }
+                            }
+                            if (requiereTraslado) {
+                              const { error: errorTraslado } = await supabase.rpc("soundteam_trasladar_integrante_sede_v2", {
+                                p_organizacion_id: organizacionId,
+                                p_actor_integrante_id: actorIntegranteId,
+                                p_objetivo_integrante_id: idObjetivo,
+                                p_nueva_sede_id: sedeDestinoNuevo,
+                              });
+                              if (errorTraslado) {
+                                alert(`Los datos del integrante se guardaron, pero no se pudo trasladar de sede: ${errorTraslado.message}`);
+                                await sincronizarDatosApp();
+                                return;
                               }
                             }
                             if (idMiembroEditando === null) {
@@ -3687,6 +3769,8 @@ export default function App() {
                     </View>
                   )}
 
+                  {vistaEquipo === "miembros" && (
+                    <>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
                     {[
                       { key: "activo", label: `Activos (${integrantesActivosSeccion.length})` },
@@ -3702,9 +3786,9 @@ export default function App() {
                   </View>
                   {integrantesFiltradosSeccion.map((int) => (
                     <View key={int.id} style={[styles.memberCard, { backgroundColor: t.cardBg, borderColor: t.border, borderRadius: 16, padding: esMovil ? 13 : 17, marginBottom: 10, borderWidth: 1 }]}>
-                      <View style={styles.memberHeaderRow}>
-                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"} · {int.estadoMembresia === "suspendido" ? "SUSPENDIDO" : int.estadoMembresia === "retirado" ? "RETIRADO" : int.estadoMembresia === "invitado" ? "INVITADO" : "ACTIVO"}</Text></View>
-                        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
+                      <View style={[styles.memberHeaderRow, esMovil && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
+                        <View style={{ flex: 1, minWidth: 0, width: esMovil ? "100%" : undefined, paddingRight: 0 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"} · {int.estadoMembresia === "suspendido" ? "SUSPENDIDO" : int.estadoMembresia === "retirado" ? "RETIRADO" : int.estadoMembresia === "invitado" ? "INVITADO" : "ACTIVO"}</Text></View>
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: esMovil ? "flex-start" : "flex-end", alignItems: "center", gap: 7, width: esMovil ? "100%" : undefined }}>
                           {int.tieneCuenta === true && int.estadoMembresia === "activo" && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}
@@ -3719,6 +3803,7 @@ export default function App() {
                               style={{ backgroundColor: t.primary, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => {
                                 setIdMiembroEditando(int.id);
+                                setSedeDestinoNuevo(int.sedeId || "general");
                                 setNombreNuevoMiembro(int.nombre || "");
                                 setEmailNuevoMiembro(int.email || "");
                                 setRolAccesoNuevo(["miembro","lider","admin_sede","admin"].includes(int.rolAcceso) ? int.rolAcceso : "miembro");
@@ -3783,6 +3868,78 @@ export default function App() {
                       </View>
                     </View>
                   ))}
+                    </>
+                  )}
+                  {vistaEquipo === "auditoria" && (
+                    <View style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 14, padding: esMovil ? 12 : 16 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Registro de auditoría</Text>
+                          <Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>Últimos 100 movimientos administrativos</Text>
+                        <TextInput
+                          style={[styles.loginInput, { backgroundColor: t.cardBg, borderColor: t.border, color: t.textMain, borderRadius: 10, minHeight: 42, marginTop: 10 }]}
+                          placeholder="Buscar integrante o responsable"
+                          placeholderTextColor={t.textSub}
+                          value={busquedaAuditoria}
+                          onChangeText={setBusquedaAuditoria}
+                        />
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                          {[
+                            { key: "todos", label: "Todos" },
+                            { key: "integrante", label: "Integrantes" },
+                            { key: "membresia", label: "Membresías" },
+                            { key: "invitacion", label: "Invitaciones" },
+                          ].map((op) => (
+                            <TouchableOpacity key={op.key} onPress={() => setFiltroAuditoriaTipo(op.key)} style={{ borderRadius: 18, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderColor: filtroAuditoriaTipo === op.key ? t.primary : t.border, backgroundColor: filtroAuditoriaTipo === op.key ? t.primary : t.cardBg }}>
+                              <Text style={{ color: filtroAuditoriaTipo === op.key ? "#FFFFFF" : t.textMain, fontSize: 9, fontWeight: "800" }}>{op.label}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        </View>
+                        <TouchableOpacity onPress={() => cargarAuditoria()} style={{ backgroundColor: t.primary, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9 }}>
+                          <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Actualizar</Text>
+                        </TouchableOpacity>
+                      </View>
+                      {["propietario","admin"].includes(rolUsuario) && (
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                          {[
+                            { key: "", label: "Todas las sedes" },
+                            { key: "general", label: "General" },
+                            { key: "norte", label: "Norte" },
+                            { key: "sur", label: "Sur" },
+                            { key: "occidente", label: "Occidente" },
+                          ].map((op) => (
+                            <TouchableOpacity key={op.key || "todas"} onPress={() => { setFiltroAuditoriaSede(op.key); cargarAuditoria(op.key); }} style={{ borderRadius: 18, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderColor: filtroAuditoriaSede === op.key ? t.primary : t.border, backgroundColor: filtroAuditoriaSede === op.key ? t.primary : t.cardBg }}>
+                              <Text style={{ color: filtroAuditoriaSede === op.key ? "#FFFFFF" : t.textMain, fontSize: 9, fontWeight: "800" }}>{op.label}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+                      {cargandoAuditoria && <Text style={{ color: t.textSub, fontSize: 11, paddingVertical: 12 }}>Cargando movimientos...</Text>}
+                      {!!errorAuditoria && <Text style={{ color: "#DC2626", fontSize: 11, paddingVertical: 10 }}>{errorAuditoria}</Text>}
+                      {!cargandoAuditoria && !errorAuditoria && auditoriaFiltrada.length === 0 && (
+                        <Text style={{ color: t.textSub, fontSize: 11, paddingVertical: 16, textAlign: "center" }}>Todavía no hay movimientos registrados para este filtro.</Text>
+                      )}
+                      {auditoriaFiltrada.map((evento) => (
+                        <View key={evento.id} style={{ backgroundColor: t.cardBg, borderColor: t.border, borderWidth: 1, borderRadius: 11, padding: 12, marginBottom: 8 }}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                            <Text style={{ color: t.primary, fontSize: 10, fontWeight: "900", flex: 1 }}>{String(evento.accion || "movimiento").replace(/_/g, " ").toUpperCase()}</Text>
+                            <Text style={{ color: t.textSub, fontSize: 9 }}>{evento.sede_id || "Sin sede"}</Text>
+                          </View>
+                          <Text style={{ color: t.textMain, fontSize: 12, fontWeight: "800", marginTop: 6 }}>{evento.objetivo_nombre || "Registro administrativo"}</Text>
+                          <Text style={{ color: t.textSub, fontSize: 10, marginTop: 4 }}>Por {evento.actor_nombre || "Sistema"}{evento.actor_rol ? " · " + evento.actor_rol : ""}</Text>
+                          <Text style={{ color: t.textSub, fontSize: 9, marginTop: 3 }}>{evento.entidad} · {new Date(evento.created_at).toLocaleString("es-CO")}</Text>
+                          {(evento.datos_antes || evento.datos_despues) && (
+                            <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: t.border }}>
+                              {!!evento.datos_antes && <Text style={{ color: t.textSub, fontSize: 9, lineHeight: 14 }}>Antes: {JSON.stringify(evento.datos_antes)}</Text>}
+                              {!!evento.datos_despues && <Text style={{ color: t.textSub, fontSize: 9, lineHeight: 14, marginTop: 3 }}>Después: {JSON.stringify(evento.datos_despues)}</Text>}
+                            </View>
+                          )}
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
                 </View>
                 </View>
               )}

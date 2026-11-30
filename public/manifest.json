@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "SoundTeam",
+  "short_name": "SoundTeam",
+  "description": "Organización de equipos musicales, servicios y repertorio.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B132B",
+  "theme_color": "#0B132B",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

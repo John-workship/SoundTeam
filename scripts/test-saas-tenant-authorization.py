@@ -23,6 +23,7 @@ FILES = [
     MIGRATIONS / "20261129180000_service_management_rpc_v2_selected_actor_draft.sql",
     MIGRATIONS / "20261129200000_tenant_read_rpcs_selected_actor_draft.sql",
     MIGRATIONS / "20261129210000_tenant_team_read_rpc_selected_actor_draft.sql",
+    MIGRATIONS / "20261129220000_service_chat_rpc_selected_actor_draft.sql",
 ]
 FIXTURE = ROOT / "scripts" / "saas-postgres-tenant-fixture.sql"
 PRE_INTEGRITY = ROOT / "scripts" / "saas-postgres-tenant-pre-integrity.sql"

@@ -108,15 +108,21 @@ begin
     raise exception 'El perfil seleccionado no puede invitar usuarios en esta organización.';
   end if;
 
+  -- The invitation address must already be attached to the intended profile.
+  -- Do not allow an admin to redirect a profile invitation to an unrelated email.
   perform 1
   from public.integrantes i
   where i.id = p_integrante_id
     and i.organizacion_id = p_organizacion_id
     and i.user_id is null
+    and lower(btrim(coalesce(i.email, ''))) = v_email
+    -- Legacy privileged profiles must never enter through the member invitation flow.
+    and lower(btrim(coalesce(i.rol_acceso, ''))) not in
+      ('admin', 'administrador', 'lider', 'líder')
   for update;
 
   if not found then
-    raise exception 'El perfil no existe, no pertenece a la organización o ya está vinculado.';
+    raise exception 'El perfil no existe, el correo no coincide, ya está vinculado o tiene un rol privilegiado.';
   end if;
 
   -- A new invitation supersedes only a still-pending invitation for this profile.

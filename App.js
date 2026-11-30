@@ -3003,7 +3003,7 @@ export default function App() {
                                   alert("No tienes permiso para modificar este servicio.");
                                   return;
                                 }
-                                if (esAdminOLider && !tienePermisoMusicalEditando) {
+                                if (esAdminOLider) {
                                   const { error: errorDatosServicio } = await supabase.rpc("soundteam_actualizar_datos_servicio_v2", {
                                     p_servicio_id: Number(idServicioEditando),
                                     p_actor_integrante_id: actorIntegranteId,
@@ -3397,13 +3397,15 @@ export default function App() {
                           );
                         })}
                       </View>
-                      {esAdmin && (
+                      {esAdmin && idMiembroEditando !== null && integrantes.find(m => m.id === idMiembroEditando)?.tieneCuenta === true && (
                         <>
                           <Text style={[styles.inputLabel, { color: t.textMain }]}>Nivel de acceso</Text>
                           <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
                             {[
                               { key: "miembro", label: "Miembro" },
                               { key: "lider", label: "Líder" },
+                              { key: "admin_sede", label: "Administrador de sede" },
+                              ...(rolUsuario === "propietario" ? [{ key: "admin", label: "Administrador de organización" }] : []),
                             ].map(op => (
                               <TouchableOpacity
                                 key={op.key}
@@ -3484,7 +3486,7 @@ export default function App() {
                       <View style={styles.memberHeaderRow}>
                         <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin" || int.rolAcceso === "propietario" ? "ADMINISTRADOR" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"}</Text></View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
-                          {esAdminOLider && int.tieneCuenta === true && String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (
+                          {int.tieneCuenta === true && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}
                               style={{ backgroundColor: "#2563EB", opacity: generandoClaveTemporalId === int.id ? 0.6 : 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
@@ -3500,7 +3502,7 @@ export default function App() {
                                 setIdMiembroEditando(int.id);
                                 setNombreNuevoMiembro(int.nombre || "");
                                 setEmailNuevoMiembro(int.email || "");
-                                setRolAccesoNuevo(int.rolAcceso === "lider" ? "lider" : "miembro");
+                                setRolAccesoNuevo(["miembro","lider","admin_sede","admin"].includes(int.rolAcceso) ? int.rolAcceso : "miembro");
                                 setRolesMusicalesNuevo(Array.isArray(int.rolesMusicales) ? int.rolesMusicales : []);
                                 setModalMiembroVisible(true);
                               }}

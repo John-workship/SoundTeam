@@ -12,6 +12,7 @@ root = Path(__file__).resolve().parents[1]
 draft_dir = root / "supabase" / "drafts" / "migrations"
 files = sorted(draft_dir.glob("*.sql")) + [
     root / "scripts" / "saas-postgres-tenant-fixture.sql",
+    root / "scripts" / "saas-postgres-tenant-pre-integrity.sql",
     root / "scripts" / "saas-postgres-tenant-tests.sql",
 ]
 files = [path for path in files if path.is_file()]

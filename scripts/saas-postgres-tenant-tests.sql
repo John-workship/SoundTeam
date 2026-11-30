@@ -148,8 +148,14 @@ begin
   if not public.soundteam_puede_ver_sede(beta,'beta-central') then raise exception 'FAIL: Beta admin cannot view Beta'; end if;
   if public.soundteam_puede_ver_sede(alpha,'norte') then raise exception 'FAIL: Beta admin crossed organization boundary'; end if;
   if public.soundteam_es_admin_plataforma() then raise exception 'FAIL: ordinary Beta admin treated as platform admin'; end if;
-  if (select count(*) from public.soundteam_listar_servicios_v2(beta,1004)) <> 0 then
-    raise exception 'FAIL: Beta fixture unexpectedly contains services';
+  if (select count(*) from public.soundteam_listar_servicios_v2(beta,1004)) <> 1 then
+    raise exception 'FAIL: Beta admin did not see exactly its own service';
+  end if;
+  if exists (select 1 from public.soundteam_listar_servicios_v2(beta,1004) where id <> 2002) then
+    raise exception 'FAIL: Beta read RPC returned a service outside Beta tenant';
+  end if;
+  if (select count(*) from public.soundteam_listar_repertorio_v2(beta,1004)) <> 1 then
+    raise exception 'FAIL: Beta admin did not see exactly its own repertoire';
   end if;
 
 end

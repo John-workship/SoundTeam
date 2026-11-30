@@ -562,13 +562,58 @@ begin
   select organizacion_id into org_id from public.soundteam_listar_mis_perfiles_v2() limit 1;
   begin
     perform * from public.soundteam_autorizar_reinicio_clave_v2(
-      '00000000-0000-4000-8000-000000000001', org_id, 1001, 1005
+      '00000000-0000-4000-8000-000000000001',
+      org_id, 1001, 1005
     );
   exception when insufficient_privilege then
     denied := true;
   end;
   if not denied then
     raise exception 'FAIL: authenticated role can call sensitive password reset authorization RPC';
+  end if;
+
+  if (select count(*) from public.soundteam_listar_servicios_v2(org_id,1001)) = 0 then
+    raise exception 'FAIL: authenticated role cannot use tenant-scoped service read RPC after RLS cutover';
+  end if;
+  if (select count(*) from public.soundteam_listar_repertorio_v2(org_id,1001)) = 0 then
+    raise exception 'FAIL: authenticated role cannot use tenant-scoped repertoire read RPC after RLS cutover';
+  end if;
+  if (select count(*) from public.soundteam_listar_integrantes_v2(org_id,1001)) = 0 then
+    raise exception 'FAIL: authenticated role cannot use tenant-scoped team read RPC after RLS cutover';
+  end if;
+
+  denied := false;
+  begin
+    perform 1 from public.integrantes;
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then raise exception 'FAIL: authenticated role can directly read integrantes'; end if;
+
+  denied := false;
+  begin
+    perform 1 from public.servicios;
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then raise exception 'FAIL: authenticated role can directly read servicios'; end if;
+
+  denied := false;
+  begin
+    insert into public.integrantes(nombre,sede_id,rol_acceso)
+    values ('Intento DML directo','norte','miembro');
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then raise exception 'FAIL: authenticated role can directly insert integrantes'; end if;
+
+  if not exists (
+    select 1 from pg_catalog.pg_class c
+    join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='integrantes'
+      and c.relrowsecurity and c.relforcerowsecurity
+  ) then
+    raise exception 'FAIL: integrantes RLS is not enabled and forced';
   end if;
 end
 $restricted$;

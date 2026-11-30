@@ -226,6 +226,7 @@ export default function App() {
   const [modoNashville, setModoNashville] = useState(false);
   const [sedeIdSeleccionada, setSedeIdSeleccionada] = useState("general");
   const [integrantes, setIntegrantes] = useState([]);
+  const [filtroEstadoIntegrantes, setFiltroEstadoIntegrantes] = useState("activo");
   const [perfilesDisponibles, setPerfilesDisponibles] = useState([]);
   const [sesionAuthSinPerfil, setSesionAuthSinPerfil] = useState(false);
   const [tokenInvitacionInput, setTokenInvitacionInput] = useState("");
@@ -435,6 +436,10 @@ export default function App() {
     if (sedeIdSeleccionada === "general") return m.sedeId === "general";
     return m.sedeId === sedeIdSeleccionada;
   });
+  const integrantesActivosSeccion = integrantesSeccionEquipo.filter((m) => m.estadoMembresia === "activo");
+  const integrantesFiltradosSeccion = filtroEstadoIntegrantes === "todos"
+    ? integrantesSeccionEquipo
+    : integrantesSeccionEquipo.filter((m) => m.estadoMembresia === filtroEstadoIntegrantes);
 
   const nombresMeses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
   const fechaActualObj = new Date();
@@ -2754,14 +2759,14 @@ export default function App() {
                   {esAdminOLider && (
                     <TouchableOpacity onPress={() => setPestana("equipo")} style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, padding: esMovil ? 16 : 20, marginBottom: 18, flexDirection: "row", alignItems: "center", gap: 14 }]}>
                       <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: t.primary + "22", alignItems: "center", justifyContent: "center" }}><Text style={{ color: t.primary, fontSize: 25 }}>👥</Text></View>
-                      <View style={{ flex: 1 }}><Text style={{ color: t.textMain, fontSize: 16, fontWeight: "900" }}>Equipo</Text><Text style={{ color: t.textSub, fontSize: 11, marginTop: 4 }}>Personas y permisos · {integrantesSeccionEquipo.length} integrantes</Text></View>
+                      <View style={{ flex: 1 }}><Text style={{ color: t.textMain, fontSize: 16, fontWeight: "900" }}>Equipo</Text><Text style={{ color: t.textSub, fontSize: 11, marginTop: 4 }}>Personas y permisos · {integrantesActivosSeccion.length} integrantes activos</Text></View>
                       <Text style={{ color: t.primary, fontSize: 22, fontWeight: "900" }}>›</Text>
                     </TouchableOpacity>
                   )}
 
                   <View style={{ flexDirection: "row", gap: esMovil ? 7 : 12, marginBottom: 18 }}>
                     {[
-                      { label: "INTEGRANTES", value: integrantesSeccionEquipo.length, icon: "♧", tint: "#5755D9" },
+                      { label: "INTEGRANTES ACTIVOS", value: integrantesActivosSeccion.length, icon: "♧", tint: "#5755D9" },
                       { label: "SERVICIOS", value: servicios.length, icon: "▦", tint: "#2563EB" },
                       { label: "CANCIONES", value: repertorio.length, icon: "♫", tint: "#7C3AED" },
                     ].map((dato) => (
@@ -3527,9 +3532,9 @@ export default function App() {
                     <Text style={{ color: "#FFFFFF", fontSize: esMovil ? 25 : 32, fontWeight: "900", marginTop: 8 }}>Tu equipo, en sintonía.</Text>
                     <Text style={{ color: "#E8EAFE", fontSize: 12, lineHeight: 19, marginTop: 7, maxWidth: 540 }}>Administra los integrantes, sus permisos musicales y el acceso a la sede {sedeActual.nombre}.</Text>
                     <View style={{ flexDirection: "row", gap: 9, marginTop: 18 }}>
-                      <View style={{ flex: 1, backgroundColor: "#FFFFFF20", borderWidth: 1, borderColor: "#FFFFFF25", borderRadius: 13, padding: 12 }}><Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "900" }}>{integrantesSeccionEquipo.length}</Text><Text style={{ color: "#E8EAFE", fontSize: 9, fontWeight: "800", letterSpacing: 0.6, marginTop: 3 }}>INTEGRANTES</Text></View>
-                      <View style={{ flex: 1, backgroundColor: "#FFFFFF20", borderWidth: 1, borderColor: "#FFFFFF25", borderRadius: 13, padding: 12 }}><Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "900" }}>{integrantesSeccionEquipo.filter(m => m.rolAcceso === "lider").length}</Text><Text style={{ color: "#E8EAFE", fontSize: 9, fontWeight: "800", letterSpacing: 0.6, marginTop: 3 }}>LÍDERES</Text></View>
-                      <View style={{ flex: 1, backgroundColor: "#FFFFFF20", borderWidth: 1, borderColor: "#FFFFFF25", borderRadius: 13, padding: 12 }}><Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "900" }}>{integrantesSeccionEquipo.filter(m => Array.isArray(m.rolesMusicales) && m.rolesMusicales.length > 0).length}</Text><Text style={{ color: "#E8EAFE", fontSize: 9, fontWeight: "800", letterSpacing: 0.6, marginTop: 3 }}>CON ROL MUSICAL</Text></View>
+                      <View style={{ flex: 1, backgroundColor: "#FFFFFF20", borderWidth: 1, borderColor: "#FFFFFF25", borderRadius: 13, padding: 12 }}><Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "900" }}>{integrantesActivosSeccion.length}</Text><Text style={{ color: "#E8EAFE", fontSize: 9, fontWeight: "800", letterSpacing: 0.6, marginTop: 3 }}>INTEGRANTES ACTIVOS</Text></View>
+                      <View style={{ flex: 1, backgroundColor: "#FFFFFF20", borderWidth: 1, borderColor: "#FFFFFF25", borderRadius: 13, padding: 12 }}><Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "900" }}>{integrantesActivosSeccion.filter(m => m.rolAcceso === "lider").length}</Text><Text style={{ color: "#E8EAFE", fontSize: 9, fontWeight: "800", letterSpacing: 0.6, marginTop: 3 }}>LÍDERES</Text></View>
+                      <View style={{ flex: 1, backgroundColor: "#FFFFFF20", borderWidth: 1, borderColor: "#FFFFFF25", borderRadius: 13, padding: 12 }}><Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "900" }}>{integrantesActivosSeccion.filter(m => Array.isArray(m.rolesMusicales) && m.rolesMusicales.length > 0).length}</Text><Text style={{ color: "#E8EAFE", fontSize: 9, fontWeight: "800", letterSpacing: 0.6, marginTop: 3 }}>CON ROL MUSICAL</Text></View>
                     </View>
                   </View>
                   <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, padding: esMovil ? 14 : 22 }]}>
@@ -3537,7 +3542,7 @@ export default function App() {
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: t.primary, fontSize: 9, fontWeight: "900", letterSpacing: 1.4, marginBottom: 5 }}>PERSONAS Y PERMISOS</Text>
                       <Text style={[styles.cardTitle, { color: t.textMain, marginBottom: 0 }]}>Miembros de {sedeActual.nombre}</Text>
-                      <Text style={{ color: t.textSub, fontSize: 11, marginTop: 4 }}>{integrantesSeccionEquipo.length} integrantes registrados en esta sede</Text>
+                      <Text style={{ color: t.textSub, fontSize: 11, marginTop: 4 }}>{integrantesActivosSeccion.length} integrantes activos en esta sede</Text>
                     </View>
                     <TouchableOpacity
                       style={[styles.programBtn, { backgroundColor: t.primary }]}
@@ -3682,7 +3687,20 @@ export default function App() {
                     </View>
                   )}
 
-                  {integrantesSeccionEquipo.map((int) => (
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
+                    {[
+                      { key: "activo", label: `Activos (${integrantesActivosSeccion.length})` },
+                      { key: "suspendido", label: `Suspendidos (${integrantesSeccionEquipo.filter(m => m.estadoMembresia === "suspendido").length})` },
+                      { key: "retirado", label: `Retirados (${integrantesSeccionEquipo.filter(m => m.estadoMembresia === "retirado").length})` },
+                      { key: "invitado", label: `Invitados (${integrantesSeccionEquipo.filter(m => m.estadoMembresia === "invitado").length})` },
+                      { key: "todos", label: `Todos (${integrantesSeccionEquipo.length})` },
+                    ].map((filtro) => (
+                      <TouchableOpacity key={filtro.key} onPress={() => setFiltroEstadoIntegrantes(filtro.key)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: filtroEstadoIntegrantes === filtro.key ? t.primary : t.border, backgroundColor: filtroEstadoIntegrantes === filtro.key ? t.primary : t.bg }}>
+                        <Text style={{ color: filtroEstadoIntegrantes === filtro.key ? "#FFFFFF" : t.textMain, fontSize: 10, fontWeight: "800" }}>{filtro.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  {integrantesFiltradosSeccion.map((int) => (
                     <View key={int.id} style={[styles.memberCard, { backgroundColor: t.cardBg, borderColor: t.border, borderRadius: 16, padding: esMovil ? 13 : 17, marginBottom: 10, borderWidth: 1 }]}>
                       <View style={styles.memberHeaderRow}>
                         <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"} · {int.estadoMembresia === "suspendido" ? "SUSPENDIDO" : int.estadoMembresia === "retirado" ? "RETIRADO" : int.estadoMembresia === "invitado" ? "INVITADO" : "ACTIVO"}</Text></View>

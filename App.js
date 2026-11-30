@@ -1412,8 +1412,8 @@ export default function App() {
       String(serv.sedeId || "") === String(sedeIdSeleccionada || "") &&
       (esVozPrincipalDeServicio(serv) || tieneInstrumentoAsignado));
   const tienePermisoMusicalEditando = esVozPrincipalEditando || esInstrumentistaEditando;
-  const puedeAgregarCancion = esAdminOLider || tieneInstrumentoAsignado;
-  const puedeGestionarRepertorio = esAdminOLider;
+  const puedeGestionarRepertorio = esAdmin || rolUsuario === "lider";
+  const puedeAgregarCancion = puedeGestionarRepertorio || tieneInstrumentoAsignado;
 
   const importarCancionesCongregacionales = async () => {
     if (!puedeGestionarRepertorio || importandoCancionesCongregacionales) return;
@@ -1424,49 +1424,25 @@ export default function App() {
 
     setImportandoCancionesCongregacionales(true);
     try {
-      const { data: existentes, error: errorConsulta } = await supabase
-        .from("repertorio")
-        .select("titulo")
-        .eq("sede_id", sedeIdSeleccionada);
-
-      if (errorConsulta) {
-        alert(`No se pudo comprobar el repertorio actual: ${errorConsulta.message}`);
-        return;
-      }
-
-      const normalizarTitulo = valor => String(valor || "")
-        .normalize("NFD")
-        .replace(/[\\u0300-\\u036f]/g, "")
-        .trim()
-        .toLowerCase();
-
-      const titulosExistentes = new Set((existentes || []).map(c => normalizarTitulo(c.titulo)));
-      const pendientes = CANCIONES_CONGREGACIONALES_INICIALES
-        .filter(c => !titulosExistentes.has(normalizarTitulo(c.titulo)))
-        .map(c => ({
-          ...c,
-          etiquetas: ["Congregacional", "Tono y BPM sugeridos"],
-          letra: "",
-          sede_id: sedeIdSeleccionada,
-        }));
-
-      if (pendientes.length === 0) {
-        alert("Estas 30 canciones ya están registradas en esta sede. No se hicieron cambios.");
-        return;
-      }
-
-      const { data: insertadas, error: errorInsercion } = await supabase
-        .from("repertorio")
-        .insert(pendientes)
-        .select("id");
-
-      if (errorInsercion) {
-        alert(`No se pudo completar la importación: ${errorInsercion.message}`);
-        return;
-      }
-
+      if (!organizacionId || !actorIntegranteId) throw new Error("No hay una organización y perfil activos.");
+      const pendientes = CANCIONES_CONGREGACIONALES_INICIALES.map(c => ({
+        titulo: c.titulo,
+        artista: c.artista || "Sin artista",
+        tono: c.tono || "C",
+        bpm: String(c.bpm || "120"),
+        compas: c.compas || "4/4",
+        tipo_set: c.tipo_set || c.tipoSet || "lenta",
+        etiquetas: ["Congregacional", "Tono y BPM sugeridos"],
+        letra: "",
+      }));
+      const { data: insertadas, error: errorInsercion } = await supabase.rpc("soundteam_importar_repertorio_v2", {
+        p_organizacion_id: organizacionId,
+        p_actor_integrante_id: actorIntegranteId,
+        p_canciones: pendientes,
+      });
+      if (errorInsercion) throw errorInsercion;
       await cargarRepertorioSupabase();
-      alert(`Importación completada. Se agregaron ${insertadas?.length || 0} canciones nuevas. Se omitieron ${30 - pendientes.length} que ya estaban registradas. Revisa y ajusta los tonos y BPM según la versión que usa tu congregación.`);
+      alert(`Importación completada. Se agregaron ${Number(insertadas || 0)} canciones nuevas. Los duplicados fueron omitidos por el servidor. Revisa y ajusta tonos y BPM según la versión de tu congregación.`);
     } catch (error) {
       alert(`Ocurrió un error durante la importación: ${error.message}`);
     } finally {
@@ -1551,19 +1527,29 @@ export default function App() {
       sede_id: sedeIdSeleccionada,
     };
 
-    const resultado = modoEdicionCancion && idCancionEditando !== null
-      ? await supabase.from("repertorio").update(cancion).eq("id", idCancionEditando).eq("sede_id", sedeIdSeleccionada).select("id")
-      : await supabase.from("repertorio").insert([cancion]).select("id");
-
-    if (resultado.error) {
-      alert(`No se pudo guardar la canción: ${resultado.error.message}`);
+    if (!organizacionId || !actorIntegranteId) {
+      alert("No hay una organización y perfil activos.");
       return;
     }
-
-    if (!resultado.data || resultado.data.length === 0) {
-      alert(modoEdicionCancion
-        ? `No se actualizó ninguna canción. ID: ${idCancionEditando}. Revisa los permisos de actualización (RLS) en Supabase.`
-        : "No se confirmó el registro de la canción.");
+    const { data: idGuardado, error: errorGuardado } = await supabase.rpc("soundteam_guardar_cancion_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_repertorio_id: modoEdicionCancion && idCancionEditando !== null ? idCancionEditando : null,
+      p_titulo: cancion.titulo,
+      p_artista: cancion.artista,
+      p_tono: cancion.tono,
+      p_bpm: cancion.bpm,
+      p_etiquetas: cancion.etiquetas,
+      p_letra: cancion.letra,
+      p_tipo_set: cancion.tipo_set,
+      p_compas: cancion.compas,
+    });
+    if (errorGuardado) {
+      alert(`No se pudo guardar la canción: ${errorGuardado.message}`);
+      return;
+    }
+    if (!idGuardado) {
+      alert("El servidor no confirmó el guardado de la canción.");
       return;
     }
 
@@ -1591,9 +1577,15 @@ export default function App() {
     }
     if (!confirm("¿Deseas eliminar esta canción del repertorio?")) return;
 
-    const { error } = await supabase.from("repertorio")
-      .delete().eq("id", id).eq("sede_id", sedeIdSeleccionada);
-
+    if (!organizacionId || !actorIntegranteId) {
+      alert("No hay una organización y perfil activos.");
+      return;
+    }
+    const { error } = await supabase.rpc("soundteam_eliminar_cancion_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_repertorio_id: id,
+    });
     if (error) {
       alert(`No se pudo eliminar la canción: ${error.message}`);
       return;
@@ -3299,23 +3291,44 @@ export default function App() {
                           if (nombreNuevoMiembro.trim() !== "") {
                             const correoMiembro = emailNuevoMiembro.trim().toLowerCase();
                             if (!correoMiembro) { alert("Ingresa el correo que usará para iniciar sesión."); return; }
-                            const integranteObj = {
-                              nombre: nombreNuevoMiembro.trim(),
-                              email: correoMiembro,
-                              ...(idMiembroEditando === null ? { sede_id: sedeIdSeleccionada } : {}),
-                              rol_acceso: esAdmin
-                                ? rolAccesoNuevo
-                                : (idMiembroEditando !== null
-                                  ? (integrantes.find(m => m.id === idMiembroEditando)?.rolAcceso || "miembro")
-                                  : "miembro"),
-                              roles_musicales: rolesMusicalesNuevo,
-                            };
-                            if (idMiembroEditando !== null) {
-                              const { error } = await supabase.from("integrantes").update(integranteObj).eq("id", idMiembroEditando).eq("sede_id", sedeIdSeleccionada);
-                              if (error) { alert(`No se pudo actualizar el integrante: ${error.message}`); return; }
-                            } else {
-                              const { error } = await supabase.from("integrantes").insert([integranteObj]);
-                              if (error) { alert(`No se pudo crear el perfil: ${error.message}`); return; }
+                            if (!organizacionId || !actorIntegranteId) { alert("No hay una organización y perfil activos."); return; }
+                            const { data: integranteGuardado, error: errorIntegrante } = await supabase.rpc("soundteam_guardar_integrante_v2", {
+                              p_organizacion_id: organizacionId,
+                              p_actor_integrante_id: actorIntegranteId,
+                              p_integrante_id: idMiembroEditando,
+                              p_nombre: nombreNuevoMiembro.trim(),
+                              p_email: correoMiembro,
+                              p_roles_musicales: rolesMusicalesNuevo,
+                            });
+                            if (errorIntegrante) { alert(`No se pudo guardar el integrante: ${errorIntegrante.message}`); return; }
+                            const idObjetivo = Number(integranteGuardado);
+                            if (idMiembroEditando !== null && esAdmin) {
+                              const rolActual = integrantes.find(m => m.id === idMiembroEditando)?.rolAcceso || "miembro";
+                              if (rolActual !== rolAccesoNuevo) {
+                                const { error: errorRol } = await supabase.rpc("soundteam_asignar_rol_membresia_v2", {
+                                  p_organizacion_id: organizacionId,
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_objetivo_integrante_id: idObjetivo,
+                                  p_nuevo_rol: rolAccesoNuevo,
+                                });
+                                if (errorRol) { alert(`El perfil se guardó, pero no se pudo cambiar el rol: ${errorRol.message}`); await sincronizarDatosApp(); return; }
+                              }
+                            }
+                            if (idMiembroEditando === null) {
+                              const { data: invitacion, error: errorInvitacion } = await supabase.rpc("soundteam_crear_invitacion_v2", {
+                                p_organizacion_id: organizacionId,
+                                p_actor_integrante_id: actorIntegranteId,
+                                p_integrante_id: idObjetivo,
+                                p_email: correoMiembro,
+                              });
+                              if (errorInvitacion) {
+                                alert(`Perfil creado. No se pudo generar la invitación: ${errorInvitacion.message}`);
+                              } else {
+                                const token = Array.isArray(invitacion) ? invitacion[0]?.token : null;
+                                alert(token
+                                  ? `Perfil creado. Comparte este token de invitación con ${correoMiembro}; vence en 72 horas:\n\n${token}\n\nLa persona debe iniciar sesión con ese mismo correo y aceptar la invitación.`
+                                  : "Perfil creado, pero el servidor no devolvió el token de invitación.");
+                              }
                             }
                             await sincronizarDatosApp();
                             setModalMiembroVisible(false);
@@ -3357,18 +3370,7 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>✏️ Editar</Text>
                             </TouchableOpacity>
                           )}
-                          {String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (esAdmin || int.rolAcceso === "miembro") && (
-<TouchableOpacity
-                          style={{ backgroundColor: "#EF4444", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
-                          onPress={async () => {
-                            const { error } = await supabase.from("integrantes").delete().eq("id", int.id);
-                            if (error) { alert(`No se pudo eliminar el integrante: ${error.message}`); return; }
-                            await sincronizarDatosApp();
-                          }}
-                        >
-                          <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>🗑️ Eliminar</Text>
-                          </TouchableOpacity>
-                          )}
+                          {null}
                         </View>
                       </View>
                       {esAdminOLider && <Text style={{ color: t.textSub, fontSize: 11, marginTop: 9, lineHeight: 17 }}>{int.email || "Correo no registrado"}</Text>}

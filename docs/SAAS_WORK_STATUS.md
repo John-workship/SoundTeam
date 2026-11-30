@@ -815,3 +815,22 @@ La normalización mantiene esos tres IDs y sus demás columnas; sólo cambia `se
 GitHub Actions run #197 aprobó ambos jobs: build web y pruebas PostgreSQL. En el job PostgreSQL se ejecutó el fixture de regresión con registros legacy, la migración por segunda vez y las aserciones de que integrantes/servicios/repertorio/mensajes terminan en `general`, la clave `principal` desaparece y el contenido permanece. Run #198 está validando el último commit de la rama.
 
 Supabase remoto sigue intacto: consulta read-only solamente. La migración continúa en draft.
+
+
+## Unificación aplicada en los datos legacy remotos — 30 de noviembre de 2026
+
+Con confirmación del usuario, se aplicó una transacción limitada al proyecto Supabase remoto:
+- Servicio ID `1794287940865` → `sede_id='general'`.
+- Canción ID `1794289757882` (“1”) → `sede_id='general'`.
+- Canción ID `1794289766081` (“Digno”) → `sede_id='general'`.
+
+No se cambió ningún ID, título, letra, tono, BPM, setlist, fecha ni otra columna de contenido. No existían integrantes ni mensajes con sede `principal`.
+
+Verificación posterior:
+- Registros restantes con `principal`: 0 integrantes, 0 servicios, 0 canciones, 0 mensajes.
+- Las dos canciones antiguas aparecen en `general`.
+- El 2026-11-03 hay dos servicios en `general`; ambos se conservaron (IDs `1794287940865` y `1794287944736`).
+
+La unificación puntual de datos quedó aplicada y verificada. Esto NO equivale a instalar el esquema SaaS: las tablas tenant, RPC v2 y el corte RLS siguen sin aplicarse en Supabase remoto. No hubo merge ni despliegue de producción.
+
+La migración idempotente y la regresión siguen en la rama de trabajo. GitHub Actions run #198 aprobó ambos jobs (build web y PostgreSQL tenant + principal→general).

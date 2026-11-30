@@ -23,6 +23,7 @@ FILES = [
     MIGRATIONS / "20261129180000_service_management_rpc_v2_selected_actor_draft.sql",
 ]
 FIXTURE = ROOT / "scripts" / "saas-postgres-tenant-fixture.sql"
+PRE_INTEGRITY = ROOT / "scripts" / "saas-postgres-tenant-pre-integrity.sql"
 TESTS = ROOT / "scripts" / "saas-postgres-tenant-tests.sql"
 
 def run_sql(label: str, sql: str) -> None:
@@ -45,7 +46,9 @@ def committed_copy(path: Path) -> str:
 
 def main() -> None:
     run_sql("Supabase-shaped disposable fixture", FIXTURE.read_text(encoding="utf-8"))
-    for path in FILES:
+    for index, path in enumerate(FILES):
+        if index == 2:
+            run_sql("Second-tenant fixture before composite constraints", PRE_INTEGRITY.read_text(encoding="utf-8"))
         run_sql(path.name + " (ephemeral commit)", committed_copy(path))
     run_sql("Tenant authorization assertions", TESTS.read_text(encoding="utf-8"))
     print("OK: tenant foundation + helper drafts executed in disposable PostgreSQL.")

@@ -64,9 +64,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select
-    (select public.soundteam_es_admin_plataforma())
-    or exists (
+  select exists (
       select 1
       from public.organizaciones o
       join public.organizacion_miembros om
@@ -95,9 +93,7 @@ stable
 security definer
 set search_path = ''
 as $function$
-  select
-    (select public.soundteam_es_admin_plataforma())
-    or exists (
+  select exists (
       select 1
       from public.organizaciones o
       join public.organizacion_miembros om

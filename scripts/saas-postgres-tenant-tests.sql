@@ -279,7 +279,7 @@ begin
   if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1002)) <> 3 then
     raise exception 'FAIL: leader cannot list services in own site';
   end if;
-  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1002)) <> 1 then
+  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1002)) <> 2 then
     raise exception 'FAIL: leader cannot list repertoire in own site';
   end if;
   failed_as_expected := false;
@@ -304,7 +304,7 @@ begin
   if (select count(*) from public.soundteam_listar_servicios_v2(alpha,1003)) <> 3 then
     raise exception 'FAIL: member can read services outside own site or cannot read own site';
   end if;
-  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1003)) <> 1 then
+  if (select count(*) from public.soundteam_listar_repertorio_v2(alpha,1003)) <> 2 then
     raise exception 'FAIL: member cannot read own-site repertoire';
   end if;
   if exists (

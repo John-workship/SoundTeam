@@ -3,6 +3,7 @@ do $backfill_assertions$
 declare
   v_org uuid;
   v_memberships integer;
+  v_owners integer;
   v_admins integer;
   v_leaders integer;
   v_members integer;
@@ -28,6 +29,8 @@ begin
 
   select count(*) into v_memberships
   from public.organizacion_miembros where organizacion_id=v_org;
+  select count(*) into v_owners
+  from public.organizacion_miembros where organizacion_id=v_org and rol='propietario';
   select count(*) into v_admins
   from public.organizacion_miembros where organizacion_id=v_org and rol='admin';
   select count(*) into v_leaders
@@ -35,15 +38,22 @@ begin
   select count(*) into v_members
   from public.organizacion_miembros where organizacion_id=v_org and rol='miembro';
 
-  if v_memberships<>4 or v_admins<>2 or v_leaders<>1 or v_members<>1 then
-    raise exception 'FAIL: unexpected legacy membership mapping (total %, admin %, leader %, member %)',
-      v_memberships,v_admins,v_leaders,v_members;
+  if v_memberships<>4 or v_owners<>1 or v_admins<>1 or v_leaders<>1 or v_members<>1 then
+    raise exception 'FAIL: unexpected confirmed owner/legacy membership mapping (total %, owner %, admin %, leader %, member %)',
+      v_memberships,v_owners,v_admins,v_leaders,v_members;
   end if;
-  if exists (
-    select 1 from public.organizacion_miembros
-    where organizacion_id=v_org and rol='propietario'
+  if not exists (
+    select 1
+    from public.organizacion_miembros om
+    join public.integrantes i on i.id=om.integrante_id
+    where om.organizacion_id=v_org
+      and om.rol='propietario'
+      and i.nombre='Admin Alpha'
+      and i.sede_id='general'
+      and lower(i.rol_acceso)='admin'
+      and om.auth_user_id=i.user_id
   ) then
-    raise exception 'FAIL: backfill promoted a legacy account to propietario without explicit designation';
+    raise exception 'FAIL: explicitly designated General-site admin did not become the sole owner';
   end if;
   if exists (
     select 1 from public.integrantes i

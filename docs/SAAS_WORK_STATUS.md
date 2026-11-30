@@ -800,3 +800,18 @@ Se añadió `supabase/drafts/migrations/20261130090000_legacy_principal_site_nor
 El runner CI incluye un fixture aislado que vuelve a insertar registros legacy con `principal`, ejecuta de nuevo la migración y verifica que todos terminan en `general`, sin perder contenido. Se está validando en GitHub Actions run #195.
 
 La migración es sólo draft y se ejecuta en PostgreSQL efímero en CI. No se ha ejecutado en Supabase remoto ni se han alterado datos reales.
+
+
+## Verificación del mapeo legacy contra Supabase — 30 de noviembre de 2026
+
+Auditoría remota read-only de filas con sede `principal`:
+- Integrantes: 0.
+- Servicios: 1 — ID `1794287940865`, “Culto. Martes Principal”, fecha 2026-11-03.
+- Canciones: 2 — IDs `1794289757882` y `1794289766081` (título visible: “Digno” para la segunda).
+- Mensajes: 0.
+
+La normalización mantiene esos tres IDs y sus demás columnas; sólo cambia `sede_id` a `general` (y el campo textual `sede` del servicio si conserva el valor antiguo). No se elimina contenido ni se reconstruyen los registros.
+
+GitHub Actions run #197 aprobó ambos jobs: build web y pruebas PostgreSQL. En el job PostgreSQL se ejecutó el fixture de regresión con registros legacy, la migración por segunda vez y las aserciones de que integrantes/servicios/repertorio/mensajes terminan en `general`, la clave `principal` desaparece y el contenido permanece. Run #198 está validando el último commit de la rama.
+
+Supabase remoto sigue intacto: consulta read-only solamente. La migración continúa en draft.

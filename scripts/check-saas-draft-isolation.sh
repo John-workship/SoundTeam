@@ -102,6 +102,16 @@ if [[ -f "$INVITATION_DRAFT" ]]; then
     echo "ERROR: la tabla interna de invitaciones no debe exponerse directamente."
     exit 1
   fi
+
+  for required in \
+    "lower(btrim(coalesce(i.email, ''))) = v_email" \
+    "'admin', 'administrador', 'lider', 'líder'" \
+    "organizacion_invitaciones_token_hash_check"; do
+    if ! grep -Fqi "$required" "$INVITATION_DRAFT"; then
+      echo "ERROR: falta vínculo de correo/rol o validación del token: $required"
+      exit 1
+    fi
+  done
 fi
 
 # Service management RPCs must bind the exact actor profile and avoid direct-table writes.

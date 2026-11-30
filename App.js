@@ -1276,6 +1276,7 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    if (canalProyeccionRef.current) await cerrarProyeccion();
     const { error } = await supabase.auth.signOut();
     if (error) {
       setErrorAuth(`No se pudo cerrar la sesión: ${error.message}`);
@@ -1292,6 +1293,13 @@ export default function App() {
     setTokenInvitacionInput("");
     setModoRegistro(false);
     setIntegrantes([]);
+    setServicios([]);
+    setServiciosChatFuente([]);
+    setRepertorio([]);
+    setMensajesChat([]);
+    setIdServicioChatActivo(null);
+    setFotoPerfil(null);
+    setFotoPerfilRuta(null);
     setEmailInput("");
     setPasswordInput("");
     setRolUsuario("miembro");
@@ -1394,6 +1402,7 @@ export default function App() {
   };
 
   const volverASeleccionPerfiles = async () => {
+    if (canalProyeccionRef.current) await cerrarProyeccion();
     const { data, error } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
     if (error) {
       alert(`No se pudieron consultar tus perfiles: ${error.message}`);

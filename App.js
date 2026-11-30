@@ -1650,7 +1650,7 @@ export default function App() {
     const instrumentos = serv?.instrumentos || {};
     const nombreNormalizado = String(usuario || "").trim().toLowerCase();
     const nombreUnicoEnSede = integrantes.filter(m =>
-      m.sedeId === serv.sedeId &&
+      m.estadoMembresia === "activo" && m.sedeId === serv.sedeId &&
       String(m.nombre || "").trim().toLowerCase() === nombreNormalizado
     ).length === 1;
     const esPrincipalPorId = !!usuarioId && String(voces.principal_user_id || "") === String(usuarioId);
@@ -2002,6 +2002,7 @@ export default function App() {
 
     const servicio = servicios.find(s => String(s.id) === String(servicioId));
     const candidatos = integrantes.filter(m =>
+      m.estadoMembresia === "activo" &&
       String(m.sedeId || "") === String(servicio?.sedeId || "") &&
       String(m.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase()
     );
@@ -3686,7 +3687,7 @@ export default function App() {
                       <View style={styles.memberHeaderRow}>
                         <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"} · {int.estadoMembresia === "suspendido" ? "SUSPENDIDO" : int.estadoMembresia === "retirado" ? "RETIRADO" : int.estadoMembresia === "invitado" ? "INVITADO" : "ACTIVO"}</Text></View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
-                          {int.tieneCuenta === true && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
+                          {int.tieneCuenta === true && int.estadoMembresia === "activo" && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}
                               style={{ backgroundColor: "#2563EB", opacity: generandoClaveTemporalId === int.id ? 0.6 : 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
@@ -3695,7 +3696,7 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{generandoClaveTemporalId === int.id ? "Generando..." : "🔑 Clave temporal"}</Text>
                             </TouchableOpacity>
                           )}
-                          {(int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (esAdmin && int.rolAcceso !== "admin") || int.rolAcceso === "miembro")) && (
+                          {(int.estadoMembresia === "activo" && int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (esAdmin && int.rolAcceso !== "admin") || int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               style={{ backgroundColor: t.primary, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => {

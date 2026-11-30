@@ -15,3 +15,15 @@ select id,'sur','Sur' from public.organizaciones where slug='ipuc-m3';
 
 update public.integrantes set roles_musicales='["piano"]'::jsonb where id=1001;
 update public.integrantes set roles_musicales='["vozPrincipal"]'::jsonb where id=1002;
+
+-- Invitation targets and Auth identity are prepared before composite tenant FKs.
+insert into auth.users(id,email,email_confirmed_at)
+values ('00000000-0000-4000-8000-000000000005','invite@alpha.test',now());
+
+insert into public.integrantes(
+  id,nombre,sede_id,rol_acceso,roles_musicales,email,user_id,organizacion_id
+) values
+(1005,'Invited Member','norte','miembro','[]'::jsonb,'invite@alpha.test',null,
+ (select id from public.organizaciones where slug='ipuc-m3')),
+(1006,'Privileged Target','norte','admin','[]'::jsonb,'privileged@alpha.test',null,
+ (select id from public.organizaciones where slug='ipuc-m3'));

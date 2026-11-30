@@ -554,3 +554,21 @@ Hallazgos funcionales añadidos:
 - Múltiples servicios por fecha/sede deben mantenerse permitidos.
 
 No se modificó App.js todavía. Se migrará después de las pruebas backend y del reemplazo coordinado de RLS; así se evita dejar el frontend apuntando a RPC que no existen en el proyecto real.
+
+
+## Estado de cierre de bloque — 29 de noviembre de 2026
+
+La comparación GitHub al cierre muestra `saas-multiiglesia` 180 commits adelante y 0 detrás de `soundteam-2.0`; el conjunto de cambios comparado contiene 74 archivos. Este número refleja todo el historial acumulado de la rama, no el grado de validación para producción.
+
+La última actualización generó previews automáticas de Vercel para commits de la rama SaaS. Son previews de desarrollo; no cambian el alias ni el despliegue de producción. El estado consultado del commit más reciente muestra el contexto Vercel pendiente, por lo que no se registra aún un build final exitoso de este último bloque. No se afirma que el parser SQL o el build web hayan pasado hasta recibir ese resultado.
+
+Entregables nuevos de esta tanda:
+- Auditoría remota de seguridad y compatibilidad.
+- Preflight SQL remoto de solo lectura.
+- Invitaciones v2 con actor explícito y auditoría.
+- RPC v2 para creación/edición de metadatos de servicios.
+- Corrección de alcance de administrador de organización vs líder por sede en autorización de asignaciones.
+- Parser pglast y controles estáticos de invitaciones/servicios en CI.
+- Matriz de llamadas Supabase de App.js y contratos documentados.
+
+Pendiente crítico: baseline PostgreSQL reproducible, ejecución real de SQL/PLpgSQL con rol authenticated no-superusuario, reemplazo transaccional de policies legacy, RPC de lectura/chat/repertorio/integrantes/baja, entrega segura de invitaciones, integración App.js y regresión. Producción permanece en la rama estable y no se ha tocado Supabase remoto.

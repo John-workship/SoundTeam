@@ -7,9 +7,20 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "supabase" / "drafts" / "migrations"
+# Apply the reviewed dependency chain only inside the ephemeral CI database.
+# The quarantined implicit-profile legacy artifact is intentionally excluded.
 FILES = [
     MIGRATIONS / "20261128150000_saas_tenant_foundation_draft.sql",
     MIGRATIONS / "20261128170000_tenant_authorization_helpers_draft.sql",
+    MIGRATIONS / "20261128213000_selected_profile_authorization_helpers_draft.sql",
+    MIGRATIONS / "20261128200000_organization_invitations_draft.sql",
+    MIGRATIONS / "20261128220000_tenant_relational_integrity_draft.sql",
+    MIGRATIONS / "20261128223000_multiprofile_unique_indexes_draft.sql",
+    MIGRATIONS / "20261129100000_membership_discovery_selected_profile_draft.sql",
+    MIGRATIONS / "20261128235000_service_assignments_normalized_draft.sql",
+    MIGRATIONS / "20261129130000_assignment_rpc_v2_selected_actor_draft.sql",
+    MIGRATIONS / "20261129150000_setlist_order_rpc_v2_selected_actor_draft.sql",
+    MIGRATIONS / "20261129180000_service_management_rpc_v2_selected_actor_draft.sql",
 ]
 FIXTURE = ROOT / "scripts" / "saas-postgres-tenant-fixture.sql"
 TESTS = ROOT / "scripts" / "saas-postgres-tenant-tests.sql"

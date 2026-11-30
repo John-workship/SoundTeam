@@ -29,7 +29,6 @@ as $function$
       join public.integrantes i
         on i.id = p_actor_integrante_id
        and i.organizacion_id = s.organizacion_id
-       and i.sede_id = s.sede_id
        and i.user_id = (select auth.uid())
       join public.organizacion_miembros om
         on om.organizacion_id = s.organizacion_id
@@ -40,13 +39,18 @@ as $function$
         and s.organizacion_id is not null
         and o.estado = 'activa'
         and (
-          not coalesce(p_requiere_gestion, false)
-          or om.rol in ('propietario', 'admin', 'lider')
-        )
-        and (
-          not coalesce(p_requiere_gestion, false)
-          or om.rol in ('propietario', 'admin')
-          or (om.rol = 'lider' and i.sede_id = s.sede_id)
+          (
+            coalesce(p_requiere_gestion, false)
+            and (
+              om.rol in ('propietario', 'admin')
+              or (om.rol = 'lider' and i.sede_id = s.sede_id)
+            )
+          )
+          or
+          (
+            not coalesce(p_requiere_gestion, false)
+            and i.sede_id = s.sede_id
+          )
         )
     );
 $function$;

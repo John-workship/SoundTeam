@@ -113,3 +113,15 @@ La eliminación física de integrantes y servicios está retirada del frontend. 
 Las acciones requieren el perfil y organización activos. El servidor vuelve a validar el alcance de propietario/admin/admin_sede; el cliente no decide el permiso final.
 
 Las funciones de archivo y revocación se incorporaron al runner de PostgreSQL desechable. Run #162, que contiene el último bloque, está pendiente.
+
+
+## Auditoría de callsites — actualización 30 de noviembre de 2026
+
+Auditoría actual de App.js:
+- Ningún `.from()` apunta a `integrantes`, `servicios`, `repertorio` o `mensajes`.
+- El único `.from()` restante es el bucket privado `avatars`.
+- Todas las mutaciones de negocio usan RPC v2 con organización y actor; la autorización sensible de claves temporales se invoca desde la Edge Function con `service_role`.
+- La rama incorpora suspensión lógica auditada de integrantes, archivo lógico de servicios y revocación de invitaciones por perfil.
+- El corte RLS fail-closed está en draft y se prueba con `authenticated`; no está aplicado remotamente.
+
+CI #185 pasó ambos jobs; #186 valida el último ajuste de privilegios.

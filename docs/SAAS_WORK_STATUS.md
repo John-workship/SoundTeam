@@ -588,3 +588,18 @@ La ejecución GitHub Actions #35 (commit `8435220`) pasó instalación npm y con
 Detalle: `docs/SAAS_INVITATIONS_V2_INTEGRITY_REVIEW.md`.
 
 Todos los drafts siguen aislados y con ROLLBACK. Sin cambios en App.js, Supabase remoto, Auth, Storage, cron ni producción.
+
+
+## Aislamiento de soporte de plataforma y cuarentena legacy — 30 de noviembre de 2026
+
+Se detectó un bypass de soporte de plataforma en los helpers tenant anteriores. Se eliminó de visibilidad/gestión de sede y acceso al chat: ser admin de plataforma ya no concede acceso ordinario a los datos de una iglesia.
+
+El draft `20261128190000_tenant_rpc_trigger_replacements_draft.sql` quedó marcado SUPERSEDED / QUARANTINED:
+- El resolver implícito de perfil falla cerrado.
+- Se revocan los endpoints legacy sin actor explícito.
+- Los clientes deberán usar perfil seleccionado y RPC v2.
+- No debe aplicarse como parte de una migración futura.
+
+Se añadieron controles CI para impedir reintroducir bypass de plataforma o grants a RPC legacy. Documento: `docs/SAAS_PLATFORM_SUPPORT_TENANT_ISOLATION_REVIEW.md`.
+
+Este hallazgo confirma que aún no se debe aplicar ningún draft ni conectar el frontend. El acceso de soporte de plataforma requiere flujo independiente, temporal, limitado y auditado.

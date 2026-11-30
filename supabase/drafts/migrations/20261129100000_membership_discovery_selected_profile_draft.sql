@@ -91,9 +91,11 @@ as $function$
 $function$;
 
 revoke all on function public.soundteam_listar_mis_perfiles_v2() from public, anon;
-revoke all on function public.soundteam_validar_perfil_seleccionado(uuid, bigint) from public, anon;
+-- The validator is an internal helper, not a client-callable RPC. Business wrappers
+-- invoke it under their SECURITY DEFINER owner; clients may call only the list RPC.
+revoke all on function public.soundteam_validar_perfil_seleccionado(uuid, bigint)
+  from public, anon, authenticated;
 grant execute on function public.soundteam_listar_mis_perfiles_v2() to authenticated;
-grant execute on function public.soundteam_validar_perfil_seleccionado(uuid, bigint) to authenticated;
 
 -- Local verification checklist:
 -- 1. No memberships -> zero rows.

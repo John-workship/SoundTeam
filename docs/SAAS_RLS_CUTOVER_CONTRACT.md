@@ -97,3 +97,10 @@ La secuencia pendiente ya no es migrar App.js: es validar backfill, Storage/Real
 Decisión confirmada: la sede histórica `principal` se fusiona en `general`. La migración `20261130090000_legacy_principal_site_normalization_draft.sql` mueve las referencias de integrantes, servicios, repertorio y mensajes sin cambiar IDs ni contenido, y elimina la clave `principal` redundante.
 
 El test de regresión crea registros legacy en la base desechable, repite la migración y comprueba preservación y destino. La migración no se ha aplicado al proyecto remoto.
+
+
+## Datos reales a migrar
+
+La auditoría remota read-only encontró exactamente tres registros con sede `principal`: un servicio (ID `1794287940865`, 2026-11-03) y dos canciones (IDs `1794289757882`, `1794289766081`). No hay integrantes ni mensajes con esa clave. El mapeo aprobado cambia sólo la clave de sede a `general`; IDs y contenido se conservan.
+
+La regresión automatizada de CI inserta filas legacy, ejecuta la normalización dos veces y verifica que los registros permanezcan en `general` y que la clave `principal` desaparezca. Run #197 pasó build y pruebas PostgreSQL. No se han tocado datos remotos.

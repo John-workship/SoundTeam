@@ -467,6 +467,24 @@ begin
     raise exception 'FAIL: Beta admin cannot read Beta service chat';
   end if;
 
+  -- Service archiving hides it from active lists but preserves the row and setlist.
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  if not public.soundteam_archivar_servicio_v2(2001,1001) then
+    raise exception 'FAIL: organization owner could not archive service';
+  end if;
+  if exists (
+    select 1 from public.soundteam_listar_servicios_v2(alpha,1001) where id=2001
+  ) then
+    raise exception 'FAIL: archived service remained in active service list';
+  end if;
+  if not exists (
+    select 1 from public.servicios
+    where id=2001 and organizacion_id=alpha and archivado_at is not null
+      and setlist='[{"titulo":"Canción de prueba"}]'::jsonb
+  ) then
+    raise exception 'FAIL: service archive removed or modified service history';
+  end if;
+
 end
 $tests$;
 

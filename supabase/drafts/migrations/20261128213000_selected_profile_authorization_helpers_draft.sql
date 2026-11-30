@@ -83,7 +83,7 @@ as $function$
       and i.id = p_integrante_id
       and (
         om.rol in ('propietario', 'admin')
-        or (om.rol = 'lider' and i.sede_id = p_sede_id)
+        or (om.rol in ('admin_sede','lider') and i.sede_id = p_sede_id)
       )
   );
 $function$;

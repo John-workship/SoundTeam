@@ -147,6 +147,8 @@ begin
     raise exception 'Cada canción del lote debe tener un título válido.';
   end if;
 
+  -- Serialize imports within the organization so concurrent batches cannot duplicate titles.
+  perform 1 from public.organizaciones o where o.id=p_organizacion_id for update;
   select i.sede_id into v_sede
   from public.integrantes i
   where i.id=p_actor_integrante_id and i.organizacion_id=p_organizacion_id;
@@ -170,8 +172,8 @@ begin
     select 1 from public.repertorio r
     where r.organizacion_id=p_organizacion_id
       and r.sede_id=v_sede
-      and pg_catalog.regexp_replace(pg_catalog.lower(pg_catalog.btrim(r.titulo)),'\\s+',' ','g')
-        = pg_catalog.regexp_replace(pg_catalog.lower(pg_catalog.btrim(e.item->>'titulo')),'\\s+',' ','g')
+      and pg_catalog.regexp_replace(pg_catalog.lower(pg_catalog.btrim(r.titulo)),'\s+',' ','g')
+        = pg_catalog.regexp_replace(pg_catalog.lower(pg_catalog.btrim(e.item->>'titulo')),'\s+',' ','g')
   )
   on conflict do nothing;
 
@@ -241,7 +243,7 @@ begin
   if v_nombre='' or pg_catalog.char_length(v_nombre)>120 then
     raise exception 'El nombre debe tener entre 1 y 120 caracteres.';
   end if;
-  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
     raise exception 'Ingresa un correo válido.';
   end if;
   if pg_catalog.jsonb_typeof(coalesce(p_roles_musicales,'[]'::jsonb)) is distinct from 'array'

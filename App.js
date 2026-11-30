@@ -3564,9 +3564,9 @@ export default function App() {
                   {integrantesSeccionEquipo.map((int) => (
                     <View key={int.id} style={[styles.memberCard, { backgroundColor: t.cardBg, borderColor: t.border, borderRadius: 16, padding: esMovil ? 13 : 17, marginBottom: 10, borderWidth: 1 }]}>
                       <View style={styles.memberHeaderRow}>
-                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin" || int.rolAcceso === "propietario" ? "ADMINISTRADOR" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"}</Text></View>
+                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"}</Text></View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
-                          {int.tieneCuenta === true && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (
+                          {int.tieneCuenta === true && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}
                               style={{ backgroundColor: "#2563EB", opacity: generandoClaveTemporalId === int.id ? 0.6 : 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
@@ -3575,7 +3575,7 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{generandoClaveTemporalId === int.id ? "Generando..." : "🔑 Clave temporal"}</Text>
                             </TouchableOpacity>
                           )}
-                          {(int.rolAcceso !== "admin" && (esAdmin || int.rolAcceso === "miembro")) && (
+                          {(!["admin","propietario"].includes(int.rolAcceso) && (esAdmin || int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               style={{ backgroundColor: t.primary, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => {
@@ -3606,7 +3606,7 @@ export default function App() {
                               </TouchableOpacity>
                             </>
                           )}
-                          {int.tieneCuenta === true && (rolUsuario === "propietario" || (rolUsuario === "admin" && int.rolAcceso !== "admin") || (rolUsuario === "admin_sede" && int.rolAcceso === "miembro")) && (
+                          {int.tieneCuenta === true && int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (rolUsuario === "admin" && int.rolAcceso !== "admin") || (rolUsuario === "admin_sede" && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               style={{ backgroundColor: "#B45309", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => suspenderIntegrante(int)}

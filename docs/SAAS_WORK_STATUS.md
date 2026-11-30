@@ -439,3 +439,17 @@ Incluye:
 - Casos de verificación negativos y positivos documentados.
 
 **Límite:** sigue siendo un borrador transaccional con `ROLLBACK`. No está instalado en Supabase. Las RPC de negocio aún deben recibir y validar el perfil seleccionado; App.js todavía no consume este contrato. No se habilita el selector hasta completar y probar ese corte coordinado.
+
+
+## RPC v2 inicial para asignaciones por perfil explícito (29 de noviembre)
+
+Se añadió `supabase/drafts/migrations/20261129130000_assignment_rpc_v2_selected_actor_draft.sql` (commit `21304af`).
+
+Incluye tres wrappers versionados:
+- `soundteam_postularse_servicio_v2(servicio_id, integrante_id, rol)`: auto-postulación del perfil seleccionado; valida Auth, contraseña temporal, organización, sede, membresía activa y rol musical. Bloquea el servicio para serializar cupos de coros y deja que los índices únicos protejan puestos exclusivos.
+- `soundteam_retirar_asignacion_servicio_v2(servicio_id, actor_integrante_id, objetivo_integrante_id, rol)`: exige actor admin/propietario o líder de la sede, y elimina por ID exacto, no por nombre.
+- `soundteam_listar_asignaciones_servicio_v2(servicio_id, integrante_id)`: devuelve solo ID, nombre visible y rol; requiere gestor o participante efectivo del servicio.
+
+El helper de autorización es interno, tiene EXECUTE revocado a PUBLIC/anon/authenticated; solo los tres wrappers se conceden a authenticated. El borrador termina en `ROLLBACK`.
+
+**Límites:** no se ejecutó ni compiló en PostgreSQL. Depende de la fundación tenant, FKs compuestas y tabla `servicio_asignaciones`. Todavía no reemplaza las RPC legacy ni se conecta a App.js. Faltan las RPC v2 de edición de setlist/orden, chat, invitaciones y lecturas de integrantes; también falta RLS tenant-aware y baseline local reproducible. No se modificó Supabase remoto, producción, App.js ni despliegues.

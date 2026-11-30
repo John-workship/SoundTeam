@@ -252,7 +252,7 @@ export default function App() {
 
   const sincronizarDatosApp = async () => {
     if (!organizacionId || !actorIntegranteId) return false;
-    const { data: dataInt, error } = await supabase.rpc("soundteam_listar_integrantes_v2", {
+    const { data: dataInt, error } = await supabase.rpc("soundteam_listar_integrantes_gestion_v2", {
       p_organizacion_id: organizacionId,
       p_actor_integrante_id: actorIntegranteId,
     });
@@ -269,6 +269,7 @@ export default function App() {
       sedeId: (m.sede_id || "general").toLowerCase(),
       rolAcceso: (m.rol_acceso || "miembro").toLowerCase(),
       rolesMusicales: m.roles_musicales || [],
+      estadoMembresia: (m.estado_membresia || "sin_membresia").toLowerCase(),
     })));
     return true;
   };
@@ -1584,6 +1585,40 @@ export default function App() {
     alert("Integrante suspendido. Su historial y asignaciones se conservaron.");
   };
 
+  const reactivarIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id) return;
+    if (!confirm(`¿Reactivar a ${integrante.nombre}? Recuperará el acceso a esta organización.`)) return;
+    const { error } = await supabase.rpc("soundteam_reactivar_integrante_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_objetivo_integrante_id: integrante.id,
+    });
+    if (error) {
+      alert(`No se pudo reactivar el integrante: ${error.message}`);
+      return;
+    }
+    await sincronizarDatosApp();
+    alert("Integrante reactivado. Ya puede volver a acceder.");
+  };
+
+  const retirarIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id) return;
+    const esRetiroGlobal = rolUsuario === "propietario" || rolUsuario === "admin";
+    const accion = esRetiroGlobal ? "eliminar definitivamente de la organización" : "retirar de tu sede";
+    if (!confirm(`¿${accion.charAt(0).toUpperCase() + accion.slice(1)} a ${integrante.nombre}? Perderá el acceso, pero se conservarán su historial y participaciones. Esta acción quedará registrada.`)) return;
+    const { error } = await supabase.rpc("soundteam_retirar_integrante_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_objetivo_integrante_id: integrante.id,
+    });
+    if (error) {
+      alert(`No se pudo retirar el integrante: ${error.message}`);
+      return;
+    }
+    await sincronizarDatosApp();
+    alert("Integrante retirado. Su acceso fue revocado y su historial se conservó.");
+  };
+
   const generarClaveTemporal = async (integrante) => {
     if (!esAdminOLider) return;
     if (integrante?.tieneCuenta !== true) {
@@ -1615,7 +1650,7 @@ export default function App() {
     const instrumentos = serv?.instrumentos || {};
     const nombreNormalizado = String(usuario || "").trim().toLowerCase();
     const nombreUnicoEnSede = integrantes.filter(m =>
-      m.sedeId === serv.sedeId &&
+      m.estadoMembresia === "activo" && m.sedeId === serv.sedeId &&
       String(m.nombre || "").trim().toLowerCase() === nombreNormalizado
     ).length === 1;
     const esPrincipalPorId = !!usuarioId && String(voces.principal_user_id || "") === String(usuarioId);
@@ -1967,6 +2002,7 @@ export default function App() {
 
     const servicio = servicios.find(s => String(s.id) === String(servicioId));
     const candidatos = integrantes.filter(m =>
+      m.estadoMembresia === "activo" &&
       String(m.sedeId || "") === String(servicio?.sedeId || "") &&
       String(m.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase()
     );
@@ -3649,9 +3685,9 @@ export default function App() {
                   {integrantesSeccionEquipo.map((int) => (
                     <View key={int.id} style={[styles.memberCard, { backgroundColor: t.cardBg, borderColor: t.border, borderRadius: 16, padding: esMovil ? 13 : 17, marginBottom: 10, borderWidth: 1 }]}>
                       <View style={styles.memberHeaderRow}>
-                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"}</Text></View>
+                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"} · {int.estadoMembresia === "suspendido" ? "SUSPENDIDO" : int.estadoMembresia === "retirado" ? "RETIRADO" : int.estadoMembresia === "invitado" ? "INVITADO" : "ACTIVO"}</Text></View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
-                          {int.tieneCuenta === true && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
+                          {int.tieneCuenta === true && int.estadoMembresia === "activo" && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}
                               style={{ backgroundColor: "#2563EB", opacity: generandoClaveTemporalId === int.id ? 0.6 : 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
@@ -3660,7 +3696,7 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{generandoClaveTemporalId === int.id ? "Generando..." : "🔑 Clave temporal"}</Text>
                             </TouchableOpacity>
                           )}
-                          {(int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (esAdmin && int.rolAcceso !== "admin") || int.rolAcceso === "miembro")) && (
+                          {(int.estadoMembresia === "activo" && int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (esAdmin && int.rolAcceso !== "admin") || int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               style={{ backgroundColor: t.primary, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => {
@@ -3691,13 +3727,32 @@ export default function App() {
                               </TouchableOpacity>
                             </>
                           )}
-                          {int.tieneCuenta === true && int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (rolUsuario === "admin" && int.rolAcceso !== "admin") || (rolUsuario === "admin_sede" && int.rolAcceso === "miembro")) && (
+                          {int.estadoMembresia === "suspendido" && (
+                            <TouchableOpacity
+                              style={{ backgroundColor: "#15803D", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                              onPress={() => reactivarIntegrante(int)}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Reactivar</Text>
+                            </TouchableOpacity>
+                          )}
+                          {int.estadoMembresia === "activo" && int.rolAcceso !== "propietario" && (
                             <TouchableOpacity
                               style={{ backgroundColor: "#B45309", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => suspenderIntegrante(int)}
                             >
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Suspender</Text>
                             </TouchableOpacity>
+                          )}
+                          {["activo","suspendido","invitado"].includes(int.estadoMembresia) && int.rolAcceso !== "propietario" && (
+                            <TouchableOpacity
+                              style={{ backgroundColor: "#B91C1C", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                              onPress={() => retirarIntegrante(int)}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{(rolUsuario === "propietario" || rolUsuario === "admin") ? "Eliminar" : "Retirar"}</Text>
+                            </TouchableOpacity>
+                          )}
+                          {int.estadoMembresia === "retirado" && (
+                            <Text style={{ color: "#F87171", fontSize: 10, fontWeight: "900", paddingHorizontal: 8, paddingVertical: 7 }}>RETIRADO</Text>
                           )}
                         </View>
                       </View>

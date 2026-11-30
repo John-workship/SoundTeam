@@ -164,3 +164,18 @@ if [[ -f "$TENANT_HELPERS" ]]; then
     exit 1
   fi
 fi
+
+# Disposable PostgreSQL runtime harness must remain present and use isolated test data.
+for required_file in \
+  "scripts/saas-postgres-tenant-fixture.sql" \
+  "scripts/saas-postgres-tenant-tests.sql" \
+  "scripts/test-saas-tenant-authorization.py"; do
+  if [[ ! -s "$required_file" ]]; then
+    echo "ERROR: falta el harness PostgreSQL desechable: $required_file"
+    exit 1
+  fi
+done
+grep -Fq "postgres:17" ".github/workflows/saas-branch-validation.yml" || {
+  echo "ERROR: CI debe ejecutar las pruebas en PostgreSQL 17 desechable."
+  exit 1
+}

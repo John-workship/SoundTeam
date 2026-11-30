@@ -572,3 +572,19 @@ Entregables nuevos de esta tanda:
 - Matriz de llamadas Supabase de App.js y contratos documentados.
 
 Pendiente crítico: baseline PostgreSQL reproducible, ejecución real de SQL/PLpgSQL con rol authenticated no-superusuario, reemplazo transaccional de policies legacy, RPC de lectura/chat/repertorio/integrantes/baja, entrega segura de invitaciones, integración App.js y regresión. Producción permanece en la rama estable y no se ha tocado Supabase remoto.
+
+
+## Revisión adicional de invitaciones y corrección de CI — 30 de noviembre de 2026
+
+Se endureció el flujo de invitaciones:
+- El correo de invitación debe coincidir con `integrantes.email` del perfil destino.
+- Se rechazan perfiles con rol legado privilegiado (admin/administrador/lider/líder) en el flujo de invitación de miembro.
+- El hash del token tiene constraint de 64 caracteres hexadecimales.
+- Las claves compuestas de creador y revocador exigen que los perfiles de auditoría pertenezcan a la misma organización.
+- CI añade guardas estáticas para correo, rol y formato del digest.
+
+La ejecución GitHub Actions #35 (commit `8435220`) pasó instalación npm y controles estáticos, pero falló porque `pglast==7.7` no existe en el índice disponible del runner. Se corrigió el pin a `pglast==7.20` en commit `6265a039`; la nueva ejecución está pendiente. Por tanto, parser y build Expo todavía no están certificados.
+
+Detalle: `docs/SAAS_INVITATIONS_V2_INTEGRITY_REVIEW.md`.
+
+Todos los drafts siguen aislados y con ROLLBACK. Sin cambios en App.js, Supabase remoto, Auth, Storage, cron ni producción.

@@ -1426,6 +1426,22 @@ export default function App() {
   const esAdmin = rolUsuario === "propietario" || rolUsuario === "admin";
   const esAdminOLider = esAdmin || rolUsuario === "admin_sede" || rolUsuario === "lider";
 
+  const suspenderIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id) return;
+    if (!confirm(`¿Suspender a ${integrante.nombre} en esta organización? Se conservarán sus asignaciones e historial, pero perderá el acceso a este espacio.`)) return;
+    const { error } = await supabase.rpc("soundteam_suspender_integrante_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_objetivo_integrante_id: integrante.id,
+    });
+    if (error) {
+      alert(`No se pudo suspender el integrante: ${error.message}`);
+      return;
+    }
+    await sincronizarDatosApp();
+    alert("Integrante suspendido. Su historial y asignaciones se conservaron.");
+  };
+
   const generarClaveTemporal = async (integrante) => {
     if (!esAdminOLider) return;
     if (integrante?.tieneCuenta !== true) {
@@ -3510,7 +3526,14 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>✏️ Editar</Text>
                             </TouchableOpacity>
                           )}
-                          {null}
+                          {int.tieneCuenta === true && (rolUsuario === "propietario" || (rolUsuario === "admin" && int.rolAcceso !== "admin") || (rolUsuario === "admin_sede" && int.rolAcceso === "miembro")) && (
+                            <TouchableOpacity
+                              style={{ backgroundColor: "#B45309", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                              onPress={() => suspenderIntegrante(int)}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Suspender</Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
                       </View>
                       {esAdminOLider && <Text style={{ color: t.textSub, fontSize: 11, marginTop: 9, lineHeight: 17 }}>{int.email || "Correo no registrado"}</Text>}

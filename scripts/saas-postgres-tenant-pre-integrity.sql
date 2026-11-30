@@ -49,3 +49,6 @@ insert into public.integrantes(
  (select id from public.organizaciones where slug='ipuc-m3')),
 (1006,'Privileged Target','norte','admin','[]'::jsonb,'privileged@alpha.test',null,
  (select id from public.organizaciones where slug='ipuc-m3'));
+
+-- Explicit fixture IDs must advance the generated identity sequence before mutation RPC tests.
+select setval(pg_get_serial_sequence('public.integrantes','id'), (select max(id) from public.integrantes));

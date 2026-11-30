@@ -556,7 +556,8 @@ declare
   denied boolean := false;
   org_id uuid;
 begin
-  select id into org_id from public.organizaciones where slug='ipuc-m3';
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  select organizacion_id into org_id from public.soundteam_listar_mis_perfiles_v2() limit 1;
   begin
     perform * from public.soundteam_autorizar_reinicio_clave_v2(
       '00000000-0000-4000-8000-000000000001', org_id, 1001, 1005

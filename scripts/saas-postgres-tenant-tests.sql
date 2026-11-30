@@ -11,6 +11,7 @@ declare
   invitation_id uuid;
   invitation_token text;
   invited_membership_id uuid;
+  chat_message_id bigint;
 begin
   select id into alpha from public.organizaciones where slug='ipuc-m3';
   select id into beta from public.organizaciones where slug='beta-test';
@@ -64,6 +65,57 @@ begin
   ) then
     raise exception 'FAIL: manager cannot see team contact details';
   end if;
+
+  -- Chat read/write derives actor identity, tenant, site and author server-side.
+  if (select count(*) from public.soundteam_listar_mensajes_servicio_v2(alpha,2001,1001)) <> 1 then
+    raise exception 'FAIL: Alpha manager cannot read own service chat';
+  end if;
+  if (select count(*) from public.soundteam_listar_mensajes_servicio_v2(alpha,2001,1001)
+      where es_mio) <> 0 then
+    raise exception 'FAIL: chat read incorrectly marks another user message as mine';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform * from public.soundteam_listar_mensajes_servicio_v2(alpha,2002,1001);
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then raise exception 'FAIL: chat read crossed tenant boundary'; end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+  assignment_id := public.soundteam_enviar_mensaje_servicio_v2(alpha,2001,1003,'Mensaje desde RPC');
+  if not exists (
+    select 1 from public.mensajes m
+    where m.id=assignment_id and m.autor='Member Alpha'
+      and m.user_id='00000000-0000-4000-8000-000000000003'
+      and m.organizacion_id=alpha and m.servicio_id=2001
+  ) then raise exception 'FAIL: chat send trusted client identity instead of server actor'; end if;
+  if not public.soundteam_editar_mensaje_servicio_v2(alpha,2001,1003,assignment_id,'Mensaje corregido') then
+    raise exception 'FAIL: author cannot edit own chat message';
+  end if;
+  select id into chat_message_id from public.mensajes
+  where organizacion_id=alpha and servicio_id=2001 and id<>assignment_id
+  order by id limit 1;
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_editar_mensaje_servicio_v2(alpha,2001,1003,chat_message_id,'No autorizado');
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then raise exception 'FAIL: member edited another user message'; end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+  if public.soundteam_limpiar_chat_servicio_v2(alpha,2001,1002) < 1 then
+    raise exception 'FAIL: leader cannot moderate own-site chat';
+  end if;
+  if exists (select 1 from public.mensajes where organizacion_id=alpha and servicio_id=2001) then
+    raise exception 'FAIL: chat moderation did not clear service messages';
+  end if;
+  if not exists (
+    select 1 from public.soundteam_chat_moderacion_audit
+    where organizacion_id=alpha and servicio_id=2001 and actor_integrante_id=1002
+      and accion='limpiar_historial'
+  ) then raise exception 'FAIL: chat moderation audit missing'; end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
 
   -- Invitation is bound to the exact profile email and selected owner actor.
   select invitacion_id, token into invitation_id, invitation_token
@@ -179,6 +231,9 @@ begin
   end if;
   if (select count(*) from public.soundteam_listar_repertorio_v2(beta,1004)) <> 1 then
     raise exception 'FAIL: Beta admin did not see exactly its own repertoire';
+  end if;
+  if (select count(*) from public.soundteam_listar_mensajes_servicio_v2(beta,2002,1004)) <> 1 then
+    raise exception 'FAIL: Beta admin cannot read Beta service chat';
   end if;
 
 end

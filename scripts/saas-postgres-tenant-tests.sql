@@ -151,7 +151,7 @@ begin
   end if;
   if exists (
     select 1 from public.soundteam_listar_integrantes_v2(alpha,1003)
-    where email is not null or user_id is not null
+    where email is not null or tiene_cuenta is not null
   ) then
     raise exception 'FAIL: member received other profiles contact or Auth identifiers';
   end if;

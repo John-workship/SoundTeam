@@ -431,6 +431,34 @@ begin
   if exists (select 1 from public.soundteam_listar_servicios_v2(beta,1004) where id <> 2002) then
     raise exception 'FAIL: Beta read RPC returned a service outside Beta tenant';
   end if;
+
+  -- Logical suspension revokes only the selected organization membership and is audited.
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+  if not public.soundteam_suspender_integrante_v2(alpha,1001,1003) then
+    raise exception 'FAIL: organization owner could not suspend a member';
+  end if;
+  if not exists (
+    select 1 from public.organizacion_miembros
+    where organizacion_id=alpha and integrante_id=1003 and estado='suspendido'
+  ) then
+    raise exception 'FAIL: member suspension did not update membership state';
+  end if;
+  if not exists (
+    select 1 from public.soundteam_membresia_audit
+    where organizacion_id=alpha and integrante_id=1003
+      and actor_integrante_id=1001 and accion='suspender_membresia'
+  ) then
+    raise exception 'FAIL: member suspension was not audited';
+  end if;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+  if (select count(*) from public.soundteam_listar_mis_perfiles_v2()) <> 0 then
+    raise exception 'FAIL: suspended member retained organization profile discovery';
+  end if;
+  if exists (
+    select 1 from public.soundteam_listar_integrantes_v2(alpha,1001) where id=1003
+  ) then
+    raise exception 'FAIL: suspended member remained in active team directory';
+  end if;
   if (select count(*) from public.soundteam_listar_repertorio_v2(beta,1004)) <> 1 then
     raise exception 'FAIL: Beta admin did not see exactly its own repertoire';
   end if;

@@ -226,6 +226,12 @@ export default function App() {
   const [modoNashville, setModoNashville] = useState(false);
   const [sedeIdSeleccionada, setSedeIdSeleccionada] = useState("general");
   const [integrantes, setIntegrantes] = useState([]);
+  const [perfilesDisponibles, setPerfilesDisponibles] = useState([]);
+  const [sesionAuthSinPerfil, setSesionAuthSinPerfil] = useState(false);
+  const [tokenInvitacionInput, setTokenInvitacionInput] = useState("");
+  const [perfilActivo, setPerfilActivo] = useState(null);
+  const [organizacionId, setOrganizacionId] = useState(null);
+  const [actorIntegranteId, setActorIntegranteId] = useState(null);
   const [usuario, setUsuario] = useState("");
   const [emailUsuario, setEmailUsuario] = useState("");
   const [usuarioId, setUsuarioId] = useState(null);
@@ -234,6 +240,7 @@ export default function App() {
   const [sesionIniciada, setSesionIniciada] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
+  const [modoRegistro, setModoRegistro] = useState(false);
   const [modoRecuperacionPassword, setModoRecuperacionPassword] = useState(false);
   const [cambioPasswordTemporal, setCambioPasswordTemporal] = useState(false);
   const [nuevaPassword, setNuevaPassword] = useState("");
@@ -244,16 +251,19 @@ export default function App() {
   const [errorDatos, setErrorDatos] = useState("");
 
   const sincronizarDatosApp = async () => {
-    const { data: dataInt, error } = await supabase
-      .rpc("soundteam_listar_integrantes_visibilidad")
-      .order("nombre", { ascending: true });
+    if (!organizacionId || !actorIntegranteId) return false;
+    const { data: dataInt, error } = await supabase.rpc("soundteam_listar_integrantes_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los integrantes: ${error.message}`);
       return false;
     }
     setIntegrantes((dataInt || []).map((m) => ({
       id: m.id,
-      userId: m.user_id || null,
+      userId: null,
+      tieneCuenta: m.tiene_cuenta === true,
       nombre: m.nombre || "",
       email: m.email ? m.email.trim().toLowerCase() : "",
       sedeId: (m.sede_id || "general").toLowerCase(),
@@ -262,6 +272,10 @@ export default function App() {
     })));
     return true;
   };
+
+  useEffect(() => {
+    if (sesionIniciada && organizacionId && actorIntegranteId) sincronizarDatosApp();
+  }, [sesionIniciada, organizacionId, actorIntegranteId]);
 
   const verificarSesionActiva = async (sessionRecibida = undefined) => {
     if (!isSupabaseConfigured) {
@@ -286,6 +300,13 @@ export default function App() {
       setUsuarioId(null);
       setRolUsuario("miembro");
       setRolesMusicalesUsuario([]);
+      setPerfilesDisponibles([]);
+      setSesionAuthSinPerfil(false);
+      setTokenInvitacionInput("");
+      setPerfilActivo(null);
+      setOrganizacionId(null);
+      setActorIntegranteId(null);
+      setIntegrantes([]);
       return;
     }
 
@@ -309,47 +330,30 @@ export default function App() {
     }
     setCambioPasswordTemporal(false);
 
-    // Vincula el perfil previamente creado por un administrador con la cuenta autenticada.
-    const { error: claimError } = await supabase.rpc("claim_soundteam_profile");
-    if (claimError) {
-      setErrorAuth(`No se pudo validar tu perfil en SoundTeam: ${claimError.message}`);
+    // La identidad puede tener varios perfiles; nunca se elige uno automáticamente.
+    const { data: perfiles, error: perfilesError } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
+    if (perfilesError) {
+      setErrorAuth(`No se pudieron consultar tus perfiles: ${perfilesError.message}`);
       setSesionIniciada(false);
       return;
     }
-
-    const { data: perfil, error: perfilError } = await supabase
-      .from("integrantes")
-      .select("id, nombre, nombre_perfil, sede_id, rol_acceso, roles_musicales, user_id, avatar_url")
-      .eq("user_id", session.user.id)
-      .maybeSingle();
-
-    if (perfilError || !perfil) {
-      setErrorAuth(perfilError?.message || "Tu cuenta inició sesión, pero todavía no tiene un perfil autorizado en SoundTeam. Solicita al administrador que registre tu correo.");
+    if (!Array.isArray(perfiles) || perfiles.length === 0) {
+      setPerfilesDisponibles([]);
+      setSesionAuthSinPerfil(true);
+      setErrorAuth("");
+      setMensajeAuth("Tu cuenta está autenticada, pero aún no tiene un perfil. Pega el token de invitación que te entregó el administrador.");
       setSesionIniciada(false);
       return;
     }
-
     setErrorAuth("");
-    setUsuario(perfil.nombre_perfil || perfil.nombre || session.user.email);
-    setNombrePerfilInput(perfil.nombre_perfil || perfil.nombre || session.user.email);
-    let rutaAvatar = perfil.avatar_url || null;
-    if (rutaAvatar && rutaAvatar.includes("/storage/v1/object/public/avatars/")) {
-      rutaAvatar = decodeURIComponent(rutaAvatar.split("/avatars/").pop().split("?")[0]);
-    }
-    setFotoPerfilRuta(rutaAvatar);
-    if (rutaAvatar) {
-      const { data: avatarFirmado } = await supabase.storage.from("avatars").createSignedUrl(rutaAvatar, 3600);
-      setFotoPerfil(avatarFirmado?.signedUrl || null);
-    } else {
-      setFotoPerfil(null);
-    }
-    setUsuarioId(session.user.id);
     setEmailUsuario(session.user.email.trim().toLowerCase());
-    setRolUsuario((perfil.rol_acceso || "miembro").toLowerCase());
-    setRolesMusicalesUsuario(Array.isArray(perfil.roles_musicales) ? perfil.roles_musicales : []);
-    setSedeIdSeleccionada(perfil.sede_id || "general");
-    setSesionIniciada(true);
-    await sincronizarDatosApp();
+    setUsuarioId(session.user.id);
+    setPerfilesDisponibles(perfiles);
+    setSesionAuthSinPerfil(false);
+    setPerfilActivo(null);
+    setOrganizacionId(null);
+    setActorIntegranteId(null);
+    setSesionIniciada(false);
   };
 
   useEffect(() => {
@@ -424,13 +428,17 @@ export default function App() {
 
   const cargarServiciosSupabase = async () => {
     if (!sesionIniciada) return;
-    const { data, error } = await supabase.from("servicios").select("*").eq("sede_id", sedeIdSeleccionada);
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_servicios_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los servicios: ${error.message}`);
       return;
     }
     if (data) {
-      setServicios(data.map((s) => ({
+      setServicios(data.filter((s) => String(s.sede_id || "general").toLowerCase() === String(sedeIdSeleccionada).toLowerCase()).map((s) => ({
         id: s.id,
         fecha: s.fecha,
         titulo: s.titulo,
@@ -451,9 +459,11 @@ export default function App() {
   // a su sede y permite al administrador global consultar todas las sedes.
   const cargarServiciosChatSupabase = async () => {
     if (!sesionIniciada) return;
-    const { data, error } = await supabase
-      .from("servicios")
-      .select("id, fecha, titulo, sede_id, voces, instrumentos");
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_servicios_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los chats: ${error.message}`);
       return;
@@ -470,12 +480,12 @@ export default function App() {
 
   useEffect(() => {
     if (sesionIniciada) cargarServiciosSupabase();
-  }, [sedeIdSeleccionada, sesionIniciada]);
+  }, [sedeIdSeleccionada, sesionIniciada, organizacionId, actorIntegranteId]);
 
   useEffect(() => {
     if (sesionIniciada) cargarServiciosChatSupabase();
     else setServiciosChatFuente([]);
-  }, [sesionIniciada]);
+  }, [sesionIniciada, organizacionId, actorIntegranteId]);
 
   const [modalProgramarVisible, setModalProgramarVisible] = useState(false);
   const [modalPostularVisible, setModalPostularVisible] = useState(false);
@@ -1014,13 +1024,17 @@ export default function App() {
 
   const cargarRepertorioSupabase = async () => {
     if (!sesionIniciada) return;
-    const { data, error } = await supabase.from("repertorio").select("*").eq("sede_id", sedeIdSeleccionada);
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_repertorio_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudo cargar el repertorio: ${error.message}`);
       return;
     }
     if (data) {
-      setRepertorio(data.map((c) => ({
+      setRepertorio(data.filter((c) => String(c.sede_id || "general").toLowerCase() === String(sedeIdSeleccionada).toLowerCase()).map((c) => ({
         id: c.id,
         titulo: c.titulo,
         artista: c.artista || "Sin artista",
@@ -1038,7 +1052,7 @@ export default function App() {
 
   useEffect(() => {
     if (sesionIniciada) cargarRepertorioSupabase();
-  }, [sedeIdSeleccionada, sesionIniciada]);
+  }, [sedeIdSeleccionada, sesionIniciada, organizacionId, actorIntegranteId]);
 
   const [cancionSeleccionadaDetalle, setCancionSeleccionadaDetalle] = useState(null);
 
@@ -1070,11 +1084,12 @@ export default function App() {
       setMensajesChat([]);
       return;
     }
-    const { data, error } = await supabase
-      .from("mensajes")
-      .select("*")
-      .eq("servicio_id", idServicioChatActivo)
-      .order("created_at", { ascending: true });
+    if (!organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_mensajes_servicio_v2", {
+      p_organizacion_id: organizacionId,
+      p_servicio_id: idServicioChatActivo,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       setErrorDatos(`No se pudieron cargar los mensajes: ${error.message}`);
       return;
@@ -1084,7 +1099,32 @@ export default function App() {
 
   useEffect(() => {
     if (sesionIniciada && pestana === "chat") cargarMensajesSupabase();
-  }, [idServicioChatActivo, sesionIniciada, pestana]);
+  }, [idServicioChatActivo, sesionIniciada, pestana, organizacionId, actorIntegranteId]);
+
+  const aceptarInvitacion = async () => {
+    const token = tokenInvitacionInput.trim();
+    if (!/^[0-9a-fA-F]{64}$/.test(token)) {
+      setErrorAuth("El token de invitación debe tener 64 caracteres hexadecimales.");
+      return;
+    }
+    setCargandoAuth(true);
+    setErrorAuth("");
+    try {
+      const { error: errorAceptacion } = await supabase.rpc("soundteam_aceptar_invitacion_v2", { p_token: token });
+      if (errorAceptacion) throw errorAceptacion;
+      const { data: perfiles, error: errorPerfiles } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
+      if (errorPerfiles) throw errorPerfiles;
+      if (!Array.isArray(perfiles) || perfiles.length === 0) throw new Error("La invitación fue aceptada, pero no se encontró el perfil activo.");
+      setPerfilesDisponibles(perfiles);
+      setSesionAuthSinPerfil(false);
+      setTokenInvitacionInput("");
+      setMensajeAuth("Invitación aceptada. Selecciona la organización y el perfil para continuar.");
+    } catch (error) {
+      setErrorAuth(`No se pudo aceptar la invitación: ${error.message}`);
+    } finally {
+      setCargandoAuth(false);
+    }
+  };
 
   const handleLogin = async () => {
     const email = emailInput.trim().toLowerCase();
@@ -1104,6 +1144,43 @@ export default function App() {
       if (error) setErrorAuth(`No se pudo iniciar sesión: ${error.message}`);
     } catch (error) {
       setErrorAuth(`Error inesperado al iniciar sesión: ${error.message}`);
+    } finally {
+      setCargandoAuth(false);
+    }
+  };
+
+  const handleRegistro = async () => {
+    const email = emailInput.trim().toLowerCase();
+    if (!email || !passwordInput) {
+      setErrorAuth("Ingresa el correo y la contraseña para crear tu cuenta.");
+      return;
+    }
+    if (passwordInput.length < 12 || passwordInput.length > 128 ||
+        !/[a-z]/.test(passwordInput) || !/[A-Z]/.test(passwordInput) ||
+        !/[0-9]/.test(passwordInput) || !/[^A-Za-z0-9]/.test(passwordInput)) {
+      setErrorAuth("Usa una contraseña de 12 a 128 caracteres con mayúsculas, minúsculas, números y símbolos.");
+      return;
+    }
+    setCargandoAuth(true);
+    setErrorAuth("");
+    setMensajeAuth("");
+    try {
+      const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: passwordInput,
+        options: { emailRedirectTo: redirectTo },
+      });
+      if (error) throw error;
+      if (data?.session) {
+        await verificarSesionActiva(data.session);
+      } else {
+        setModoRegistro(false);
+        setPasswordInput("");
+        setMensajeAuth("Cuenta creada. Confirma tu correo desde el mensaje que te enviamos. Después inicia sesión y pega el token de invitación.");
+      }
+    } catch (error) {
+      setErrorAuth(`No se pudo crear la cuenta: ${error.message}`);
     } finally {
       setCargandoAuth(false);
     }
@@ -1199,6 +1276,7 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    if (canalProyeccionRef.current) { try { await cerrarProyeccion(); } catch (_) {} }
     const { error } = await supabase.auth.signOut();
     if (error) {
       setErrorAuth(`No se pudo cerrar la sesión: ${error.message}`);
@@ -1207,6 +1285,21 @@ export default function App() {
     setSesionIniciada(false);
     setUsuario("");
     setUsuarioId(null);
+    setPerfilActivo(null);
+    setOrganizacionId(null);
+    setActorIntegranteId(null);
+    setPerfilesDisponibles([]);
+    setSesionAuthSinPerfil(false);
+    setTokenInvitacionInput("");
+    setModoRegistro(false);
+    setIntegrantes([]);
+    setServicios([]);
+    setServiciosChatFuente([]);
+    setRepertorio([]);
+    setMensajesChat([]);
+    setIdServicioChatActivo(null);
+    setFotoPerfil(null);
+    setFotoPerfilRuta(null);
     setEmailInput("");
     setPasswordInput("");
     setRolUsuario("miembro");
@@ -1227,7 +1320,17 @@ export default function App() {
       if (avatarError) { setGuardandoPerfil(false); alert(`No se pudo preparar la foto privada: ${avatarError.message}`); return false; }
       fotoVisible = avatarFirmado?.signedUrl || null;
     }
-    const { error } = await supabase.rpc("soundteam_actualizar_perfil", { p_nombre: nombreLimpio, p_avatar_url: nuevaFoto || null });
+    if (!organizacionId || !actorIntegranteId) {
+      setGuardandoPerfil(false);
+      alert("No hay una organización y perfil activos.");
+      return false;
+    }
+    const { error } = await supabase.rpc("soundteam_actualizar_perfil_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_nombre: nombreLimpio,
+      p_avatar_url: nuevaFoto || null,
+    });
     setGuardandoPerfil(false);
     if (error) { alert(`No se pudo guardar tu perfil: ${error.message}`); return false; }
     setUsuario(nombreLimpio);
@@ -1247,7 +1350,8 @@ export default function App() {
     try {
       setGuardandoPerfil(true);
       const extension = (asset.fileName || asset.uri.split(".").pop() || "jpg").split(".").pop().toLowerCase();
-      const ruta = `${usuarioId}/avatar-${Date.now()}.${extension}`;
+      if (!organizacionId || !actorIntegranteId) throw new Error("No hay un perfil activo para guardar la foto.");
+      const ruta = `${usuarioId}/${organizacionId}/${actorIntegranteId}/avatar-${Date.now()}.${extension}`;
       const respuesta = await fetch(asset.uri);
       const archivo = await respuesta.blob();
       const { error: uploadError } = await supabase.storage.from("avatars").upload(ruta, archivo, { upsert: true, contentType: asset.mimeType || "image/jpeg" });
@@ -1264,30 +1368,166 @@ export default function App() {
     await guardarPerfilPersonal(nombrePerfilInput, null);
   };
 
+  const activarPerfilSeleccionado = async (perfil) => {
+    if (!perfil?.organizacion_id || !perfil?.integrante_id) return;
+    setErrorAuth("");
+    setPerfilActivo(perfil);
+    setOrganizacionId(perfil.organizacion_id);
+    setActorIntegranteId(perfil.integrante_id);
+    setUsuario(perfil.perfil_nombre || "Integrante");
+    setNombrePerfilInput(perfil.perfil_nombre || "");
+    setRolUsuario(String(perfil.rol_organizacion || "miembro").toLowerCase());
+    setRolesMusicalesUsuario(Array.isArray(perfil.roles_musicales) ? perfil.roles_musicales : []);
+    setSedeIdSeleccionada(perfil.sede_id || "general");
+    setFotoPerfil(null);
+    setFotoPerfilRuta(null);
+    const { data: rutaAvatar, error: errorAvatar } = await supabase.rpc("soundteam_obtener_avatar_perfil_v2", {
+      p_organizacion_id: perfil.organizacion_id,
+      p_actor_integrante_id: perfil.integrante_id,
+    });
+    if (!errorAvatar && rutaAvatar) {
+      setFotoPerfilRuta(rutaAvatar);
+      const { data: avatarFirmado } = await supabase.storage.from("avatars").createSignedUrl(rutaAvatar, 3600);
+      setFotoPerfil(avatarFirmado?.signedUrl || null);
+    }
+    setSesionIniciada(true);
+    setPerfilesDisponibles([]);
+    setIntegrantes([]);
+    setServicios([]);
+    setServiciosChatFuente([]);
+    setRepertorio([]);
+    setMensajesChat([]);
+    setIdServicioChatActivo(null);
+    await sincronizarDatosApp();
+  };
+
+  const volverASeleccionPerfiles = async () => {
+    if (canalProyeccionRef.current) await cerrarProyeccion();
+    const { data, error } = await supabase.rpc("soundteam_listar_mis_perfiles_v2");
+    if (error) {
+      alert(`No se pudieron consultar tus perfiles: ${error.message}`);
+      return;
+    }
+    setSesionIniciada(false);
+    setPerfilesDisponibles(data || []);
+    setSesionAuthSinPerfil(!Array.isArray(data) || data.length === 0);
+    setMensajeAuth(!Array.isArray(data) || data.length === 0
+      ? "Tu cuenta no tiene perfiles activos. Si recibiste una invitación, pega aquí el token para vincularte."
+      : "");
+    setPerfilActivo(null);
+    setOrganizacionId(null);
+    setActorIntegranteId(null);
+    setIntegrantes([]);
+    setServicios([]);
+    setServiciosChatFuente([]);
+    setRepertorio([]);
+    setMensajesChat([]);
+    setIdServicioChatActivo(null);
+  };
+
   const recargarDatosApp = async () => {
     setErrorDatos("");
-    await verificarSesionActiva();
     await Promise.all([
+      sincronizarDatosApp(),
       cargarServiciosSupabase(),
+      cargarServiciosChatSupabase(),
       cargarRepertorioSupabase(),
       cargarMensajesSupabase(),
     ]);
   };
 
-  const esAdmin = emailUsuario === "johnbocal31@gmail.com";
-  const esAdminOLider = esAdmin || rolUsuario === "lider";
+  const esAdmin = rolUsuario === "propietario" || rolUsuario === "admin";
+  const esAdminOLider = esAdmin || rolUsuario === "admin_sede" || rolUsuario === "lider";
+
+  const generarInvitacionIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id || !integrante?.email) {
+      alert("El perfil debe tener un correo válido antes de generar la invitación.");
+      return;
+    }
+    const { data, error } = await supabase.rpc("soundteam_crear_invitacion_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_integrante_id: integrante.id,
+      p_email: integrante.email,
+    });
+    if (error) {
+      alert(`No se pudo generar la invitación: ${error.message}`);
+      return;
+    }
+    const token = Array.isArray(data) ? data[0]?.token : null;
+    if (!token) {
+      alert("El servidor no devolvió el token de invitación.");
+      return;
+    }
+    alert(`Invitación para ${integrante.nombre}. Compártela directamente con esa persona; vence en 72 horas:\n\n${token}\n\nDebe crear o usar una cuenta Auth con este mismo correo y aceptar el token en SoundTeam.`);
+  };
+
+  const revocarInvitacionIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id) return;
+    if (!confirm(`¿Revocar la invitación pendiente de ${integrante.nombre}?`)) return;
+    const { data, error } = await supabase.rpc("soundteam_revocar_invitacion_perfil_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_integrante_id: integrante.id,
+    });
+    if (error) {
+      alert(`No se pudo revocar la invitación: ${error.message}`);
+      return;
+    }
+    alert(data ? "Invitación revocada." : "Este perfil no tiene una invitación pendiente.");
+  };
+
+  const archivarServicio = async (servicio) => {
+    if (!organizacionId || !actorIntegranteId || !servicio?.id) return;
+    if (!confirm(`¿Archivar "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Se conservarán el setlist, las asignaciones y el historial.`)) return;
+    const { error } = await supabase.rpc("soundteam_archivar_servicio_v2", {
+      p_servicio_id: servicio.id,
+      p_actor_integrante_id: actorIntegranteId,
+    });
+    if (error) {
+      alert(`No se pudo archivar el servicio: ${error.message}`);
+      return;
+    }
+    if (String(idServicioChatActivo) === String(servicio.id)) {
+      setIdServicioChatActivo(null);
+      setMensajesChat([]);
+    }
+    await Promise.all([cargarServiciosSupabase(), cargarServiciosChatSupabase()]);
+    alert("Servicio archivado. Su historial se conservó.");
+  };
+
+  const suspenderIntegrante = async (integrante) => {
+    if (!organizacionId || !actorIntegranteId || !integrante?.id) return;
+    if (!confirm(`¿Suspender a ${integrante.nombre} en esta organización? Se conservarán sus asignaciones e historial, pero perderá el acceso a este espacio.`)) return;
+    const { error } = await supabase.rpc("soundteam_suspender_integrante_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_objetivo_integrante_id: integrante.id,
+    });
+    if (error) {
+      alert(`No se pudo suspender el integrante: ${error.message}`);
+      return;
+    }
+    await sincronizarDatosApp();
+    alert("Integrante suspendido. Su historial y asignaciones se conservaron.");
+  };
 
   const generarClaveTemporal = async (integrante) => {
     if (!esAdminOLider) return;
-    if (!integrante?.userId) {
-      alert("Este integrante todavía no ha vinculado su cuenta de acceso. Primero debe completar su registro con el correo asignado.");
+    if (integrante?.tieneCuenta !== true) {
+      alert("Este integrante todavía no ha aceptado su invitación y vinculado su cuenta.");
       return;
     }
     if (!confirm(`¿Generar una nueva contraseña temporal para ${integrante.nombre}? La contraseña actual dejará de funcionar.`)) return;
     setGenerandoClaveTemporalId(integrante.id);
     try {
       const { data, error } = await supabase.functions.invoke("soundteam-password-admin", {
-        body: { action: "reset", memberId: integrante.id }
+        body: {
+          action: "reset",
+          memberId: integrante.id,
+          organizationId: organizacionId,
+          actorProfileId: actorIntegranteId,
+        }
       });
       if (error) throw error;
       if (!data?.temporaryPassword) throw new Error("El servidor no devolvió la contraseña temporal.");
@@ -1356,8 +1596,8 @@ export default function App() {
       String(serv.sedeId || "") === String(sedeIdSeleccionada || "") &&
       (esVozPrincipalDeServicio(serv) || tieneInstrumentoAsignado));
   const tienePermisoMusicalEditando = esVozPrincipalEditando || esInstrumentistaEditando;
-  const puedeAgregarCancion = esAdminOLider || tieneInstrumentoAsignado;
-  const puedeGestionarRepertorio = esAdminOLider;
+  const puedeGestionarRepertorio = esAdmin || rolUsuario === "lider";
+  const puedeAgregarCancion = puedeGestionarRepertorio || tieneInstrumentoAsignado;
 
   const importarCancionesCongregacionales = async () => {
     if (!puedeGestionarRepertorio || importandoCancionesCongregacionales) return;
@@ -1368,49 +1608,25 @@ export default function App() {
 
     setImportandoCancionesCongregacionales(true);
     try {
-      const { data: existentes, error: errorConsulta } = await supabase
-        .from("repertorio")
-        .select("titulo")
-        .eq("sede_id", sedeIdSeleccionada);
-
-      if (errorConsulta) {
-        alert(`No se pudo comprobar el repertorio actual: ${errorConsulta.message}`);
-        return;
-      }
-
-      const normalizarTitulo = valor => String(valor || "")
-        .normalize("NFD")
-        .replace(/[\\u0300-\\u036f]/g, "")
-        .trim()
-        .toLowerCase();
-
-      const titulosExistentes = new Set((existentes || []).map(c => normalizarTitulo(c.titulo)));
-      const pendientes = CANCIONES_CONGREGACIONALES_INICIALES
-        .filter(c => !titulosExistentes.has(normalizarTitulo(c.titulo)))
-        .map(c => ({
-          ...c,
-          etiquetas: ["Congregacional", "Tono y BPM sugeridos"],
-          letra: "",
-          sede_id: sedeIdSeleccionada,
-        }));
-
-      if (pendientes.length === 0) {
-        alert("Estas 30 canciones ya están registradas en esta sede. No se hicieron cambios.");
-        return;
-      }
-
-      const { data: insertadas, error: errorInsercion } = await supabase
-        .from("repertorio")
-        .insert(pendientes)
-        .select("id");
-
-      if (errorInsercion) {
-        alert(`No se pudo completar la importación: ${errorInsercion.message}`);
-        return;
-      }
-
+      if (!organizacionId || !actorIntegranteId) throw new Error("No hay una organización y perfil activos.");
+      const pendientes = CANCIONES_CONGREGACIONALES_INICIALES.map(c => ({
+        titulo: c.titulo,
+        artista: c.artista || "Sin artista",
+        tono: c.tono || "C",
+        bpm: String(c.bpm || "120"),
+        compas: c.compas || "4/4",
+        tipo_set: c.tipo_set || c.tipoSet || "lenta",
+        etiquetas: ["Congregacional", "Tono y BPM sugeridos"],
+        letra: "",
+      }));
+      const { data: insertadas, error: errorInsercion } = await supabase.rpc("soundteam_importar_repertorio_v2", {
+        p_organizacion_id: organizacionId,
+        p_actor_integrante_id: actorIntegranteId,
+        p_canciones: pendientes,
+      });
+      if (errorInsercion) throw errorInsercion;
       await cargarRepertorioSupabase();
-      alert(`Importación completada. Se agregaron ${insertadas?.length || 0} canciones nuevas. Se omitieron ${30 - pendientes.length} que ya estaban registradas. Revisa y ajusta los tonos y BPM según la versión que usa tu congregación.`);
+      alert(`Importación completada. Se agregaron ${Number(insertadas || 0)} canciones nuevas. Los duplicados fueron omitidos por el servidor. Revisa y ajusta tonos y BPM según la versión de tu congregación.`);
     } catch (error) {
       alert(`Ocurrió un error durante la importación: ${error.message}`);
     } finally {
@@ -1421,26 +1637,27 @@ export default function App() {
 
   const enviarOActualizarMensajeChat = async () => {
     if (idServicioChatActivo === null || !nuevoMensajeTexto.trim()) return;
-    const horaActual = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (!organizacionId || !actorIntegranteId) {
+      alert("Selecciona un perfil activo antes de usar el chat.");
+      return;
+    }
     if (idMensajeEditando !== null) {
-      const { error } = await supabase.from("mensajes")
-        .update({ texto: nuevoMensajeTexto.trim(), editado: true })
-        .eq("id", Number(idMensajeEditando))
-        .eq("servicio_id", idServicioChatActivo);
+      const { error } = await supabase.rpc("soundteam_editar_mensaje_servicio_v2", {
+        p_organizacion_id: organizacionId,
+        p_servicio_id: idServicioChatActivo,
+        p_actor_integrante_id: actorIntegranteId,
+        p_mensaje_id: Number(idMensajeEditando),
+        p_texto: nuevoMensajeTexto.trim(),
+      });
       if (error) { alert(`No se pudo corregir el mensaje: ${error.message}`); return; }
       setIdMensajeEditando(null);
     } else {
-      const mensaje = {
-        autor: usuario,
-        texto: nuevoMensajeTexto.trim(),
-        hora: horaActual,
-        canal: "servicio",
-        servicio_id: idServicioChatActivo,
-        sede: sedeIdSeleccionada,
-        editado: false,
-        user_id: usuarioId,
-      };
-      const { error } = await supabase.from("mensajes").insert([mensaje]);
+      const { error } = await supabase.rpc("soundteam_enviar_mensaje_servicio_v2", {
+        p_organizacion_id: organizacionId,
+        p_servicio_id: idServicioChatActivo,
+        p_actor_integrante_id: actorIntegranteId,
+        p_texto: nuevoMensajeTexto.trim(),
+      });
       if (error) { alert(`No se pudo enviar el mensaje: ${error.message}`); return; }
     }
     setNuevoMensajeTexto("");
@@ -1458,13 +1675,17 @@ export default function App() {
       return;
     }
     if (!confirm(`¿Borrar todos los mensajes del chat de "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Esta acción no se puede deshacer.`)) return;
-    const { error } = await supabase.from("mensajes").delete().eq("servicio_id", idServicioChatActivo);
+    const { data, error } = await supabase.rpc("soundteam_limpiar_chat_servicio_v2", {
+      p_organizacion_id: organizacionId,
+      p_servicio_id: idServicioChatActivo,
+      p_actor_integrante_id: actorIntegranteId,
+    });
     if (error) {
       alert(`No se pudo limpiar el chat: ${error.message}`);
       return;
     }
     setMensajesChat([]);
-    alert("Historial de este servicio limpiado.");
+    alert(`Historial limpiado. Mensajes retirados: ${Number(data || 0)}.`);
   };
 
 
@@ -1490,19 +1711,29 @@ export default function App() {
       sede_id: sedeIdSeleccionada,
     };
 
-    const resultado = modoEdicionCancion && idCancionEditando !== null
-      ? await supabase.from("repertorio").update(cancion).eq("id", idCancionEditando).eq("sede_id", sedeIdSeleccionada).select("id")
-      : await supabase.from("repertorio").insert([cancion]).select("id");
-
-    if (resultado.error) {
-      alert(`No se pudo guardar la canción: ${resultado.error.message}`);
+    if (!organizacionId || !actorIntegranteId) {
+      alert("No hay una organización y perfil activos.");
       return;
     }
-
-    if (!resultado.data || resultado.data.length === 0) {
-      alert(modoEdicionCancion
-        ? `No se actualizó ninguna canción. ID: ${idCancionEditando}. Revisa los permisos de actualización (RLS) en Supabase.`
-        : "No se confirmó el registro de la canción.");
+    const { data: idGuardado, error: errorGuardado } = await supabase.rpc("soundteam_guardar_cancion_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_repertorio_id: modoEdicionCancion && idCancionEditando !== null ? idCancionEditando : null,
+      p_titulo: cancion.titulo,
+      p_artista: cancion.artista,
+      p_tono: cancion.tono,
+      p_bpm: cancion.bpm,
+      p_etiquetas: cancion.etiquetas,
+      p_letra: cancion.letra,
+      p_tipo_set: cancion.tipo_set,
+      p_compas: cancion.compas,
+    });
+    if (errorGuardado) {
+      alert(`No se pudo guardar la canción: ${errorGuardado.message}`);
+      return;
+    }
+    if (!idGuardado) {
+      alert("El servidor no confirmó el guardado de la canción.");
       return;
     }
 
@@ -1530,9 +1761,15 @@ export default function App() {
     }
     if (!confirm("¿Deseas eliminar esta canción del repertorio?")) return;
 
-    const { error } = await supabase.from("repertorio")
-      .delete().eq("id", id).eq("sede_id", sedeIdSeleccionada);
-
+    if (!organizacionId || !actorIntegranteId) {
+      alert("No hay una organización y perfil activos.");
+      return;
+    }
+    const { error } = await supabase.rpc("soundteam_eliminar_cancion_v2", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_repertorio_id: id,
+    });
     if (error) {
       alert(`No se pudo eliminar la canción: ${error.message}`);
       return;
@@ -1632,8 +1869,10 @@ export default function App() {
     const nVoces = { principal: nuevaVozP, coros: nuevosCoros.length > 0 ? nuevosCoros.join(", ") : "Sin asignar" };
     const nInst = { piano: nuevoPiano, guitarra: nuevaGuitarra, bajo: nuevoBajo, bateria: nuevaBateria };
 
-    const { error } = await supabase.rpc("postularse_servicio", {
+    if (!actorIntegranteId) { alert("No hay un perfil activo."); return; }
+    const { error } = await supabase.rpc("soundteam_postularse_servicio_v2", {
       p_servicio_id: idServicioPostulando,
+      p_integrante_id: actorIntegranteId,
       p_rol: rol,
     });
     if (error) {
@@ -1654,10 +1893,20 @@ export default function App() {
 
     if (!confirm(`¿Retirar a ${integrante} de este puesto?`)) return;
 
-    const { error } = await supabase.rpc("retirar_postulacion_servicio", {
+    const servicio = servicios.find(s => String(s.id) === String(servicioId));
+    const candidatos = integrantes.filter(m =>
+      String(m.sedeId || "") === String(servicio?.sedeId || "") &&
+      String(m.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase()
+    );
+    if (!actorIntegranteId || candidatos.length !== 1) {
+      alert("No se pudo identificar de forma única el perfil asignado. Actualiza el equipo y vuelve a intentarlo.");
+      return;
+    }
+    const { error } = await supabase.rpc("soundteam_retirar_asignacion_servicio_v2", {
       p_servicio_id: servicioId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_objetivo_integrante_id: candidatos[0].id,
       p_rol: rol,
-      p_integrante: integrante,
     });
 
     if (error) {
@@ -1822,8 +2071,44 @@ export default function App() {
       <View style={[styles.loginContainer, { backgroundColor: t.bg }]}>
         <View style={[styles.loginCard, { backgroundColor: t.cardBg, borderColor: t.border }]}>
           <Text style={[styles.loginTitle, { color: t.textMain }]}>SoundTeam</Text>
-          <Text style={[styles.loginSubtitle, { color: t.textSub }]}>Inicio de Sesión</Text>
-          
+          <Text style={[styles.loginSubtitle, { color: t.textSub }]}>{perfilesDisponibles.length ? "Selecciona tu organización y perfil" : "Inicio de Sesión"}</Text>
+          {perfilesDisponibles.length > 0 ? (
+            <View style={{ marginTop: 16, gap: 10 }}>
+              <Text style={{ color: t.textSub, fontSize: 12, lineHeight: 18 }}>Tu cuenta tiene {perfilesDisponibles.length} perfil(es) activo(s). Elige con cuál vas a trabajar.</Text>
+              {perfilesDisponibles.map((perfil) => (
+                <TouchableOpacity key={`${perfil.organizacion_id}-${perfil.integrante_id}`} onPress={() => activarPerfilSeleccionado(perfil)} style={{ backgroundColor: t.bg, borderColor: t.primary, borderWidth: 1, borderRadius: 12, padding: 14 }}>
+                  <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "800" }}>{perfil.organizacion_nombre}</Text>
+                  <Text style={{ color: t.textSub, fontSize: 12, marginTop: 5 }}>{perfil.perfil_nombre} · {perfil.sede_id} · {String(perfil.rol_organizacion || "miembro").replace("_", " ")}</Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity onPress={handleLogout} style={{ padding: 10, alignItems: "center" }}>
+                <Text style={{ color: t.textSub, fontSize: 12, fontWeight: "700" }}>Cerrar sesión</Text>
+              </TouchableOpacity>
+            </View>
+          ) : sesionAuthSinPerfil ? (
+            <View style={{ marginTop: 16 }}>
+              <Text style={{ color: t.textSub, fontSize: 12, lineHeight: 18, marginBottom: 12 }}>Iniciaste sesión correctamente. Para vincular tu cuenta, pega aquí el token de invitación. Debes usar el mismo correo al que fue creada.</Text>
+              <Text style={[styles.inputLabel, { color: t.textMain }]}>Token de invitación</Text>
+              <TextInput
+                style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain }]}
+                placeholder="Pega el token de 64 caracteres"
+                placeholderTextColor={t.textSub}
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={tokenInvitacionInput}
+                onChangeText={setTokenInvitacionInput}
+              />
+              <TouchableOpacity style={[styles.loginButton, { backgroundColor: t.primary, marginTop: 8 }]} onPress={aceptarInvitacion} disabled={cargandoAuth}>
+                <Text style={styles.loginButtonText}>{cargandoAuth ? "Validando invitación..." : "Aceptar invitación"}</Text>
+              </TouchableOpacity>
+              {!!mensajeAuth && <Text style={{ color: "#16A34A", fontSize: 12, marginTop: 8 }}>{mensajeAuth}</Text>}
+              {!!errorAuth && <Text accessibilityRole="alert" style={{ color: "#EF4444", fontSize: 12, marginTop: 8 }}>{errorAuth}</Text>}
+              <TouchableOpacity onPress={handleLogout} style={{ padding: 10, alignItems: "center" }}>
+                <Text style={{ color: t.textSub, fontSize: 12, fontWeight: "700" }}>Cerrar sesión</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+          <>
           <Text style={[styles.inputLabel, { color: t.textMain }]}>📧 Usuario / Correo</Text>
           <TextInput
             style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain }]}
@@ -1850,21 +2135,24 @@ export default function App() {
 
 {!modoRecuperacionPassword && (
           <View style={{ marginTop: 6 }}>
-            <TouchableOpacity
+            {!modoRegistro && <TouchableOpacity
               onPress={handleRecuperarPassword}
               disabled={cargandoAuth}
               style={{ alignSelf: "flex-end", paddingVertical: 8 }}
             >
               <Text style={{ color: t.primary, fontSize: 13, fontWeight: "bold" }}>¿Olvidaste tu contraseña?</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.loginButton, { backgroundColor: t.primary, marginBottom: 10 }]} 
-              onPress={handleLogin}
+            </TouchableOpacity>}
+            <TouchableOpacity
+              style={[styles.loginButton, { backgroundColor: t.primary, marginBottom: 10 }]}
+              onPress={modoRegistro ? handleRegistro : handleLogin}
               disabled={cargandoAuth}
             >
-              <Text style={styles.loginButtonText}>{cargandoAuth ? "Verificando..." : "Iniciar sesión"}</Text>
+              <Text style={styles.loginButtonText}>{cargandoAuth ? "Procesando..." : modoRegistro ? "Crear cuenta" : "Iniciar sesión"}</Text>
             </TouchableOpacity>
-            <TouchableOpacity
+            <TouchableOpacity onPress={() => { setModoRegistro(v => !v); setErrorAuth(""); setMensajeAuth(""); }} style={{ paddingVertical: 9, alignItems: "center" }}>
+              <Text style={{ color: t.primary, fontSize: 12, fontWeight: "800" }}>{modoRegistro ? "Ya tengo una cuenta · Iniciar sesión" : "¿Primera vez? · Crear cuenta"}</Text>
+            </TouchableOpacity>
+            {!modoRegistro && <TouchableOpacity
               style={[styles.loginButton, { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#D1D5DB", marginTop: 4 }]}
               onPress={handleGoogleLogin}
               disabled={cargandoAuth}
@@ -1872,7 +2160,7 @@ export default function App() {
               <Text style={{ color: "#202124", fontSize: 14, fontWeight: "bold", textAlign: "center" }}>
                 G  Iniciar sesión con Google
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
 
             {!!mensajeAuth && (
               <Text style={{ color: "#16A34A", fontSize: 12, marginTop: 8 }}>{mensajeAuth}</Text>
@@ -1915,6 +2203,8 @@ export default function App() {
                 <Text style={styles.loginButtonText}>{cargandoAuth ? "Actualizando..." : "Guardar nueva contraseña"}</Text>
               </TouchableOpacity>
             </View>
+          )}
+          </>
           )}
 
         </View>
@@ -2289,6 +2579,9 @@ export default function App() {
                 </Text>
               </View>
               <View style={styles.headerActions}>
+                <TouchableOpacity style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={volverASeleccionPerfiles}>
+                  <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>Cambiar perfil</Text>
+                </TouchableOpacity>
                 <TouchableOpacity style={{ backgroundColor: t.primary, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={recargarDatosApp}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 12 }}>↻ Refrescar</Text>
                 </TouchableOpacity>
@@ -2440,7 +2733,7 @@ export default function App() {
                           <View style={{ backgroundColor: t.bg, borderRadius: 13, borderWidth: 1, borderColor: t.border, padding: 10, minHeight: 260, maxHeight: 430, marginBottom: 11 }}>
                             <ScrollView>
                               {mensajesChat.length === 0 ? <Text style={{ color: t.textSub, textAlign: "center", marginTop: 24, fontSize: 12 }}>Aún no hay mensajes. Inicia la conversación del servicio.</Text> : mensajesChat.map((m, i) => {
-                                const esMio = m.user_id === usuarioId;
+                                const esMio = m.es_mio === true;
                                 return <View key={m.id || i} style={{ marginBottom: 9, padding: 11, borderRadius: 11, backgroundColor: esMio ? t.primary + "18" : t.cardBg, borderWidth: 1, borderColor: t.border }}>
                                   <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
                                     <Text style={{ color: t.primary, fontWeight: "800", fontSize: 11, flex: 1 }}>{m.autor}{m.editado ? " · editado" : ""}</Text>
@@ -2787,44 +3080,54 @@ export default function App() {
                                 cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3),
                                 orden_bloques_setlist: ordenBloquesEditando,
                               };
+                              if (!organizacionId || !actorIntegranteId) {
+                                alert("No hay una organización y perfil activos.");
+                                return;
+                              }
                               if (idServicioEditando !== null) {
-                                if (tienePermisoMusicalEditando) {
-                                  const { error } = await supabase.rpc("soundteam_actualizar_servicio_asignado", {
-                                    p_servicio_id: Number(idServicioEditando),
-                                    p_observaciones: observaciones,
-                                    p_setlist: setlistActivo
-                                  });
-                                  if (error) { alert(`No se pudo actualizar el servicio: ${error.message}`); return; }
-                                } else {
-                                  if (!esAdminOLider) {
-                                    alert("No tienes permiso para modificar este servicio.");
-                                    return;
-                                  }
-                                  const { error } = await supabase.from("servicios").update({
-                                    titulo: nombreEvento.trim(),
-                                    observaciones,
-                                    setlist: setlistActivo,
-                                    cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3)
-                                  }).eq("id", idServicioEditando);
-                                  if (error) { alert(`No se pudo actualizar el servicio: ${error.message}`); return; }
+                                if (!tienePermisoMusicalEditando && !esAdminOLider) {
+                                  alert("No tienes permiso para modificar este servicio.");
+                                  return;
                                 }
+                                if (esAdminOLider) {
+                                  const { error: errorDatosServicio } = await supabase.rpc("soundteam_actualizar_datos_servicio_v2", {
+                                    p_servicio_id: Number(idServicioEditando),
+                                    p_actor_integrante_id: actorIntegranteId,
+                                    p_titulo: nombreEvento.trim(),
+                                    p_cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3),
+                                  });
+                                  if (errorDatosServicio) { alert(`No se pudo actualizar el servicio: ${errorDatosServicio.message}`); return; }
+                                }
+                                const { error: errorSetlist } = await supabase.rpc("soundteam_actualizar_setlist_servicio_v2", {
+                                  p_servicio_id: Number(idServicioEditando),
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_observaciones: observaciones,
+                                  p_setlist: setlistActivo,
+                                });
+                                if (errorSetlist) { alert(`No se pudo actualizar el setlist: ${errorSetlist.message}`); return; }
+                                const { error: errorOrden } = await supabase.rpc("soundteam_actualizar_orden_bloques_servicio_v2", {
+                                  p_servicio_id: Number(idServicioEditando),
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_orden: ordenBloquesEditando,
+                                });
+                                if (errorOrden) { alert(`El setlist se guardó, pero no se pudo guardar el orden: ${errorOrden.message}`); return; }
                               } else {
                                 if (!esAdminOLider) {
                                   alert("No tienes permiso para crear servicios.");
                                   return;
                                 }
-                                const { error } = await supabase.from("servicios").insert([{ ...nuevoServicioObj, paleta_seleccionada: null }]);
-                                if (error) { alert(`No se pudo crear el servicio: ${error.message}`); return; }
-                              }
-                              if (idServicioEditando !== null) {
-                                const { error: errorOrden } = await supabase.rpc("soundteam_actualizar_orden_bloques", {
-                                  p_servicio_id: Number(idServicioEditando),
-                                  p_orden: ordenBloquesEditando
+                                const { error: errorCrear } = await supabase.rpc("soundteam_crear_servicio_v2", {
+                                  p_organizacion_id: organizacionId,
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_sede_clave: sedeIdSeleccionada,
+                                  p_fecha: fechaActualClave,
+                                  p_titulo: nombreEvento.trim(),
+                                  p_observaciones: observaciones,
+                                  p_setlist: setlistActivo,
+                                  p_cupos_coros: Math.max(1, parseInt(cuposCorosEditando, 10) || 3),
+                                  p_orden_bloques: ordenBloquesEditando,
                                 });
-                                if (errorOrden) {
-                                  alert(`El servicio se guardó, pero no se pudo guardar el orden de bloques: ${errorOrden.message}`);
-                                  return;
-                                }
+                                if (errorCrear) { alert(`No se pudo crear el servicio: ${errorCrear.message}`); return; }
                               }
                               await cargarServiciosSupabase();
                               setModalProgramarVisible(false);
@@ -2896,14 +3199,10 @@ export default function App() {
                               </TouchableOpacity>
                               {esAdminOLider && (
                                 <TouchableOpacity
-                                  style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5 }]}
-                                  onPress={async () => {
-                                    const { error } = await supabase.from("servicios").delete().eq("id", serv.id);
-                                    if (error) { alert(`No se pudo eliminar el servicio: ${error.message}`); return; }
-                                    await cargarServiciosSupabase();
-                                  }}
+                                  style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B45309" }]}
+                                  onPress={() => archivarServicio(serv)}
                                 >
-                                  <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>🗑️ Eliminar</Text>
+                                  <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>Archivar</Text>
                                 </TouchableOpacity>
                               )}
                             </View>
@@ -3191,13 +3490,15 @@ export default function App() {
                           );
                         })}
                       </View>
-                      {esAdmin && (
+                      {esAdmin && idMiembroEditando !== null && integrantes.find(m => m.id === idMiembroEditando)?.tieneCuenta === true && (
                         <>
                           <Text style={[styles.inputLabel, { color: t.textMain }]}>Nivel de acceso</Text>
                           <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
                             {[
                               { key: "miembro", label: "Miembro" },
                               { key: "lider", label: "Líder" },
+                              { key: "admin_sede", label: "Administrador de sede" },
+                              ...(rolUsuario === "propietario" ? [{ key: "admin", label: "Administrador de organización" }] : []),
                             ].map(op => (
                               <TouchableOpacity
                                 key={op.key}
@@ -3219,23 +3520,48 @@ export default function App() {
                           if (nombreNuevoMiembro.trim() !== "") {
                             const correoMiembro = emailNuevoMiembro.trim().toLowerCase();
                             if (!correoMiembro) { alert("Ingresa el correo que usará para iniciar sesión."); return; }
-                            const integranteObj = {
-                              nombre: nombreNuevoMiembro.trim(),
-                              email: correoMiembro,
-                              ...(idMiembroEditando === null ? { sede_id: sedeIdSeleccionada } : {}),
-                              rol_acceso: esAdmin
-                                ? rolAccesoNuevo
-                                : (idMiembroEditando !== null
-                                  ? (integrantes.find(m => m.id === idMiembroEditando)?.rolAcceso || "miembro")
-                                  : "miembro"),
-                              roles_musicales: rolesMusicalesNuevo,
-                            };
-                            if (idMiembroEditando !== null) {
-                              const { error } = await supabase.from("integrantes").update(integranteObj).eq("id", idMiembroEditando).eq("sede_id", sedeIdSeleccionada);
-                              if (error) { alert(`No se pudo actualizar el integrante: ${error.message}`); return; }
-                            } else {
-                              const { error } = await supabase.from("integrantes").insert([integranteObj]);
-                              if (error) { alert(`No se pudo crear el perfil: ${error.message}`); return; }
+                            if (!organizacionId || !actorIntegranteId) { alert("No hay una organización y perfil activos."); return; }
+                            const { data: integranteGuardado, error: errorIntegrante } = await supabase.rpc("soundteam_guardar_integrante_v2", {
+                              p_organizacion_id: organizacionId,
+                              p_actor_integrante_id: actorIntegranteId,
+                              p_integrante_id: idMiembroEditando,
+                              p_nombre: nombreNuevoMiembro.trim(),
+                              p_email: correoMiembro,
+                              p_roles_musicales: rolesMusicalesNuevo,
+                            });
+                            if (errorIntegrante) { alert(`No se pudo guardar el integrante: ${errorIntegrante.message}`); return; }
+                            const idObjetivo = Number(integranteGuardado);
+                            if (idMiembroEditando !== null && esAdmin) {
+                              const rolActual = integrantes.find(m => m.id === idMiembroEditando)?.rolAcceso || "miembro";
+                              if (rolActual !== rolAccesoNuevo) {
+                                const { error: errorRol } = await supabase.rpc("soundteam_asignar_rol_membresia_v2", {
+                                  p_organizacion_id: organizacionId,
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_objetivo_integrante_id: idObjetivo,
+                                  p_nuevo_rol: rolAccesoNuevo,
+                                });
+                                if (errorRol) { alert(`El perfil se guardó, pero no se pudo cambiar el rol: ${errorRol.message}`); await sincronizarDatosApp(); return; }
+                              }
+                            }
+                            if (idMiembroEditando === null) {
+                              if (esAdmin || rolUsuario === "admin_sede") {
+                                const { data: invitacion, error: errorInvitacion } = await supabase.rpc("soundteam_crear_invitacion_v2", {
+                                  p_organizacion_id: organizacionId,
+                                  p_actor_integrante_id: actorIntegranteId,
+                                  p_integrante_id: idObjetivo,
+                                  p_email: correoMiembro,
+                                });
+                                if (errorInvitacion) {
+                                  alert(`Perfil creado. No se pudo generar la invitación: ${errorInvitacion.message}`);
+                                } else {
+                                  const token = Array.isArray(invitacion) ? invitacion[0]?.token : null;
+                                  alert(token
+                                    ? `Perfil creado. Comparte este token de invitación con ${correoMiembro}; vence en 72 horas:\n\n${token}\n\nLa persona debe iniciar sesión con ese mismo correo y aceptar la invitación.`
+                                    : "Perfil creado, pero el servidor no devolvió el token de invitación.");
+                                }
+                              } else {
+                                alert("Perfil creado. Un administrador de organización o de sede debe generar la invitación de acceso.");
+                              }
                             }
                             await sincronizarDatosApp();
                             setModalMiembroVisible(false);
@@ -3251,9 +3577,9 @@ export default function App() {
                   {integrantesSeccionEquipo.map((int) => (
                     <View key={int.id} style={[styles.memberCard, { backgroundColor: t.cardBg, borderColor: t.border, borderRadius: 16, padding: esMovil ? 13 : 17, marginBottom: 10, borderWidth: 1 }]}>
                       <View style={styles.memberHeaderRow}>
-                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : "INTEGRANTE"}</Text></View>
+                        <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}><Text numberOfLines={2} style={[styles.memberTitle, { color: t.textMain, fontSize: 14, fontWeight: "900" }]}>{int.nombre}</Text><Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{int.rolAcceso === "propietario" ? "PROPIETARIO" : int.rolAcceso === "admin" ? "ADMINISTRADOR" : int.rolAcceso === "lider" ? "LÍDER DE SEDE" : int.rolAcceso === "admin_sede" ? "ADMINISTRADOR DE SEDE" : "INTEGRANTE"}</Text></View>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
-                          {esAdminOLider && int.userId && int.userId !== usuarioId && String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (
+                          {int.tieneCuenta === true && int.rolAcceso !== "propietario" && (esAdmin || (["admin_sede","lider"].includes(rolUsuario) && int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               disabled={generandoClaveTemporalId === int.id}
                               style={{ backgroundColor: "#2563EB", opacity: generandoClaveTemporalId === int.id ? 0.6 : 1, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
@@ -3262,14 +3588,14 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>{generandoClaveTemporalId === int.id ? "Generando..." : "🔑 Clave temporal"}</Text>
                             </TouchableOpacity>
                           )}
-                          {(int.rolAcceso !== "admin" && (esAdmin || int.rolAcceso === "miembro")) && (
+                          {(int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (esAdmin && int.rolAcceso !== "admin") || int.rolAcceso === "miembro")) && (
                             <TouchableOpacity
                               style={{ backgroundColor: t.primary, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
                               onPress={() => {
                                 setIdMiembroEditando(int.id);
                                 setNombreNuevoMiembro(int.nombre || "");
                                 setEmailNuevoMiembro(int.email || "");
-                                setRolAccesoNuevo(int.rolAcceso === "lider" ? "lider" : "miembro");
+                                setRolAccesoNuevo(["miembro","lider","admin_sede","admin"].includes(int.rolAcceso) ? int.rolAcceso : "miembro");
                                 setRolesMusicalesNuevo(Array.isArray(int.rolesMusicales) ? int.rolesMusicales : []);
                                 setModalMiembroVisible(true);
                               }}
@@ -3277,17 +3603,29 @@ export default function App() {
                               <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>✏️ Editar</Text>
                             </TouchableOpacity>
                           )}
-                          {String(int.email || "").trim().toLowerCase() !== "johnbocal31@gmail.com" && (esAdmin || int.rolAcceso === "miembro") && (
-<TouchableOpacity
-                          style={{ backgroundColor: "#EF4444", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
-                          onPress={async () => {
-                            const { error } = await supabase.from("integrantes").delete().eq("id", int.id);
-                            if (error) { alert(`No se pudo eliminar el integrante: ${error.message}`); return; }
-                            await sincronizarDatosApp();
-                          }}
-                        >
-                          <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>🗑️ Eliminar</Text>
-                          </TouchableOpacity>
+                          {int.tieneCuenta === false && (esAdmin || rolUsuario === "admin_sede") && (
+                            <>
+                              <TouchableOpacity
+                                style={{ backgroundColor: "#2563EB", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                                onPress={() => generarInvitacionIntegrante(int)}
+                              >
+                                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Invitar / renovar</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={{ backgroundColor: "#B45309", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                                onPress={() => revocarInvitacionIntegrante(int)}
+                              >
+                                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Revocar invitación</Text>
+                              </TouchableOpacity>
+                            </>
+                          )}
+                          {int.tieneCuenta === true && int.rolAcceso !== "propietario" && (rolUsuario === "propietario" || (rolUsuario === "admin" && int.rolAcceso !== "admin") || (rolUsuario === "admin_sede" && int.rolAcceso === "miembro")) && (
+                            <TouchableOpacity
+                              style={{ backgroundColor: "#B45309", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, minHeight: 34, justifyContent: "center" }}
+                              onPress={() => suspenderIntegrante(int)}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "bold" }}>Suspender</Text>
+                            </TouchableOpacity>
                           )}
                         </View>
                       </View>

@@ -762,3 +762,25 @@ El runner PostgreSQL ya ejecuta el corte en base desechable y prueba el rol real
 Run #185 pasó build y pruebas PostgreSQL con el corte RLS. Run #186 valida el ajuste final de privilegios del helper de acceso temporal y sigue en curso.
 
 La migración sigue en `drafts` y termina en `ROLLBACK`. No se ha aplicado a Supabase remoto, no se ha hecho merge ni despliegue productivo. Costo incremental: $0.
+
+
+## Resultado final de CI del corte RLS — 30 de noviembre de 2026
+
+GitHub Actions run #186 terminó con ambos jobs SUCCESS:
+- Static safety checks and Expo web build.
+- Disposable PostgreSQL tenant authorization tests.
+
+El run valida el draft RLS final con grants revisados, llamadas tenant-scoped bajo `authenticated`, denegación de SELECT/DML directo y restricción del RPC sensible de claves temporales a `service_role`.
+
+### Vercel: previews vs producción
+
+Se inspeccionaron los deployments del proyecto:
+- Los deployments recientes de `saas-multiiglesia` aparecen con `target: null`: son previews independientes generadas por la integración GitHub–Vercel.
+- El deployment más reciente marcado `target: production` corresponde a la rama `soundteam-2.0`, commit `fadab11c`; no corresponde a `saas-multiiglesia`.
+- No se hizo merge ni promoción a producción desde este trabajo.
+
+Las previews SaaS no deben usarse como producción todavía: el esquema SQL sigue en drafts y no se ha instalado en Supabase remoto.
+
+### Estado real
+
+Frontend SaaS, RPCs y corte RLS draft están aprobados por CI. Quedan el backfill/validación del esquema real, revisión de políticas Storage/Realtime y el procedimiento de respaldo/rollback para aplicar el cambio en Supabase. La liberación requiere autorización explícita.

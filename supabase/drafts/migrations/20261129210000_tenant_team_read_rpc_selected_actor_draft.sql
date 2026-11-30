@@ -41,7 +41,7 @@ begin
   where i.organizacion_id = p_organizacion_id
     and i.id = p_actor_integrante_id;
 
-  v_puede_ver_datos_contacto := v_rol in ('propietario','admin','lider');
+  v_puede_ver_datos_contacto := v_rol in ('propietario','admin','admin_sede','lider');
 
   return query
   select i.id, i.nombre,
@@ -50,6 +50,7 @@ begin
          i.sede_id,
          case
            when om.rol in ('propietario','admin') then 'admin'
+           when om.rol = 'admin_sede' then 'admin_sede'
            when om.rol = 'lider' then 'lider'
            else 'miembro'
          end,

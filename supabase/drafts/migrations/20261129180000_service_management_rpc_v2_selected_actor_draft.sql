@@ -31,7 +31,6 @@ as $function$
         on actor.id = p_actor_integrante_id
        and actor.organizacion_id = o.id
        and actor.user_id = (select auth.uid())
-       and actor.sede_id = p_sede_clave
       join public.organizacion_miembros om
         on om.organizacion_id = o.id
        and om.integrante_id = actor.id

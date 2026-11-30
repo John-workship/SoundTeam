@@ -141,7 +141,7 @@ begin
   if exists (
     select 1 from pg_catalog.jsonb_array_elements(p_canciones) e(item)
     where pg_catalog.jsonb_typeof(e.item) <> 'object'
-       or nullif(e.titulo,'') is null
+       or nullif(pg_catalog.btrim(e.item->>'titulo'),'') is null
        or pg_catalog.char_length(e.item->>'titulo') > 180
   ) then
     raise exception 'Cada canción del lote debe tener un título válido.';
@@ -157,7 +157,7 @@ begin
     organizacion_id,sede_id,titulo,artista,tono,bpm,etiquetas,letra,tipo_set,compas
   )
   select p_organizacion_id,v_sede,
-         pg_catalog.btrim(e.item->>'titulo'),
+         e.titulo,
          nullif(pg_catalog.btrim(e.item->>'artista'),''),
          nullif(pg_catalog.btrim(e.item->>'tono'),''),
          nullif(pg_catalog.btrim(e.item->>'bpm'),''),

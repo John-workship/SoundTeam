@@ -74,6 +74,7 @@ $cutover$;
 revoke all on all sequences in schema public from public, anon, authenticated;
 
 -- This non-sensitive check is still required by the authenticated password flow.
+revoke all on function public.soundteam_acceso_habilitado() from public, anon;
 grant execute on function public.soundteam_acceso_habilitado() to authenticated;
 
 rollback;

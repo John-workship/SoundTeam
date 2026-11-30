@@ -12,6 +12,10 @@ declare
   invitation_token text;
   invited_membership_id uuid;
   chat_message_id bigint;
+  new_member_id bigint;
+  new_leader_member_id bigint;
+  repertoire_id bigint;
+  imported_count integer;
 begin
   select id into alpha from public.organizaciones where slug='ipuc-m3';
   select id into beta from public.organizaciones where slug='beta-test';
@@ -65,6 +69,108 @@ begin
   ) then
     raise exception 'FAIL: manager cannot see team contact details';
   end if;
+
+  -- Repertoire mutations are tenant/sede-scoped and use the selected actor.
+  repertoire_id := public.soundteam_guardar_cancion_v2(
+    alpha,1001,null,'Nueva canción SaaS','Artista de prueba','G','96',
+    array['Prueba','SaaS'],'','lenta','4/4'
+  );
+  if not exists (select 1 from public.repertorio where id=repertoire_id
+      and organizacion_id=alpha and sede_id='norte') then
+    raise exception 'FAIL: repertoire insert did not derive tenant and site from actor';
+  end if;
+  if public.soundteam_guardar_cancion_v2(
+    alpha,1001,repertoire_id,'Nueva canción SaaS editada','Artista editado','A','100',
+    array['Editada'],'Letra de prueba','rapida','4/4'
+  ) <> repertoire_id then
+    raise exception 'FAIL: repertoire manager could not update own-site song';
+  end if;
+  imported_count := public.soundteam_importar_repertorio_v2(alpha,1001,
+    '[{"titulo":"Importada Única","artista":"Prueba","tono":"C","bpm":"90","etiquetas":["Importada"],"tipo_set":"lenta","compas":"4/4"},{"titulo":"  Importada   Única ","artista":"Duplicado","tono":"D","bpm":"91"}]'::jsonb
+  );
+  if imported_count <> 1 then
+    raise exception 'FAIL: repertoire import did not deduplicate titles atomically';
+  end if;
+  if not public.soundteam_eliminar_cancion_v2(alpha,1001,repertoire_id) then
+    raise exception 'FAIL: repertoire manager could not delete own-site song';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_guardar_cancion_v2(
+      alpha,1003,null,'Unauthorized Song','','C','90','{}'::text[],'','lenta','4/4'
+    );
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: unassigned member inserted repertoire';
+  end if;
+
+  -- Team management creates unlinked member profiles and never accepts client Auth/role IDs.
+  new_member_id := public.soundteam_guardar_integrante_v2(
+    alpha,1001,null,'Nuevo integrante SaaS','nuevo.integrante@alpha.test','["piano"]'::jsonb
+  );
+  if not exists (
+    select 1 from public.integrantes i
+    where i.id=new_member_id and i.organizacion_id=alpha
+      and i.sede_id='norte' and i.rol_acceso='miembro'
+      and i.user_id is null and i.pin is null
+      and i.email='nuevo.integrante@alpha.test'
+  ) then
+    raise exception 'FAIL: team creation trusted client identity/role or failed to derive site';
+  end if;
+  if public.soundteam_guardar_integrante_v2(
+    alpha,1001,new_member_id,'Integrante actualizado','nuevo.actualizado@alpha.test','["guitarra"]'::jsonb
+  ) <> new_member_id then
+    raise exception 'FAIL: organization admin could not update unlinked team profile';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_guardar_integrante_v2(
+      alpha,1001,new_member_id,'Intento de privilegio','nuevo.actualizado@alpha.test','["piano","piano"]'::jsonb
+    );
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: team mutation accepted invalid musical role payload';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+  if public.soundteam_guardar_integrante_v2(
+    alpha,1002,1003,'Member Alpha Updated','member.updated@alpha.test','["bajo"]'::jsonb
+  ) <> 1003 then
+    raise exception 'FAIL: leader could not update a member in own site';
+  end if;
+  new_leader_member_id := public.soundteam_guardar_integrante_v2(
+    alpha,1002,null,'Nuevo miembro por líder','nuevo.por.lider@alpha.test','["coros"]'::jsonb
+  );
+  if not exists (select 1 from public.integrantes
+      where id=new_leader_member_id and sede_id='norte' and rol_acceso='miembro' and user_id is null) then
+    raise exception 'FAIL: leader created profile outside safe member-only scope';
+  end if;
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_guardar_integrante_v2(
+      alpha,1002,1001,'Owner takeover','owner@alpha.test','[]'::jsonb
+    );
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: leader modified organization owner profile';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+  failed_as_expected := false;
+  begin
+    perform public.soundteam_guardar_integrante_v2(
+      alpha,1003,1002,'Unauthorized edit','leader@alpha.test','[]'::jsonb
+    );
+  exception when others then failed_as_expected := true;
+  end;
+  if not failed_as_expected then
+    raise exception 'FAIL: ordinary member managed team profiles';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
 
   -- Chat read/write derives actor identity, tenant, site and author server-side.
   if (select count(*) from public.soundteam_listar_mensajes_servicio_v2(alpha,2001,1001)) <> 1 then

@@ -100,12 +100,14 @@ begin
       on actor.id = om.integrante_id
      and actor.organizacion_id = om.organizacion_id
      and actor.user_id = v_user
+    join public.integrantes target
+      on target.id = p_integrante_id and target.organizacion_id = o.id
     where o.id = p_organizacion_id
       and o.estado = 'activa'
       and om.auth_user_id = v_user
       and om.integrante_id = p_actor_integrante_id
       and om.estado = 'activo'
-      and om.rol in ('propietario','admin')
+      and (om.rol in ('propietario','admin') or (om.rol='admin_sede' and actor.sede_id=target.sede_id))
   ) then
     raise exception 'El perfil seleccionado no puede invitar usuarios en esta organización.';
   end if;
@@ -296,11 +298,13 @@ begin
       on actor.id = om.integrante_id
      and actor.organizacion_id = om.organizacion_id
      and actor.user_id = v_user
+    join public.integrantes target
+      on target.id = v_inv.integrante_id and target.organizacion_id = v_inv.organizacion_id
     where om.organizacion_id = v_inv.organizacion_id
       and om.auth_user_id = v_user
       and om.integrante_id = p_actor_integrante_id
       and om.estado = 'activo'
-      and om.rol in ('propietario','admin')
+      and (om.rol in ('propietario','admin') or (om.rol='admin_sede' and actor.sede_id=target.sede_id))
       and o.estado = 'activa'
   ) then
     raise exception 'El perfil seleccionado no puede revocar esta invitación.';

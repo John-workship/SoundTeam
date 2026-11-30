@@ -42,3 +42,12 @@ Toda operación debe enviar `organizacion_id` y `actor_integrante_id`; el servid
 ## Estado
 
 La lógica tiene pruebas automatizadas en PostgreSQL 17 desechable (GitHub Actions #121). El SQL es draft y termina en `ROLLBACK`; no está aplicado en Supabase remoto. El frontend App.js todavía debe integrar selección de perfil, presentación del rol y RPCs v2.
+
+
+## Operaciones de administración de sede — actualización 30 de noviembre de 2026
+
+El frontend SaaS ya presenta y permite asignar `admin_sede` desde propietario/admin. El backend exige membresía activa y limita su alcance a la sede asociada. El administrador de sede puede gestionar equipo e invitaciones de su sede, moderar chat, administrar servicios y suspender miembros de su sede; no puede asignar roles.
+
+La generación de claves temporales ahora pasa organización, perfil actor y perfil objetivo a la Edge Function. Ésta obtiene el Auth UID/email objetivo sólo después de que `soundteam_autorizar_reinicio_clave_v2` autorice el reset. Propietario/admin pueden administrar objetivos permitidos en la organización; admin_sede sólo miembros de su sede. El propietario no puede ser suspendido ni restablecido por este flujo.
+
+La suspensión de integrantes se implementa con `soundteam_suspender_integrante_v2`: cambia `organizacion_miembros.estado` a `suspendido`, crea auditoría y conserva el perfil, asignaciones y mensajes. No es borrado físico. Las pruebas están en PostgreSQL desechable; falta aprobar el run #150 del último commit.

@@ -600,6 +600,7 @@ export default function App() {
   const [avanceAutomaticoActivo, setAvanceAutomaticoActivo] = useState(false);
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
+  const [modoVisualizacionProyeccion, setModoVisualizacionProyeccion] = useState("letras");
 
   useEffect(() => {
     setIndiceSeccionEnVivo(0);
@@ -975,22 +976,23 @@ export default function App() {
       r.titulo && cancionActual.titulo &&
       r.titulo.toLowerCase() === cancionActual.titulo.toLowerCase()
     ) || {};
-    const letraBase = objetoRepo.letra || cancionActual.letra || "[INTRO]\nLetra no disponible en biblioteca.";
-    const tonoActual = transponerTono(
-      cancionActual.tono || objetoRepo.tono || "C",
-      semitonosEnVivo
-    );
-    const letraTranspuesta = transponerLetra(letraBase, semitonosEnVivo);
-    const letraFormateada = modoNashvilleEnVivo ? convertirANashville(letraTranspuesta, tonoActual) : letraTranspuesta;
-    const secciones = obtenerSeccionesEnVivo(letraFormateada);
+    const letraOriginal = objetoRepo.letra || cancionActual.letra || "[INTRO]\nLetra no disponible en biblioteca.";
+    // La proyección siempre conserva la tonalidad original: la transposición/Nashville
+    // pertenece exclusivamente a la vista de trabajo del músico.
+    const letraParaProyectar = modoVisualizacionProyeccion === "letras_acordes"
+      ? letraOriginal
+      : letraOriginal.replace(/\\[[^\\]]+\\]/g, "");
+    const secciones = obtenerSeccionesEnVivo(letraParaProyectar);
     const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
 
     return {
-      letra: secciones.length > 1 ? (seccionActual?.letra || "") : letraFormateada,
+      letra: secciones.length > 1 ? (seccionActual?.letra || "") : letraParaProyectar,
       seccion: seccionActual?.titulo || "",
       indiceSeccion: indiceSeccionEnVivo,
       totalSecciones: secciones.length,
-      indiceCancion: indiceCancionEnVivo
+      indiceCancion: indiceCancionEnVivo,
+      modoVisualizacion: modoVisualizacionProyeccion,
+      titulo: cancionActual.titulo || objetoRepo.titulo || ""
     };
   };
 
@@ -2489,6 +2491,17 @@ export default function App() {
                     <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Cerrar proyección</Text>
                   </TouchableOpacity>
                 )}
+              </View>
+              <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
+                <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>CONTENIDO DE LA PANTALLA DE PROYECCIÓN</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
+                  {[{ value: "letras", label: "Solo letras" }, { value: "letras_acordes", label: "Letras y acordes" }].map(opcion => (
+                    <TouchableOpacity key={opcion.value} onPress={() => setModoVisualizacionProyeccion(opcion.value)} style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: modoVisualizacionProyeccion === opcion.value ? "#2563EB" : "#334155", borderWidth: 1, borderColor: modoVisualizacionProyeccion === opcion.value ? "#60A5FA" : "#475569" }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>{opcion.label}{modoVisualizacionProyeccion === opcion.value ? " ✓" : ""}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={{ color: "#94A3B8", fontSize: 10, marginTop: 7 }}>La proyección mantiene el tono original, aunque el músico transponga su pantalla.</Text>
               </View>
               {proyeccionAbierta && (
                 <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>

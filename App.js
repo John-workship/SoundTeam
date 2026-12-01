@@ -1158,6 +1158,7 @@ export default function App() {
   const [nuevaLetraCancion, setNuevaLetraCancion] = useState("");
   const [etiquetasActuales, setEtiquetasActuales] = useState([]);
   const [mostrarFormularioCancion, setMostrarFormularioCancion] = useState(false);
+  const [mostrarBibliotecaMusical, setMostrarBibliotecaMusical] = useState(true);
   const [seccionCancionActiva, setSeccionCancionActiva] = useState(0);
   const [seccionesEditorCancion, setSeccionesEditorCancion] = useState([{ id: 1, titulo: "ESTROFA 1", letra: "" }]);
   const scrollLetraRef = useRef(null);
@@ -4025,6 +4026,7 @@ export default function App() {
                             setIdCancionEditando(c.id);
                             setModoEdicionCancion(true);
                             setMostrarFormularioCancion(true);
+                            setMostrarBibliotecaMusical(false);
                             setCancionSeleccionadaDetalle(null);
                           }}
                         >
@@ -4107,7 +4109,7 @@ export default function App() {
                     <>
                     {puedeAgregarCancion && (
                       <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, marginBottom: 12, borderWidth: 1, borderRadius: 16, padding: 17 }]}>
-                        <TouchableOpacity onPress={() => { setMostrarFormularioCancion(v => !v); if (mostrarFormularioCancion) { setModoEdicionCancion(false); setIdCancionEditando(null); } }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: mostrarFormularioCancion ? 14 : 0, paddingVertical: 4 }}>
+                        <TouchableOpacity onPress={() => { setMostrarFormularioCancion(v => !v); if (mostrarFormularioCancion) { setModoEdicionCancion(false); setIdCancionEditando(null); setMostrarBibliotecaMusical(true); } }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: mostrarFormularioCancion ? 14 : 0, paddingVertical: 4 }}>
                           <Text style={[styles.cardTitle, { color: t.textMain, fontSize: 16 }]}>{modoEdicionCancion ? "✏️ Editar canción" : "＋ Agregar nueva canción"}</Text>
                           <Text style={{ color: t.primary, fontSize: 18, fontWeight: "900" }}>{mostrarFormularioCancion ? "−" : "+"}</Text>
                         </TouchableOpacity>
@@ -4155,7 +4157,7 @@ export default function App() {
                                 <TouchableOpacity disabled={index === seccionesEditorCancion.length-1} onPress={() => setSeccionesEditorCancion(prev => { const next = [...prev]; [next[index+1], next[index]] = [next[index], next[index+1]]; return next; })} style={{ padding: 7, opacity: index === seccionesEditorCancion.length-1 ? 0.3 : 1 }}><Text style={{ color: t.textMain, fontWeight: "900" }}>↓</Text></TouchableOpacity>
                                 <TouchableOpacity disabled={seccionesEditorCancion.length === 1} onPress={() => setSeccionesEditorCancion(prev => prev.filter(s => s.id !== seccion.id))} style={{ padding: 7, opacity: seccionesEditorCancion.length === 1 ? 0.3 : 1 }}><Text style={{ color: "#F87171", fontWeight: "900" }}>✕</Text></TouchableOpacity>
                               </View>
-                              <TextInput style={{ color: t.textMain, minHeight: 105, textAlignVertical: "top", padding: 10, borderRadius: 9, backgroundColor: t.cardBg }} placeholder="Escribe la letra y coloca los acordes así: [C] [G] [Am]..." placeholderTextColor={t.textSub} multiline value={seccion.letra} onChangeText={v => setSeccionesEditorCancion(prev => prev.map(s => s.id === seccion.id ? { ...s, letra: v } : s))} />
+                              <TextInput style={{ color: t.textMain, minHeight: esMovil ? 280 : 360, height: esMovil ? 280 : 360, textAlignVertical: "top", padding: 14, borderRadius: 9, backgroundColor: t.cardBg, fontSize: 14, lineHeight: 22 }} placeholder="Escribe la letra y coloca los acordes así: [C] [G] [Am]..." placeholderTextColor={t.textSub} multiline value={seccion.letra} onChangeText={v => setSeccionesEditorCancion(prev => prev.map(s => s.id === seccion.id ? { ...s, letra: v } : s))} />
                             </View>
                           ))}
                         </View>
@@ -4166,10 +4168,14 @@ export default function App() {
                       </View>
                     )}
                     <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, padding: esMovil ? 13 : 19 }]}>
-                      <View style={{ marginBottom: 15 }}>
-                        <Text style={{ color: t.textMain, fontSize: 20, fontWeight: "900", marginBottom: 4 }}>Biblioteca musical</Text>
-                        <Text style={{ color: t.textSub, fontSize: 12 }}>Canciones de {sedeActual.nombre} · {repertorio.length} en total</Text>
-                      </View>
+                      <TouchableOpacity onPress={() => setMostrarBibliotecaMusical(v => !v)} style={{ marginBottom: mostrarBibliotecaMusical ? 15 : 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 5 }}>
+                        <View>
+                          <Text style={{ color: t.textMain, fontSize: 20, fontWeight: "900", marginBottom: 4 }}>Biblioteca musical</Text>
+                          <Text style={{ color: t.textSub, fontSize: 12 }}>Canciones de {sedeActual.nombre} · {repertorio.length} en total</Text>
+                        </View>
+                        <Text style={{ color: t.primary, fontSize: 20, fontWeight: "900" }}>{mostrarBibliotecaMusical ? "−" : "+"}</Text>
+                      </TouchableOpacity>
+                      {mostrarBibliotecaMusical && <>
                       <TextInput value={busquedaRepertorio} onChangeText={setBusquedaRepertorio} placeholder="Buscar canción o artista..." placeholderTextColor={t.textSub} style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 12, minHeight: 46, paddingHorizontal: 14, color: t.textMain, marginBottom: 12 }} />
                       <View style={{ flexDirection: "row", gap: 8, marginBottom: 15 }}>
                         {[{ key: "todos", label: "Todas" }, { key: "lenta", label: "🕯️ Lentas" }, { key: "rapida", label: "⚡ Rápidas" }].map(op => (
@@ -4235,6 +4241,7 @@ export default function App() {
                            </View>
                          );
                        })}
+                      </>}
                     </View>
                     </>
                   )}

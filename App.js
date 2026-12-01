@@ -2272,6 +2272,37 @@ export default function App() {
     setMensajeProyeccion("Copia manualmente el enlace que aparece debajo.");
   };
 
+  const copiarEnlacePantallaMusicos = async () => {
+    if (!enlaceProyeccion || typeof window === "undefined") {
+      setMensajeProyeccion("Primero abre la sesión de proyección para generar el enlace de músicos.");
+      return;
+    }
+
+    const urlMusicos = new URL(enlaceProyeccion);
+    urlMusicos.searchParams.set("soundTeamProjectionMode", "letras_acordes");
+    const enlaceMusicos = urlMusicos.toString();
+
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(enlaceMusicos);
+        setMensajeProyeccion("Enlace para pantalla de músicos copiado. Ábrelo en el navegador del monitor de músicos.");
+        return;
+      } catch (_) {}
+    }
+
+    const campoTemporal = document.createElement("textarea");
+    campoTemporal.value = enlaceMusicos;
+    campoTemporal.style.position = "fixed";
+    campoTemporal.style.opacity = "0";
+    document.body.appendChild(campoTemporal);
+    campoTemporal.select();
+    const copiado = document.execCommand("copy");
+    document.body.removeChild(campoTemporal);
+    setMensajeProyeccion(copiado
+      ? "Enlace para pantalla de músicos copiado."
+      : "No se pudo copiar automáticamente. Enlace para músicos: " + enlaceMusicos);
+  };
+
   if (!sesionIniciada && !esModoProyeccion) {
     return (
       <View style={[styles.loginContainer, { backgroundColor: t.bg }]}>
@@ -2547,6 +2578,12 @@ export default function App() {
                       style={{ backgroundColor: "#334155", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
                     >
                       <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para pantalla de letras</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={copiarEnlacePantallaMusicos}
+                      style={{ backgroundColor: "#5B21B6", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para pantalla de músicos</Text>
                     </TouchableOpacity>
                   </>
                 )}

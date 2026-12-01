@@ -628,6 +628,15 @@ export default function App() {
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
   const [modoVisualizacionProyeccion, setModoVisualizacionProyeccion] = useState("letras");
+  const [midiConectado, setMidiConectado] = useState(false);
+  const [mensajeMidi, setMensajeMidi] = useState("Control MIDI sin conectar");
+  const [accionAprendiendoMidi, setAccionAprendiendoMidi] = useState(null);
+  const [asignacionesMidi, setAsignacionesMidi] = useState(() => {
+    if (typeof window === "undefined") return {};
+    try { return JSON.parse(window.localStorage.getItem("soundteam-midi-mapping") || "{}"); }
+    catch (_) { return {}; }
+  });
+  const midiAccessRef = useRef(null);
 
   useEffect(() => {
     setIndiceSeccionEnVivo(0);
@@ -746,6 +755,91 @@ export default function App() {
       setBpmClick(parametrosDestino.bpm);
       setCompasClick(parametrosDestino.compas);
     };
+
+    const navegarSeccionEnVivo = (direccion) => {
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const objetoRepo = repertorio.find(r =>
+        r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()
+      ) || {};
+      const letra = objetoRepo.letra || cancion.letra || "";
+      const total = obtenerSeccionesEnVivo(letra).length;
+      setIndiceSeccionEnVivo(actual => Math.max(0, Math.min(Math.max(0, total - 1), actual + direccion)));
+    };
+
+    const ejecutarAccionControl = (accion) => {
+      if (!modoEnVivoActivo) return;
+      if (accion === "seccionAnterior") navegarSeccionEnVivo(-1);
+      else if (accion === "seccionSiguiente") navegarSeccionEnVivo(1);
+      else if (accion === "cancionAnterior") cambiarCancionEnVivo(-1);
+      else if (accion === "cancionSiguiente") cambiarCancionEnVivo(1);
+    };
+
+    const conectarControlMidi = async () => {
+      if (Platform.OS !== "web" || typeof navigator === "undefined" || !navigator.requestMIDIAccess) {
+        setMensajeMidi("Este navegador no admite MIDI Web. Puedes usar las flechas del teclado o los botones.");
+        return;
+      }
+      try {
+        const acceso = await navigator.requestMIDIAccess();
+        midiAccessRef.current = acceso;
+        setMidiConectado(true);
+        setMensajeMidi("MIDI disponible. Pulsa «Aprender» y luego el pedal que quieras asignar.");
+      } catch (_) {
+        setMensajeMidi("No se pudo acceder al dispositivo MIDI. Revisa los permisos del navegador.");
+      }
+    };
+
+    useEffect(() => {
+      if (typeof window === "undefined") return;
+      const manejarTecla = (evento) => {
+        if (!modoEnVivoActivo) return;
+        const objetivo = evento.target;
+        const etiqueta = String(objetivo?.tagName || "").toLowerCase();
+        if (["input", "textarea", "select"].includes(etiqueta) || objetivo?.isContentEditable) return;
+        const acciones = {
+          ArrowUp: "seccionAnterior",
+          ArrowDown: "seccionSiguiente",
+          ArrowLeft: "cancionAnterior",
+          ArrowRight: "cancionSiguiente"
+        };
+        const accion = acciones[evento.key];
+        if (!accion || evento.repeat) return;
+        evento.preventDefault();
+        ejecutarAccionControl(accion);
+      };
+      window.addEventListener("keydown", manejarTecla);
+      return () => window.removeEventListener("keydown", manejarTecla);
+    }, [modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
+
+    useEffect(() => {
+      if (typeof window === "undefined") return;
+      try { window.localStorage.setItem("soundteam-midi-mapping", JSON.stringify(asignacionesMidi)); } catch (_) {}
+    }, [asignacionesMidi]);
+
+    useEffect(() => {
+      const acceso = midiAccessRef.current;
+      if (!acceso) return;
+      const entradas = Array.from(acceso.inputs.values());
+      const manejarMensajeMidi = (evento) => {
+        const [estado, nota, velocidad] = evento.data || [];
+        if ((estado & 0xf0) !== 0x90 || !velocidad) return;
+        if (accionAprendiendoMidi) {
+          setAsignacionesMidi(actual => ({ ...actual, [accionAprendiendoMidi]: nota }));
+          setMensajeMidi(`Pedal asignado: nota MIDI ${nota}.`);
+          setAccionAprendiendoMidi(null);
+          return;
+        }
+        const accion = Object.keys(asignacionesMidi).find(clave => Number(asignacionesMidi[clave]) === Number(nota));
+        if (accion) ejecutarAccionControl(accion);
+      };
+      entradas.forEach(entrada => { entrada.onmidimessage = manejarMensajeMidi; });
+      acceso.onstatechange = () => {
+        setMensajeMidi("Dispositivo MIDI actualizado. Si no responde, vuelve a conectar el controlador.");
+      };
+      return () => {
+        entradas.forEach(entrada => { if (entrada.onmidimessage === manejarMensajeMidi) entrada.onmidimessage = null; });
+      };
+    }, [midiConectado, accionAprendiendoMidi, asignacionesMidi, modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
 
     // Carga BPM y compás de la canción seleccionada.
     useEffect(() => {
@@ -2595,6 +2689,36 @@ export default function App() {
                     <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Cerrar proyección</Text>
                   </TouchableOpacity>
                 )}
+              </View>
+              <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: "#334155" }}>
+                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 5 }}>CONTROLADOR MIDI · TECLADO</Text>
+                <Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
+                  <TouchableOpacity onPress={conectarControlMidi} style={{ backgroundColor: midiConectado ? "#166534" : "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 }}>
+                    <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 10 }}>{midiConectado ? "✓ MIDI disponible" : "Conectar MIDI"}</Text>
+                  </TouchableOpacity>
+                  {[
+                    { key: "seccionAnterior", label: "− Sección" },
+                    { key: "seccionSiguiente", label: "+ Sección" },
+                    { key: "cancionAnterior", label: "− Canción" },
+                    { key: "cancionSiguiente", label: "+ Canción" }
+                  ].map(item => (
+                    <TouchableOpacity key={item.key} onPress={() => {
+                      if (!midiConectado) { setMensajeMidi("Conecta primero el controlador MIDI."); return; }
+                      setAccionAprendiendoMidi(item.key);
+                      setMensajeMidi("Esperando la pulsación del pedal para: " + item.label);
+                    }} style={{ backgroundColor: accionAprendiendoMidi === item.key ? "#B45309" : "#334155", paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8 }}>
+                      <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 10 }}>{accionAprendiendoMidi === item.key ? "Pulsa pedal…" : "Asignar " + item.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={{ color: "#7DD3FC", fontSize: 10 }}>{mensajeMidi}</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 9 }}>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("seccionAnterior")} style={{ backgroundColor: "#334155", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Sección</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("seccionSiguiente")} style={{ backgroundColor: "#334155", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Sección →</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("cancionAnterior")} style={{ backgroundColor: "#475569", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Canción</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("cancionSiguiente")} style={{ backgroundColor: "#2563EB", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Canción →</Text></TouchableOpacity>
+                </View>
               </View>
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
                 <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>

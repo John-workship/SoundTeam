@@ -981,7 +981,7 @@ export default function App() {
     // pertenece exclusivamente a la vista de trabajo del músico.
     const letraParaProyectar = modoVisualizacionProyeccion === "letras_acordes"
       ? letraOriginal
-      : letraOriginal.replace(/\\[[^\\]]+\\]/g, "");
+      : letraOriginal.replace(/\[[^\]]+\]/g, "");
     const secciones = obtenerSeccionesEnVivo(letraParaProyectar);
     const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
 
@@ -1075,6 +1075,7 @@ export default function App() {
     repertorio,
     semitonosEnVivo,
     modoNashvilleEnVivo,
+    modoVisualizacionProyeccion,
     indiceSeccionEnVivo
   ]);
 

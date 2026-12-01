@@ -152,9 +152,17 @@ const NOTAS_CROMATICAS = [
   "F#", "G", "G#", "A", "A#", "B"
 ];
 
+const normalizarTonalidad = (valor) => {
+  const texto = String(valor || "C").trim();
+  const coincidencia = texto.match(/^([A-Ga-g])([#b]?)(.*)$/);
+  return coincidencia
+    ? `${coincidencia[1].toUpperCase()}${coincidencia[2]}${coincidencia[3].trim()}`
+    : texto;
+};
+
 const obtenerTonalidadesRepertorio = (canciones = []) => {
   const tonos = [...new Set(canciones
-    .map(c => String(c.tono || "C").trim().toUpperCase())
+    .map(c => normalizarTonalidad(c.tono))
     .filter(Boolean))];
 
   return tonos.sort((a, b) => {
@@ -4172,7 +4180,7 @@ export default function App() {
                       </View>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
                         {obtenerTonalidadesRepertorio(repertorio).map(nota => {
-                          const cantidad = repertorio.filter(c => String(c.tono || "C").trim().toUpperCase() === nota).length;
+                          const cantidad = repertorio.filter(c => normalizarTonalidad(c.tono) === nota).length;
                           return <TouchableOpacity key={nota} onPress={() => setNotasRepertorioAbiertas(actual => ({ ...actual, [nota]: !actual[nota] }))} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 20, backgroundColor: notasRepertorioAbiertas[nota] ? t.primary : t.bg, borderWidth: 1, borderColor: notasRepertorioAbiertas[nota] ? t.primary : t.border }}>
                             <Text style={{ color: notasRepertorioAbiertas[nota] ? "#FFFFFF" : t.textMain, fontSize: 11, fontWeight: "800" }}>{nota} · {cantidad}</Text>
                           </TouchableOpacity>;
@@ -4185,7 +4193,7 @@ export default function App() {
                            const tipo = String(c.tipoSet || c.tipo_set || "lenta").toLowerCase();
                            const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
                            if (!coincideTexto || !coincideTipo) return false;
-                           const tono = String(c.tono || "C").trim().toUpperCase();
+                           const tono = normalizarTonalidad(c.tono);
                            return tono === nota;
                          });
                          if (!cancionesNota.length) return null;

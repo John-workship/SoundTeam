@@ -235,9 +235,13 @@ const convertirANashville = (letra, tono) => {
 };
 
 export default function App() {
-  const idProyeccionURL = Platform.OS === "web" && typeof window !== "undefined"
-    ? new URLSearchParams(window.location.search).get("soundTeamProjection")
+  const parametrosProyeccion = Platform.OS === "web" && typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search)
     : null;
+  const idProyeccionURL = parametrosProyeccion?.get("soundTeamProjection") || null;
+  const modoPantallaProyeccion = parametrosProyeccion?.get("soundTeamProjectionMode") === "letras_acordes"
+    ? "letras_acordes"
+    : "letras";
   const esModoProyeccion = !!idProyeccionURL;
   const [datosProyeccion, setDatosProyeccion] = useState(null);
   const googleLoginEnCursoRef = useRef(false);
@@ -1013,17 +1017,21 @@ export default function App() {
         return !tokens.every(token => patronAcorde.test(token));
       })
       .join("\n");
-    const letraParaProyectar = modoVisualizacionProyeccion === "letras_acordes"
-      ? letraOriginal
-      : letraSinAcordes;
-    const secciones = obtenerSeccionesEnVivo(letraParaProyectar);
-    const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
+    const seccionesConAcordes = obtenerSeccionesEnVivo(letraOriginal);
+    const seccionesSoloTexto = obtenerSeccionesEnVivo(letraSinAcordes);
+    const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
+    const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
+    const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
 
     return {
-      letra: secciones.length > 1 ? (seccionActual?.letra || "") : letraParaProyectar,
-      seccion: seccionActual?.titulo || "",
+      letra: modoVisualizacionProyeccion === "letras_acordes"
+        ? (seccionConAcordes?.letra || letraOriginal)
+        : (seccionSoloTexto?.letra || letraSinAcordes),
+      letraSoloTexto: seccionSoloTexto?.letra || letraSinAcordes,
+      letraConAcordes: seccionConAcordes?.letra || letraOriginal,
+      seccion: seccionConAcordes?.titulo || seccionSoloTexto?.titulo || "",
       indiceSeccion: indiceSeccionEnVivo,
-      totalSecciones: secciones.length,
+      totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
       indiceCancion: indiceCancionEnVivo,
       modoVisualizacion: modoVisualizacionProyeccion,
       titulo: cancionActual.titulo || objetoRepo.titulo || ""
@@ -1061,7 +1069,14 @@ export default function App() {
           scrollProyeccionRef.current?.scrollTo({ y: 0, animated: false });
         });
       }
-      setDatosProyeccion(payload || null);
+      const modoLocal = modoPantallaProyeccion;
+      setDatosProyeccion(payload ? {
+        ...payload,
+        letra: modoLocal === "letras_acordes"
+          ? (payload.letraConAcordes || payload.letra || "")
+          : (payload.letraSoloTexto || payload.letra || ""),
+        modoVisualizacion: modoLocal
+      } : null);
     });
 
     canal.on("broadcast", { event: "desplazar" }, ({ payload }) => {
@@ -2122,6 +2137,7 @@ export default function App() {
 
     const url = new URL(window.location.href);
     url.searchParams.set("soundTeamProjection", id);
+    url.searchParams.set("soundTeamProjectionMode", "letras");
     url.hash = "";
 
     idProyeccionRef.current = id;
@@ -2155,6 +2171,13 @@ export default function App() {
         setMensajeProyeccion("No se pudo conectar la proyección. Revisa la conexión e inténtalo de nuevo.");
       }
     });
+  };
+
+  const abrirPantallaMusicos = () => {
+    if (Platform.OS !== "web" || typeof window === "undefined" || !enlaceProyeccion) return;
+    const url = new URL(enlaceProyeccion);
+    url.searchParams.set("soundTeamProjectionMode", "letras_acordes");
+    window.open(url.toString(), "soundteam-proyeccion-musicos", "popup=yes,width=1280,height=800");
   };
 
   const cerrarProyeccion = async () => {
@@ -2512,12 +2535,20 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
                 {!!enlaceProyeccion && (
-                  <TouchableOpacity
-                    onPress={copiarEnlaceProyeccion}
-                    style={{ backgroundColor: "#334155", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
-                  >
-                    <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para otra pantalla</Text>
-                  </TouchableOpacity>
+                  <>
+                    <TouchableOpacity
+                      onPress={abrirPantallaMusicos}
+                      style={{ backgroundColor: "#6D28D9", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>↗ Abrir pantalla de músicos · Letras y acordes</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={copiarEnlaceProyeccion}
+                      style={{ backgroundColor: "#334155", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para pantalla de letras</Text>
+                    </TouchableOpacity>
+                  </>
                 )}
                 {proyeccionAbierta && (
                   <TouchableOpacity
@@ -2529,15 +2560,8 @@ export default function App() {
                 )}
               </View>
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
-                <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>CONTENIDO DE LA PANTALLA DE PROYECCIÓN</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
-                  {[{ value: "letras", label: "Solo letras" }, { value: "letras_acordes", label: "Letras y acordes" }].map(opcion => (
-                    <TouchableOpacity key={opcion.value} onPress={() => setModoVisualizacionProyeccion(opcion.value)} style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: modoVisualizacionProyeccion === opcion.value ? "#2563EB" : "#334155", borderWidth: 1, borderColor: modoVisualizacionProyeccion === opcion.value ? "#60A5FA" : "#475569" }}>
-                      <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>{opcion.label}{modoVisualizacionProyeccion === opcion.value ? " ✓" : ""}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <Text style={{ color: "#94A3B8", fontSize: 10, marginTop: 7 }}>La proyección mantiene el tono original, aunque el músico transponga su pantalla.</Text>
+                <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>
+                <Text style={{ color: "#CBD5E1", fontSize: 11 }}>Congregación: solo letras. Pantalla de músicos: letras y acordes. Ambas avanzan juntas y conservan el tono original.</Text>
               </View>
               {proyeccionAbierta && (
                 <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>

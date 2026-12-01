@@ -152,6 +152,29 @@ const NOTAS_CROMATICAS = [
   "F#", "G", "G#", "A", "A#", "B"
 ];
 
+const normalizarTonalidad = (valor) => {
+  const texto = String(valor || "C").trim();
+  const coincidencia = texto.match(/^([A-Ga-g])([#b]?)(.*)$/);
+  return coincidencia
+    ? `${coincidencia[1].toUpperCase()}${coincidencia[2]}${coincidencia[3].trim()}`
+    : texto;
+};
+
+const obtenerTonalidadesRepertorio = (canciones = []) => {
+  const tonos = [...new Set(canciones
+    .map(c => normalizarTonalidad(c.tono))
+    .filter(Boolean))];
+
+  return tonos.sort((a, b) => {
+    const indiceA = NOTAS_CROMATICAS.indexOf(a);
+    const indiceB = NOTAS_CROMATICAS.indexOf(b);
+    if (indiceA !== -1 && indiceB !== -1) return indiceA - indiceB;
+    if (indiceA !== -1) return -1;
+    if (indiceB !== -1) return 1;
+    return a.localeCompare(b, "es");
+  });
+};
+
 const obtenerNota = (nota, semitonos = 0) => {
   const equivalencias = { Db: 1, Eb: 3, Gb: 6, Ab: 8, Bb: 10 };
   const indice = equivalencias[nota] !== undefined
@@ -212,9 +235,13 @@ const convertirANashville = (letra, tono) => {
 };
 
 export default function App() {
-  const idProyeccionURL = Platform.OS === "web" && typeof window !== "undefined"
-    ? new URLSearchParams(window.location.search).get("soundTeamProjection")
+  const parametrosProyeccion = Platform.OS === "web" && typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search)
     : null;
+  const idProyeccionURL = parametrosProyeccion?.get("soundTeamProjection") || null;
+  const modoPantallaProyeccion = parametrosProyeccion?.get("soundTeamProjectionMode") === "letras_acordes"
+    ? "letras_acordes"
+    : "letras";
   const esModoProyeccion = !!idProyeccionURL;
   const [datosProyeccion, setDatosProyeccion] = useState(null);
   const googleLoginEnCursoRef = useRef(false);
@@ -990,17 +1017,21 @@ export default function App() {
         return !tokens.every(token => patronAcorde.test(token));
       })
       .join("\n");
-    const letraParaProyectar = modoVisualizacionProyeccion === "letras_acordes"
-      ? letraOriginal
-      : letraSinAcordes;
-    const secciones = obtenerSeccionesEnVivo(letraParaProyectar);
-    const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
+    const seccionesConAcordes = obtenerSeccionesEnVivo(letraOriginal);
+    const seccionesSoloTexto = obtenerSeccionesEnVivo(letraSinAcordes);
+    const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
+    const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
+    const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
 
     return {
-      letra: secciones.length > 1 ? (seccionActual?.letra || "") : letraParaProyectar,
-      seccion: seccionActual?.titulo || "",
+      letra: modoVisualizacionProyeccion === "letras_acordes"
+        ? (seccionConAcordes?.letra || letraOriginal)
+        : (seccionSoloTexto?.letra || letraSinAcordes),
+      letraSoloTexto: seccionSoloTexto?.letra || letraSinAcordes,
+      letraConAcordes: seccionConAcordes?.letra || letraOriginal,
+      seccion: seccionConAcordes?.titulo || seccionSoloTexto?.titulo || "",
       indiceSeccion: indiceSeccionEnVivo,
-      totalSecciones: secciones.length,
+      totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
       indiceCancion: indiceCancionEnVivo,
       modoVisualizacion: modoVisualizacionProyeccion,
       titulo: cancionActual.titulo || objetoRepo.titulo || ""
@@ -1038,7 +1069,14 @@ export default function App() {
           scrollProyeccionRef.current?.scrollTo({ y: 0, animated: false });
         });
       }
-      setDatosProyeccion(payload || null);
+      const modoLocal = modoPantallaProyeccion;
+      setDatosProyeccion(payload ? {
+        ...payload,
+        letra: modoLocal === "letras_acordes"
+          ? (payload.letraConAcordes || payload.letra || "")
+          : (payload.letraSoloTexto || payload.letra || ""),
+        modoVisualizacion: modoLocal
+      } : null);
     });
 
     canal.on("broadcast", { event: "desplazar" }, ({ payload }) => {
@@ -1135,6 +1173,7 @@ export default function App() {
   const [nuevaLetraCancion, setNuevaLetraCancion] = useState("");
   const [etiquetasActuales, setEtiquetasActuales] = useState([]);
   const [mostrarFormularioCancion, setMostrarFormularioCancion] = useState(false);
+  const [mostrarBibliotecaMusical, setMostrarBibliotecaMusical] = useState(true);
   const [seccionCancionActiva, setSeccionCancionActiva] = useState(0);
   const [seccionesEditorCancion, setSeccionesEditorCancion] = useState([{ id: 1, titulo: "ESTROFA 1", letra: "" }]);
   const scrollLetraRef = useRef(null);
@@ -2098,6 +2137,7 @@ export default function App() {
 
     const url = new URL(window.location.href);
     url.searchParams.set("soundTeamProjection", id);
+    url.searchParams.set("soundTeamProjectionMode", "letras");
     url.hash = "";
 
     idProyeccionRef.current = id;
@@ -2131,6 +2171,13 @@ export default function App() {
         setMensajeProyeccion("No se pudo conectar la proyección. Revisa la conexión e inténtalo de nuevo.");
       }
     });
+  };
+
+  const abrirPantallaMusicos = () => {
+    if (Platform.OS !== "web" || typeof window === "undefined" || !enlaceProyeccion) return;
+    const url = new URL(enlaceProyeccion);
+    url.searchParams.set("soundTeamProjectionMode", "letras_acordes");
+    window.open(url.toString(), "soundteam-proyeccion-musicos", "popup=yes,width=1280,height=800");
   };
 
   const cerrarProyeccion = async () => {
@@ -2488,12 +2535,20 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
                 {!!enlaceProyeccion && (
-                  <TouchableOpacity
-                    onPress={copiarEnlaceProyeccion}
-                    style={{ backgroundColor: "#334155", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
-                  >
-                    <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para otra pantalla</Text>
-                  </TouchableOpacity>
+                  <>
+                    <TouchableOpacity
+                      onPress={abrirPantallaMusicos}
+                      style={{ backgroundColor: "#6D28D9", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>↗ Abrir pantalla de músicos · Letras y acordes</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={copiarEnlaceProyeccion}
+                      style={{ backgroundColor: "#334155", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para pantalla de letras</Text>
+                    </TouchableOpacity>
+                  </>
                 )}
                 {proyeccionAbierta && (
                   <TouchableOpacity
@@ -2505,15 +2560,8 @@ export default function App() {
                 )}
               </View>
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
-                <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>CONTENIDO DE LA PANTALLA DE PROYECCIÓN</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
-                  {[{ value: "letras", label: "Solo letras" }, { value: "letras_acordes", label: "Letras y acordes" }].map(opcion => (
-                    <TouchableOpacity key={opcion.value} onPress={() => setModoVisualizacionProyeccion(opcion.value)} style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: modoVisualizacionProyeccion === opcion.value ? "#2563EB" : "#334155", borderWidth: 1, borderColor: modoVisualizacionProyeccion === opcion.value ? "#60A5FA" : "#475569" }}>
-                      <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>{opcion.label}{modoVisualizacionProyeccion === opcion.value ? " ✓" : ""}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <Text style={{ color: "#94A3B8", fontSize: 10, marginTop: 7 }}>La proyección mantiene el tono original, aunque el músico transponga su pantalla.</Text>
+                <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>
+                <Text style={{ color: "#CBD5E1", fontSize: 11 }}>Congregación: solo letras. Pantalla de músicos: letras y acordes. Ambas avanzan juntas y conservan el tono original.</Text>
               </View>
               {proyeccionAbierta && (
                 <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
@@ -4002,6 +4050,7 @@ export default function App() {
                             setIdCancionEditando(c.id);
                             setModoEdicionCancion(true);
                             setMostrarFormularioCancion(true);
+                            setMostrarBibliotecaMusical(false);
                             setCancionSeleccionadaDetalle(null);
                           }}
                         >
@@ -4084,7 +4133,7 @@ export default function App() {
                     <>
                     {puedeAgregarCancion && (
                       <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, marginBottom: 12, borderWidth: 1, borderRadius: 16, padding: 17 }]}>
-                        <TouchableOpacity onPress={() => { setMostrarFormularioCancion(v => !v); if (mostrarFormularioCancion) { setModoEdicionCancion(false); setIdCancionEditando(null); } }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: mostrarFormularioCancion ? 14 : 0, paddingVertical: 4 }}>
+                        <TouchableOpacity onPress={() => { setMostrarFormularioCancion(v => !v); if (mostrarFormularioCancion) { setModoEdicionCancion(false); setIdCancionEditando(null); setMostrarBibliotecaMusical(true); } }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: mostrarFormularioCancion ? 14 : 0, paddingVertical: 4 }}>
                           <Text style={[styles.cardTitle, { color: t.textMain, fontSize: 16 }]}>{modoEdicionCancion ? "✏️ Editar canción" : "＋ Agregar nueva canción"}</Text>
                           <Text style={{ color: t.primary, fontSize: 18, fontWeight: "900" }}>{mostrarFormularioCancion ? "−" : "+"}</Text>
                         </TouchableOpacity>
@@ -4132,7 +4181,7 @@ export default function App() {
                                 <TouchableOpacity disabled={index === seccionesEditorCancion.length-1} onPress={() => setSeccionesEditorCancion(prev => { const next = [...prev]; [next[index+1], next[index]] = [next[index], next[index+1]]; return next; })} style={{ padding: 7, opacity: index === seccionesEditorCancion.length-1 ? 0.3 : 1 }}><Text style={{ color: t.textMain, fontWeight: "900" }}>↓</Text></TouchableOpacity>
                                 <TouchableOpacity disabled={seccionesEditorCancion.length === 1} onPress={() => setSeccionesEditorCancion(prev => prev.filter(s => s.id !== seccion.id))} style={{ padding: 7, opacity: seccionesEditorCancion.length === 1 ? 0.3 : 1 }}><Text style={{ color: "#F87171", fontWeight: "900" }}>✕</Text></TouchableOpacity>
                               </View>
-                              <TextInput style={{ color: t.textMain, minHeight: 105, textAlignVertical: "top", padding: 10, borderRadius: 9, backgroundColor: t.cardBg }} placeholder="Escribe la letra y coloca los acordes así: [C] [G] [Am]..." placeholderTextColor={t.textSub} multiline value={seccion.letra} onChangeText={v => setSeccionesEditorCancion(prev => prev.map(s => s.id === seccion.id ? { ...s, letra: v } : s))} />
+                              <TextInput style={{ color: t.textMain, minHeight: esMovil ? 280 : 360, height: esMovil ? 280 : 360, textAlignVertical: "top", padding: 14, borderRadius: 9, backgroundColor: t.cardBg, fontSize: 14, lineHeight: 22 }} placeholder="Escribe la letra y coloca los acordes así: [C] [G] [Am]..." placeholderTextColor={t.textSub} multiline value={seccion.letra} onChangeText={v => setSeccionesEditorCancion(prev => prev.map(s => s.id === seccion.id ? { ...s, letra: v } : s))} />
                             </View>
                           ))}
                         </View>
@@ -4143,10 +4192,14 @@ export default function App() {
                       </View>
                     )}
                     <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, padding: esMovil ? 13 : 19 }]}>
-                      <View style={{ marginBottom: 15 }}>
-                        <Text style={{ color: t.textMain, fontSize: 20, fontWeight: "900", marginBottom: 4 }}>Biblioteca musical</Text>
-                        <Text style={{ color: t.textSub, fontSize: 12 }}>Canciones de {sedeActual.nombre} · {repertorio.length} en total</Text>
-                      </View>
+                      <TouchableOpacity onPress={() => setMostrarBibliotecaMusical(v => !v)} style={{ marginBottom: mostrarBibliotecaMusical ? 15 : 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 5 }}>
+                        <View>
+                          <Text style={{ color: t.textMain, fontSize: 20, fontWeight: "900", marginBottom: 4 }}>Biblioteca musical</Text>
+                          <Text style={{ color: t.textSub, fontSize: 12 }}>Canciones de {sedeActual.nombre} · {repertorio.length} en total</Text>
+                        </View>
+                        <Text style={{ color: t.primary, fontSize: 20, fontWeight: "900" }}>{mostrarBibliotecaMusical ? "−" : "+"}</Text>
+                      </TouchableOpacity>
+                      {mostrarBibliotecaMusical && <>
                       <TextInput value={busquedaRepertorio} onChangeText={setBusquedaRepertorio} placeholder="Buscar canción o artista..." placeholderTextColor={t.textSub} style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 12, minHeight: 46, paddingHorizontal: 14, color: t.textMain, marginBottom: 12 }} />
                       <View style={{ flexDirection: "row", gap: 8, marginBottom: 15 }}>
                         {[{ key: "todos", label: "Todas" }, { key: "lenta", label: "🕯️ Lentas" }, { key: "rapida", label: "⚡ Rápidas" }].map(op => (
@@ -4156,22 +4209,22 @@ export default function App() {
                         ))}
                       </View>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
-                        {NOTAS_CROMATICAS.map(nota => {
-                          const cantidad = repertorio.filter(c => String(c.tono || "C").trim().toUpperCase() === nota).length;
+                        {obtenerTonalidadesRepertorio(repertorio).map(nota => {
+                          const cantidad = repertorio.filter(c => normalizarTonalidad(c.tono) === nota).length;
                           return <TouchableOpacity key={nota} onPress={() => setNotasRepertorioAbiertas(actual => ({ ...actual, [nota]: !actual[nota] }))} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 20, backgroundColor: notasRepertorioAbiertas[nota] ? t.primary : t.bg, borderWidth: 1, borderColor: notasRepertorioAbiertas[nota] ? t.primary : t.border }}>
                             <Text style={{ color: notasRepertorioAbiertas[nota] ? "#FFFFFF" : t.textMain, fontSize: 11, fontWeight: "800" }}>{nota} · {cantidad}</Text>
                           </TouchableOpacity>;
                         })}
                       </View>
-                      {[...NOTAS_CROMATICAS, "Otros"].map((nota) => {
+                      {obtenerTonalidadesRepertorio(repertorio).map((nota) => {
                          const cancionesNota = repertorio.filter((c) => {
                            const textoBusqueda = busquedaRepertorio.trim().toLowerCase();
                            const coincideTexto = !textoBusqueda || String(c.titulo || "").toLowerCase().includes(textoBusqueda) || String(c.artista || "").toLowerCase().includes(textoBusqueda);
                            const tipo = String(c.tipoSet || c.tipo_set || "lenta").toLowerCase();
                            const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
                            if (!coincideTexto || !coincideTipo) return false;
-                           const tono = String(c.tono || "C").trim().toUpperCase();
-                           return nota === "Otros" ? !NOTAS_CROMATICAS.includes(tono) : tono === nota;
+                           const tono = normalizarTonalidad(c.tono);
+                           return tono === nota;
                          });
                          if (!cancionesNota.length) return null;
                          const abierta = !!busquedaRepertorio.trim() || !!notasRepertorioAbiertas[nota];
@@ -4212,6 +4265,7 @@ export default function App() {
                            </View>
                          );
                        })}
+                      </>}
                     </View>
                     </>
                   )}

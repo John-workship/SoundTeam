@@ -152,6 +152,21 @@ const NOTAS_CROMATICAS = [
   "F#", "G", "G#", "A", "A#", "B"
 ];
 
+const obtenerTonalidadesRepertorio = (canciones = []) => {
+  const tonos = [...new Set(canciones
+    .map(c => String(c.tono || "C").trim().toUpperCase())
+    .filter(Boolean))];
+
+  return tonos.sort((a, b) => {
+    const indiceA = NOTAS_CROMATICAS.indexOf(a);
+    const indiceB = NOTAS_CROMATICAS.indexOf(b);
+    if (indiceA !== -1 && indiceB !== -1) return indiceA - indiceB;
+    if (indiceA !== -1) return -1;
+    if (indiceB !== -1) return 1;
+    return a.localeCompare(b, "es");
+  });
+};
+
 const obtenerNota = (nota, semitonos = 0) => {
   const equivalencias = { Db: 1, Eb: 3, Gb: 6, Ab: 8, Bb: 10 };
   const indice = equivalencias[nota] !== undefined
@@ -4156,14 +4171,14 @@ export default function App() {
                         ))}
                       </View>
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
-                        {NOTAS_CROMATICAS.map(nota => {
+                        {obtenerTonalidadesRepertorio(repertorio).map(nota => {
                           const cantidad = repertorio.filter(c => String(c.tono || "C").trim().toUpperCase() === nota).length;
                           return <TouchableOpacity key={nota} onPress={() => setNotasRepertorioAbiertas(actual => ({ ...actual, [nota]: !actual[nota] }))} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 20, backgroundColor: notasRepertorioAbiertas[nota] ? t.primary : t.bg, borderWidth: 1, borderColor: notasRepertorioAbiertas[nota] ? t.primary : t.border }}>
                             <Text style={{ color: notasRepertorioAbiertas[nota] ? "#FFFFFF" : t.textMain, fontSize: 11, fontWeight: "800" }}>{nota} · {cantidad}</Text>
                           </TouchableOpacity>;
                         })}
                       </View>
-                      {[...NOTAS_CROMATICAS, "Otros"].map((nota) => {
+                      {obtenerTonalidadesRepertorio(repertorio).map((nota) => {
                          const cancionesNota = repertorio.filter((c) => {
                            const textoBusqueda = busquedaRepertorio.trim().toLowerCase();
                            const coincideTexto = !textoBusqueda || String(c.titulo || "").toLowerCase().includes(textoBusqueda) || String(c.artista || "").toLowerCase().includes(textoBusqueda);
@@ -4171,7 +4186,7 @@ export default function App() {
                            const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
                            if (!coincideTexto || !coincideTipo) return false;
                            const tono = String(c.tono || "C").trim().toUpperCase();
-                           return nota === "Otros" ? !NOTAS_CROMATICAS.includes(tono) : tono === nota;
+                           return tono === nota;
                          });
                          if (!cancionesNota.length) return null;
                          const abierta = !!busquedaRepertorio.trim() || !!notasRepertorioAbiertas[nota];

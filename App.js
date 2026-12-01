@@ -979,9 +979,20 @@ export default function App() {
     const letraOriginal = objetoRepo.letra || cancionActual.letra || "[INTRO]\nLetra no disponible en biblioteca.";
     // La proyección siempre conserva la tonalidad original: la transposición/Nashville
     // pertenece exclusivamente a la vista de trabajo del músico.
+    const letraSinAcordes = String(letraOriginal)
+      .replace(/\[[^\]]+\]/g, "")
+      .split(/\r?\n/)
+      .filter(linea => {
+        const limpia = linea.trim();
+        if (!limpia) return true;
+        const tokens = limpia.split(/\s+/);
+        const patronAcorde = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
+        return !tokens.every(token => patronAcorde.test(token));
+      })
+      .join("\\n");
     const letraParaProyectar = modoVisualizacionProyeccion === "letras_acordes"
       ? letraOriginal
-      : letraOriginal.replace(/\[[^\]]+\]/g, "");
+      : letraSinAcordes;
     const secciones = obtenerSeccionesEnVivo(letraParaProyectar);
     const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
 

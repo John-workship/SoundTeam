@@ -284,6 +284,8 @@ export default function App() {
   const [cargandoAuth, setCargandoAuth] = useState(false);
   const [errorAuth, setErrorAuth] = useState("");
   const [errorDatos, setErrorDatos] = useState("");
+  const [nombreNuevaOrganizacion, setNombreNuevaOrganizacion] = useState("");
+  const [creandoOrganizacion, setCreandoOrganizacion] = useState(false);
 
   const sincronizarDatosApp = async () => {
     if (!organizacionId || !actorIntegranteId) return false;
@@ -1544,6 +1546,23 @@ export default function App() {
     setRepertorio([]);
     setMensajesChat([]);
     setIdServicioChatActivo(null);
+  };
+
+  const crearOrganizacion = async () => {
+    const nombre = nombreNuevaOrganizacion.trim();
+    if (!nombre) { alert("Escribe el nombre de la iglesia u organización."); return; }
+    if (nombre.length > 120) { alert("El nombre no puede superar los 120 caracteres."); return; }
+    if (rolUsuario !== "propietario") { alert("Solo el propietario de SoundTeam puede crear organizaciones."); return; }
+    setCreandoOrganizacion(true);
+    const { error } = await supabase.rpc("soundteam_crear_organizacion_v1", {
+      p_nombre: nombre,
+      p_nombre_propietario: usuario || emailUsuario || "Propietario",
+    });
+    setCreandoOrganizacion(false);
+    if (error) { alert("No se pudo crear la organización: " + error.message); return; }
+    setNombreNuevaOrganizacion("");
+    await volverASeleccionPerfiles();
+    alert("La organización \"" + nombre + "\" fue creada. Ahora selecciona su perfil para ingresar.");
   };
 
   const recargarDatosApp = async () => {
@@ -3582,6 +3601,19 @@ export default function App() {
                     <Text style={{ color: "#FFFFFF", fontSize: esMovil ? 25 : 32, fontWeight: "900", marginTop: 8 }}>Ajustes</Text>
                     <Text style={{ color: "#E8EAFE", fontSize: 12, marginTop: 6 }}>Administra tu perfil y la apariencia de tu aplicación.</Text>
                   </View>
+                  {rolUsuario === "propietario" && (
+                    <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, padding: esMovil ? 16 : 22 }]}>
+
+                      <Text style={{ color: t.primary, fontSize: 10, fontWeight: "900", letterSpacing: 1.3, marginBottom: 7 }}>ADMINISTRACIÓN DE SOUNDTEAM</Text>
+                      <Text style={{ color: t.textMain, fontSize: 18, fontWeight: "900", marginBottom: 6 }}>Crear otra organización</Text>
+                      <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 18, marginBottom: 14 }}>Registra otra iglesia o ministerio con sus propios integrantes, sedes, servicios y repertorio. Sus datos quedarán separados de {perfilActivo?.organizacion_nombre || "esta organización"}.</Text>
+                      <TextInput value={nombreNuevaOrganizacion} onChangeText={setNombreNuevaOrganizacion} placeholder="Nombre de la iglesia u organización" placeholderTextColor={t.textSub} maxLength={120} editable={!creandoOrganizacion} style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain, borderRadius: 11, marginBottom: 10 }]} />
+                      <TouchableOpacity onPress={crearOrganizacion} disabled={creandoOrganizacion || !nombreNuevaOrganizacion.trim()} style={{ backgroundColor: t.primary, borderRadius: 11, padding: 14, alignItems: "center", opacity: creandoOrganizacion || !nombreNuevaOrganizacion.trim() ? 0.55 : 1 }}>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 12 }}>{creandoOrganizacion ? "Creando organización..." : "＋ Crear organización"}</Text>
+                      </TouchableOpacity>
+                      <Text style={{ color: t.textSub, fontSize: 10, lineHeight: 16, marginTop: 10 }}>Tu cuenta quedará como propietario de la nueva organización. Se creará inicialmente con una sede General; podrás administrar sus integrantes desde ese espacio.</Text>
+                    </View>
+                  )}
                   <View style={{ backgroundColor: "#073B78", borderColor: "#27A7FF", borderWidth: 1.5, borderRadius: esMovil ? 19 : 24, padding: esMovil ? 17 : 23, marginBottom: 18, overflow: "hidden", shadowColor: "#168BFF", shadowOpacity: 0.38, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 8 }}>
                     <View style={{ position: "absolute", top: -38, right: -22, width: 150, height: 150, borderRadius: 75, backgroundColor: "#168BFF", opacity: 0.22 }} />
                     <View style={{ position: "absolute", bottom: -55, right: 65, width: 125, height: 125, borderRadius: 63, backgroundColor: "#8B5CF6", opacity: 0.22 }} />

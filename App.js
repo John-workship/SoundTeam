@@ -989,7 +989,7 @@ export default function App() {
         const patronAcorde = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
         return !tokens.every(token => patronAcorde.test(token));
       })
-      .join("\\n");
+      .join("\n");
     const letraParaProyectar = modoVisualizacionProyeccion === "letras_acordes"
       ? letraOriginal
       : letraSinAcordes;

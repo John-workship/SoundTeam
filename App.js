@@ -2608,6 +2608,25 @@ export default function App() {
     : estilosFondosPublico.negro;
   const overlayFondoRecibido = Math.max(0, Math.min(85, Number(fondoRecibidoPublico?.darkness ?? 48))) / 100;
 
+  const renderLetraMusicosColoreada = (texto) => {
+    const patronSeccion = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
+    const patronAcorde = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
+    return String(texto || "").split("\\n").map((linea, indiceLinea, lineas) => {
+      const seccion = linea.trim().match(patronSeccion);
+      if (seccion) {
+        return <Text key={`sec-${indiceLinea}`} style={{ color: "#FBBF24", fontWeight: "900" }}>{seccion[1].toUpperCase()}{indiceLinea < lineas.length - 1 ? "\\n" : ""}</Text>;
+      }
+      const partes = linea.split(/(\\[[^\\]]+\\])/g);
+      return <Text key={`linea-${indiceLinea}`} style={{ color: "#FFFFFF" }}>{partes.map((parte, indiceParte) => {
+        const acorde = parte.match(/^\\[([^\\]]+)\\]$/);
+        if (acorde && patronAcorde.test(acorde[1])) {
+          return <Text key={indiceParte} style={{ color: "#FF5B5B", fontWeight: "900" }}>{acorde[1]}</Text>;
+        }
+        return acorde ? acorde[1] : parte;
+      })}{indiceLinea < lineas.length - 1 ? "\\n" : ""}</Text>;
+    });
+  };
+
   if (!sesionIniciada && !esModoProyeccion) {
     return (
       <View style={[styles.loginContainer, { backgroundColor: t.bg }]}>
@@ -2761,9 +2780,9 @@ export default function App() {
           <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24, overflow: "hidden" }}>
             {modoPantallaProyeccion === "letras" && !!fondoRecibidoPublico?.image && <Image source={{ uri: fondoRecibidoPublico.image }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
             {modoPantallaProyeccion === "letras" && overlayFondoRecibido > 0 && <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${overlayFondoRecibido})` }} />}
-            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && <Text style={{ color: "#FBBF24", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "900", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
             <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
-              {datosProyeccion?.letra || ""}
+              {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
             </Text>
           </View>
         ) : (
@@ -2776,9 +2795,9 @@ export default function App() {
               scrollEventThrottle={16}
               contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 36 }}
             >
-              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#FBBF24", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "900", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
               <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)), lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
-                {datosProyeccion?.letra || ""}
+                {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
               </Text>
             </ScrollView>
           </View>

@@ -1073,27 +1073,28 @@ export default function App() {
   const [filtroTipoRepertorio, setFiltroTipoRepertorio] = useState("todos");
 
   const obtenerSeccionesEnVivo = (letra) => {
-    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[- ]?CORO|POST[- ]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
-    const lineas = String(letra || "").replace(/\r/g, "").split("\n");
+    const encabezado = /^\\s*\\[(INTRO(?:DUCCIÓN)?|V\\s*\\d+|ESTROFA(?:\\s*\\d+)?|VERSO(?:\\s*\\d+)?|CORO(?:\\s*\\d+)?|ESTRIBILLO|PRE[- ]?CORO|POST[- ]?CORO|PUENTE(?:\\s*\\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\\]\\s*$/i;
+    const lineas = String(letra || "").replace(/\\r/g, "").split("\\n");
     const secciones = [];
-    let actual = { titulo: "Canción completa", lineas: [] };
+    let actual = { titulo: "", lineas: [] };
 
     lineas.forEach(linea => {
       const match = linea.trim().match(encabezado);
       if (match) {
-        if (actual.lineas.length || actual.titulo !== "Canción completa") secciones.push(actual);
-        actual = { titulo: match[1].replace(/\s+/g, " ").toUpperCase(), lineas: [] };
+        // Ignorar el bloque inicial si solo contiene saltos de línea o espacios.
+        if (actual.lineas.some(texto => texto.trim())) secciones.push(actual);
+        actual = { titulo: match[1].replace(/\\s+/g, " ").toUpperCase(), lineas: [] };
       } else {
         actual.lineas.push(linea);
       }
     });
 
-    if (actual.lineas.length || secciones.length === 0) secciones.push(actual);
+    if (actual.lineas.some(texto => texto.trim()) || secciones.length === 0) secciones.push(actual);
 
     return secciones.map((seccion, index) => {
       const titulo = seccion.titulo.toUpperCase();
-      let abreviatura = titulo.slice(0, 3);
-      if (/^(ESTROFA|VERSO|V)\s*(\d+)?$/.test(titulo)) abreviatura = "V" + ((titulo.match(/\d+/) || [index + 1])[0]);
+      let abreviatura = titulo ? titulo.slice(0, 3) : "LETRA";
+      if (/^(ESTROFA|VERSO|V)\\s*(\\d+)?$/.test(titulo)) abreviatura = "V" + ((titulo.match(/\\d+/) || [index + 1])[0]);
       else if (/CORO|ESTRIBILLO/.test(titulo)) abreviatura = "C";
       else if (/PRE/.test(titulo)) abreviatura = "PC";
       else if (/POST/.test(titulo)) abreviatura = "PoC";
@@ -1107,7 +1108,7 @@ export default function App() {
       else if (/VUELTA/.test(titulo)) abreviatura = "Vu";
       else if (/VAMP/.test(titulo)) abreviatura = "Va";
       else if (/BREAKDOWN/.test(titulo)) abreviatura = "BD";
-      return { ...seccion, abreviatura, letra: seccion.lineas.join("\n").trim() };
+      return { ...seccion, abreviatura, letra: seccion.lineas.join("\\n").trim() };
     });
   };
 

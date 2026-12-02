@@ -599,6 +599,8 @@ export default function App() {
   const [modoEnVivoActivo, setModoEnVivoActivo] = useState(false);
   const [indiceCancionEnVivo, setIndiceCancionEnVivo] = useState(0);
   const [indiceSeccionEnVivo, setIndiceSeccionEnVivo] = useState(0);
+  const [indiceDiapositivaEnVivo, setIndiceDiapositivaEnVivo] = useState(0);
+  const [modoPresentacionProyeccion, setModoPresentacionProyeccion] = useState("diapositivas");
   const [proyeccionAbierta, setProyeccionAbierta] = useState(false);
   const [enlaceProyeccion, setEnlaceProyeccion] = useState("");
   const [mensajeProyeccion, setMensajeProyeccion] = useState("");
@@ -611,6 +613,7 @@ export default function App() {
   const idProyeccionRef = useRef(null);
   const estadoProyeccionRef = useRef({ modoActivo: false, payload: { letra: "" } });
   const [setlistEnVivoActual, setSetlistEnVivoActual] = useState([]);
+  const [repertorio, setRepertorio] = useState([]);
   const [metronomoActivo, setMetronomoActivo] = useState(false);
   const [pulsoActivo, setPulsoActivo] = useState(false);
   const [bpmClick, setBpmClick] = useState(120);
@@ -630,10 +633,24 @@ export default function App() {
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
   const [modoVisualizacionProyeccion, setModoVisualizacionProyeccion] = useState("letras");
+  const [midiConectado, setMidiConectado] = useState(false);
+  const [mensajeMidi, setMensajeMidi] = useState("Control MIDI sin conectar");
+  const [accionAprendiendoMidi, setAccionAprendiendoMidi] = useState(null);
+  const [asignacionesMidi, setAsignacionesMidi] = useState(() => {
+    if (typeof window === "undefined") return {};
+    try { return JSON.parse(window.localStorage.getItem("soundteam-midi-mapping") || "{}"); }
+    catch (_) { return {}; }
+  });
+  const midiAccessRef = useRef(null);
 
   useEffect(() => {
     setIndiceSeccionEnVivo(0);
+    setIndiceDiapositivaEnVivo(0);
   }, [indiceCancionEnVivo]);
+
+  useEffect(() => {
+    setIndiceDiapositivaEnVivo(0);
+  }, [indiceSeccionEnVivo]);
 
   useEffect(() => {
     setSemitonosEnVivo(0);
@@ -748,6 +765,106 @@ export default function App() {
       setBpmClick(parametrosDestino.bpm);
       setCompasClick(parametrosDestino.compas);
     };
+
+    const navegarDiapositivaEnVivo = (direccion, indiceDirecto = null) => {
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const objetoRepo = repertorio.find(r =>
+        r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()
+      ) || {};
+      const letra = objetoRepo.letra || cancion.letra || "";
+      const secciones = obtenerSeccionesEnVivo(letra);
+      const seccion = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
+      const total = dividirEnDiapositivas(seccion?.letra || letra).length;
+      setIndiceDiapositivaEnVivo(actual => Math.max(0, Math.min(total - 1, indiceDirecto == null ? actual + direccion : indiceDirecto)));
+    };
+
+    const navegarSeccionEnVivo = (direccion) => {
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const objetoRepo = repertorio.find(r =>
+        r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()
+      ) || {};
+      const letra = objetoRepo.letra || cancion.letra || "";
+      const total = obtenerSeccionesEnVivo(letra).length;
+      setIndiceSeccionEnVivo(actual => Math.max(0, Math.min(Math.max(0, total - 1), actual + direccion)));
+      setIndiceDiapositivaEnVivo(0);
+    };
+
+    const ejecutarAccionControl = (accion) => {
+      if (!modoEnVivoActivo) return;
+      if (accion === "seccionAnterior") navegarSeccionEnVivo(-1);
+      else if (accion === "seccionSiguiente") navegarSeccionEnVivo(1);
+      else if (accion === "cancionAnterior") cambiarCancionEnVivo(-1);
+      else if (accion === "cancionSiguiente") cambiarCancionEnVivo(1);
+    };
+
+    const conectarControlMidi = async () => {
+      if (rolUsuario !== "propietario") return;
+      if (Platform.OS !== "web" || typeof navigator === "undefined" || !navigator.requestMIDIAccess) {
+        setMensajeMidi("Este navegador no admite MIDI Web. Puedes usar las flechas del teclado o los botones.");
+        return;
+      }
+      try {
+        const acceso = await navigator.requestMIDIAccess();
+        midiAccessRef.current = acceso;
+        setMidiConectado(true);
+        setMensajeMidi("MIDI disponible. Pulsa «Aprender» y luego el pedal que quieras asignar.");
+      } catch (_) {
+        setMensajeMidi("No se pudo acceder al dispositivo MIDI. Revisa los permisos del navegador.");
+      }
+    };
+
+    useEffect(() => {
+      if (rolUsuario !== "propietario" || typeof window === "undefined") return;
+      const manejarTecla = (evento) => {
+        if (!modoEnVivoActivo) return;
+        const objetivo = evento.target;
+        const etiqueta = String(objetivo?.tagName || "").toLowerCase();
+        if (["input", "textarea", "select"].includes(etiqueta) || objetivo?.isContentEditable) return;
+        const acciones = {
+          ArrowUp: "seccionAnterior",
+          ArrowDown: "seccionSiguiente",
+          ArrowLeft: "cancionAnterior",
+          ArrowRight: "cancionSiguiente"
+        };
+        const accion = acciones[evento.key];
+        if (!accion || evento.repeat) return;
+        evento.preventDefault();
+        ejecutarAccionControl(accion);
+      };
+      window.addEventListener("keydown", manejarTecla);
+      return () => window.removeEventListener("keydown", manejarTecla);
+    }, [rolUsuario, modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
+
+    useEffect(() => {
+      if (rolUsuario !== "propietario" || typeof window === "undefined") return;
+      try { window.localStorage.setItem("soundteam-midi-mapping", JSON.stringify(asignacionesMidi)); } catch (_) {}
+    }, [asignacionesMidi]);
+
+    useEffect(() => {
+      if (rolUsuario !== "propietario") return;
+      const acceso = midiAccessRef.current;
+      if (!acceso) return;
+      const entradas = Array.from(acceso.inputs.values());
+      const manejarMensajeMidi = (evento) => {
+        const [estado, nota, velocidad] = evento.data || [];
+        if ((estado & 0xf0) !== 0x90 || !velocidad) return;
+        if (accionAprendiendoMidi) {
+          setAsignacionesMidi(actual => ({ ...actual, [accionAprendiendoMidi]: nota }));
+          setMensajeMidi(`Pedal asignado: nota MIDI ${nota}.`);
+          setAccionAprendiendoMidi(null);
+          return;
+        }
+        const accion = Object.keys(asignacionesMidi).find(clave => Number(asignacionesMidi[clave]) === Number(nota));
+        if (accion) ejecutarAccionControl(accion);
+      };
+      entradas.forEach(entrada => { entrada.onmidimessage = manejarMensajeMidi; });
+      acceso.onstatechange = () => {
+        setMensajeMidi("Dispositivo MIDI actualizado. Si no responde, vuelve a conectar el controlador.");
+      };
+      return () => {
+        entradas.forEach(entrada => { if (entrada.onmidimessage === manejarMensajeMidi) entrada.onmidimessage = null; });
+      };
+    }, [rolUsuario, midiConectado, accionAprendiendoMidi, asignacionesMidi, modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
 
     // Carga BPM y compás de la canción seleccionada.
     useEffect(() => {
@@ -954,33 +1071,32 @@ export default function App() {
   const [rolesMusicalesNuevo, setRolesMusicalesNuevo] = useState([]);
   const [generandoClaveTemporalId, setGenerandoClaveTemporalId] = useState(null);
 
-  const [repertorio, setRepertorio] = useState([]);
   const [importandoCancionesCongregacionales, setImportandoCancionesCongregacionales] = useState(false);
   const [notasRepertorioAbiertas, setNotasRepertorioAbiertas] = useState({});
   const [busquedaRepertorio, setBusquedaRepertorio] = useState("");
   const [filtroTipoRepertorio, setFiltroTipoRepertorio] = useState("todos");
 
   const obtenerSeccionesEnVivo = (letra) => {
-    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[- ]?CORO|POST[- ]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
+    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
     const lineas = String(letra || "").replace(/\r/g, "").split("\n");
     const secciones = [];
-    let actual = { titulo: "Canción completa", lineas: [] };
+    let actual = { titulo: "", lineas: [] };
 
     lineas.forEach(linea => {
       const match = linea.trim().match(encabezado);
       if (match) {
-        if (actual.lineas.length || actual.titulo !== "Canción completa") secciones.push(actual);
+        if (actual.lineas.some(texto => texto.trim())) secciones.push(actual);
         actual = { titulo: match[1].replace(/\s+/g, " ").toUpperCase(), lineas: [] };
       } else {
         actual.lineas.push(linea);
       }
     });
 
-    if (actual.lineas.length || secciones.length === 0) secciones.push(actual);
+    if (actual.lineas.some(texto => texto.trim()) || secciones.length === 0) secciones.push(actual);
 
     return secciones.map((seccion, index) => {
       const titulo = seccion.titulo.toUpperCase();
-      let abreviatura = titulo.slice(0, 3);
+      let abreviatura = titulo ? titulo.slice(0, 3) : "LETRA";
       if (/^(ESTROFA|VERSO|V)\s*(\d+)?$/.test(titulo)) abreviatura = "V" + ((titulo.match(/\d+/) || [index + 1])[0]);
       else if (/CORO|ESTRIBILLO/.test(titulo)) abreviatura = "C";
       else if (/PRE/.test(titulo)) abreviatura = "PC";
@@ -999,6 +1115,27 @@ export default function App() {
     });
   };
 
+  const dividirEnDiapositivas = (texto, maxLineas = 4, maxCaracteres = 190) => {
+    const lineas = String(texto || "").replace(/\r/g, "").split("\n");
+    const diapositivas = [];
+    let bloque = [];
+    let caracteres = 0;
+    lineas.forEach(linea => {
+      const siguienteCaracteres = caracteres + linea.length;
+      if (bloque.length && (bloque.length >= maxLineas || siguienteCaracteres > maxCaracteres)) {
+        const contenido = bloque.join("\n").trim();
+        if (contenido) diapositivas.push(contenido);
+        bloque = [];
+        caracteres = 0;
+      }
+      bloque.push(linea);
+      caracteres += linea.length;
+    });
+    const ultimo = bloque.join("\n").trim();
+    if (ultimo) diapositivas.push(ultimo);
+    return diapositivas.length ? diapositivas : [""];
+  };
+
   const construirEstadoProyeccion = () => {
     const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
     const objetoRepo = repertorio.find(r =>
@@ -1008,15 +1145,16 @@ export default function App() {
     const letraOriginal = objetoRepo.letra || cancionActual.letra || "[INTRO]\nLetra no disponible en biblioteca.";
     // La proyección siempre conserva la tonalidad original: la transposición/Nashville
     // pertenece exclusivamente a la vista de trabajo del músico.
+    const encabezadoSeccion = /^\s*\[(?:INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[- ]?CORO|POST[- ]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
     const letraSinAcordes = String(letraOriginal)
-      .replace(/\[[^\]]+\]/g, "")
       .split(/\r?\n/)
-      .filter(linea => {
+      .map(linea => encabezadoSeccion.test(linea) ? linea : linea.replace(/\[[^\]]+\]/g, ""))
+      .map(linea => {
         const limpia = linea.trim();
-        if (!limpia) return true;
+        if (!limpia) return linea;
         const tokens = limpia.split(/\s+/);
         const patronAcorde = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
-        return !tokens.every(token => patronAcorde.test(token));
+        return tokens.every(token => patronAcorde.test(token)) ? "" : linea;
       })
       .join("\n");
     const seccionesConAcordes = obtenerSeccionesEnVivo(letraOriginal);
@@ -1024,13 +1162,26 @@ export default function App() {
     const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
+    const diapositivasConAcordes = dividirEnDiapositivas(seccionConAcordes?.letra || letraOriginal);
+    const diapositivasSoloTexto = dividirEnDiapositivas(seccionSoloTexto?.letra || letraSinAcordes);
+    const totalDiapositivas = Math.max(diapositivasConAcordes.length, diapositivasSoloTexto.length);
+    const indiceDiapositiva = Math.min(indiceDiapositivaEnVivo, totalDiapositivas - 1);
+    const letraCompleta = modoVisualizacionProyeccion === "letras_acordes"
+      ? (seccionConAcordes?.letra || letraOriginal)
+      : (seccionSoloTexto?.letra || letraSinAcordes);
+    const letraDiapositiva = modoVisualizacionProyeccion === "letras_acordes"
+      ? (diapositivasConAcordes[indiceDiapositiva] || "")
+      : (diapositivasSoloTexto[indiceDiapositiva] || "");
 
     return {
-      letra: modoVisualizacionProyeccion === "letras_acordes"
-        ? (seccionConAcordes?.letra || letraOriginal)
-        : (seccionSoloTexto?.letra || letraSinAcordes),
+      letra: modoPresentacionProyeccion === "diapositivas" ? letraDiapositiva : letraCompleta,
       letraSoloTexto: seccionSoloTexto?.letra || letraSinAcordes,
       letraConAcordes: seccionConAcordes?.letra || letraOriginal,
+      diapositivasSoloTexto,
+      diapositivasConAcordes,
+      indiceDiapositiva,
+      totalDiapositivas,
+      modoPresentacion: modoPresentacionProyeccion,
       seccion: seccionConAcordes?.titulo || seccionSoloTexto?.titulo || "",
       indiceSeccion: indiceSeccionEnVivo,
       totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
@@ -1072,11 +1223,17 @@ export default function App() {
         });
       }
       const modoLocal = modoPantallaProyeccion;
+      const indiceSlide = Math.max(0, Number(payload?.indiceDiapositiva) || 0);
+      const diapositivasLocal = modoLocal === "letras_acordes"
+        ? payload?.diapositivasConAcordes
+        : payload?.diapositivasSoloTexto;
       setDatosProyeccion(payload ? {
         ...payload,
-        letra: modoLocal === "letras_acordes"
-          ? (payload.letraConAcordes || payload.letra || "")
-          : (payload.letraSoloTexto || payload.letra || ""),
+        letra: payload.modoPresentacion === "diapositivas"
+          ? (diapositivasLocal?.[indiceSlide] || "")
+          : (modoLocal === "letras_acordes"
+            ? (payload.letraConAcordes || payload.letra || "")
+            : (payload.letraSoloTexto || payload.letra || "")),
         modoVisualizacion: modoLocal
       } : null);
     });
@@ -1127,7 +1284,9 @@ export default function App() {
     semitonosEnVivo,
     modoNashvilleEnVivo,
     modoVisualizacionProyeccion,
-    indiceSeccionEnVivo
+    modoPresentacionProyeccion,
+    indiceSeccionEnVivo,
+    indiceDiapositivaEnVivo
   ]);
 
   const cargarRepertorioSupabase = async () => {
@@ -2291,6 +2450,37 @@ export default function App() {
     setMensajeProyeccion("Copia manualmente el enlace que aparece debajo.");
   };
 
+  const copiarEnlacePantallaMusicos = async () => {
+    if (!enlaceProyeccion || typeof window === "undefined") {
+      setMensajeProyeccion("Primero abre la sesión de proyección para generar el enlace de músicos.");
+      return;
+    }
+
+    const urlMusicos = new URL(enlaceProyeccion);
+    urlMusicos.searchParams.set("soundTeamProjectionMode", "letras_acordes");
+    const enlaceMusicos = urlMusicos.toString();
+
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(enlaceMusicos);
+        setMensajeProyeccion("Enlace para pantalla de músicos copiado. Ábrelo en el navegador del monitor de músicos.");
+        return;
+      } catch (_) {}
+    }
+
+    const campoTemporal = document.createElement("textarea");
+    campoTemporal.value = enlaceMusicos;
+    campoTemporal.style.position = "fixed";
+    campoTemporal.style.opacity = "0";
+    document.body.appendChild(campoTemporal);
+    campoTemporal.select();
+    const copiado = document.execCommand("copy");
+    document.body.removeChild(campoTemporal);
+    setMensajeProyeccion(copiado
+      ? "Enlace para pantalla de músicos copiado."
+      : "No se pudo copiar automáticamente. Enlace para músicos: " + enlaceMusicos);
+  };
+
   if (!sesionIniciada && !esModoProyeccion) {
     return (
       <View style={[styles.loginContainer, { backgroundColor: t.bg }]}>
@@ -2440,38 +2630,28 @@ export default function App() {
   return (
     <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg }]}>
       {esModoProyeccion ? (
-        <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000" }}>
-          <ScrollView
-            ref={scrollProyeccionRef}
-            onScroll={event => {
-              posicionScrollProyeccionRef.current = event.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
-            contentContainerStyle={{
-              flexGrow: 1,
-              justifyContent: "center",
-              alignItems: "center",
-              paddingHorizontal: Math.max(24, anchoVentana * 0.06),
-              paddingVertical: 36
-            }}
-          >
-            {!!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
-            <Text
-              selectable
-              style={{
-                color: "#FFFFFF",
-                fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)),
-                lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)),
-                fontWeight: "600",
-                textAlign: "center",
-                width: "100%",
-                maxWidth: 1600
-              }}
-            >
+        datosProyeccion?.modoPresentacion === "diapositivas" ? (
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000", justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24 }}>
+            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+            <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
               {datosProyeccion?.letra || ""}
             </Text>
-          </ScrollView>
-        </View>
+          </View>
+        ) : (
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000" }}>
+            <ScrollView
+              ref={scrollProyeccionRef}
+              onScroll={event => { posicionScrollProyeccionRef.current = event.nativeEvent.contentOffset.y; }}
+              scrollEventThrottle={16}
+              contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 36 }}
+            >
+              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+              <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)), lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
+                {datosProyeccion?.letra || ""}
+              </Text>
+            </ScrollView>
+          </View>
+        )
       ) : (
         <>
       {!!errorDatos && (
@@ -2567,6 +2747,12 @@ export default function App() {
                     >
                       <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para pantalla de letras</Text>
                     </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={copiarEnlacePantallaMusicos}
+                      style={{ backgroundColor: "#5B21B6", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>Copiar enlace para pantalla de músicos</Text>
+                    </TouchableOpacity>
                   </>
                 )}
                 {proyeccionAbierta && (
@@ -2578,32 +2764,43 @@ export default function App() {
                   </TouchableOpacity>
                 )}
               </View>
+              {rolUsuario === "propietario" && (
+              <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: "#334155" }}>
+                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 5 }}>CONTROLADOR MIDI · TECLADO</Text>
+                <Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
+                  <TouchableOpacity onPress={conectarControlMidi} style={{ backgroundColor: midiConectado ? "#166534" : "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 }}>
+                    <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 10 }}>{midiConectado ? "✓ MIDI disponible" : "Conectar MIDI"}</Text>
+                  </TouchableOpacity>
+                  {[
+                    { key: "seccionAnterior", label: "− Sección" },
+                    { key: "seccionSiguiente", label: "+ Sección" },
+                    { key: "cancionAnterior", label: "− Canción" },
+                    { key: "cancionSiguiente", label: "+ Canción" }
+                  ].map(item => (
+                    <TouchableOpacity key={item.key} onPress={() => {
+                      if (!midiConectado) { setMensajeMidi("Conecta primero el controlador MIDI."); return; }
+                      setAccionAprendiendoMidi(item.key);
+                      setMensajeMidi("Esperando la pulsación del pedal para: " + item.label);
+                    }} style={{ backgroundColor: accionAprendiendoMidi === item.key ? "#B45309" : "#334155", paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8 }}>
+                      <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 10 }}>{accionAprendiendoMidi === item.key ? "Pulsa pedal…" : "Asignar " + item.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <Text style={{ color: "#7DD3FC", fontSize: 10 }}>{mensajeMidi}</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 9 }}>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("seccionAnterior")} style={{ backgroundColor: "#334155", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Sección</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("seccionSiguiente")} style={{ backgroundColor: "#334155", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Sección →</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("cancionAnterior")} style={{ backgroundColor: "#475569", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Canción</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("cancionSiguiente")} style={{ backgroundColor: "#2563EB", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Canción →</Text></TouchableOpacity>
+                </View>
+              </View>
+              )}
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
                 <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>
                 <Text style={{ color: "#CBD5E1", fontSize: 11 }}>Congregación: solo letras. Pantalla de músicos: letras y acordes. Ambas avanzan juntas y conservan el tono original.</Text>
               </View>
-              {proyeccionAbierta && (
-                <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
-                  <TouchableOpacity
-                    onPress={() => desplazarLetraProyectada(-1)}
-                    style={{ backgroundColor: "#334155", paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 }}
-                  >
-                    <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 12 }}>↑ Subir letra</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={volverAlInicioDeProyeccion}
-                    style={{ backgroundColor: "#475569", paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 }}
-                  >
-                    <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 12 }}>↥ Inicio</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => desplazarLetraProyectada(1)}
-                    style={{ backgroundColor: "#0284C7", paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 }}
-                  >
-                    <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 12 }}>↓ Bajar letra</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+
               {!!mensajeProyeccion && (
                 <Text style={{ color: "#7DD3FC", fontSize: 10, textAlign: "center", marginBottom: 10 }}>
                   {mensajeProyeccion}
@@ -2749,14 +2946,45 @@ export default function App() {
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
               return <>
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
-                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => setIndiceSeccionEnVivo(index)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
+                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => { setIndiceSeccionEnVivo(index); setIndiceDiapositivaEnVivo(0); }} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>
                   </TouchableOpacity>)}
                 </ScrollView>}
-                <View style={styles.teleprompterLyricsBox}>
-                  {secciones.length > 1 && <Text style={{ color: "#8B78FF", fontSize: 13, fontWeight: "900", marginBottom: 10 }}>{seccionActual?.titulo}</Text>}
-                  <Text style={styles.teleprompterLyricsText}>{secciones.length > 1 ? (seccionActual?.letra || "") : letraVista}</Text>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 8 }}>
+                  <TouchableOpacity onPress={() => setModoPresentacionProyeccion("diapositivas")} style={{ flex: 1, padding: 10, borderRadius: 9, backgroundColor: modoPresentacionProyeccion === "diapositivas" ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: modoPresentacionProyeccion === "diapositivas" ? "#A99BFF" : "#334155" }}>
+                    <Text style={{ color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 11 }}>▣ Diapositivas</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setModoPresentacionProyeccion("desplazamiento")} style={{ flex: 1, padding: 10, borderRadius: 9, backgroundColor: modoPresentacionProyeccion === "desplazamiento" ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: modoPresentacionProyeccion === "desplazamiento" ? "#A99BFF" : "#334155" }}>
+                    <Text style={{ color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 11 }}>↕ Desplazamiento</Text>
+                  </TouchableOpacity>
                 </View>
+                {modoPresentacionProyeccion === "diapositivas" ? (() => {
+                  const diapositivas = dividirEnDiapositivas(seccionActual?.letra || letraVista);
+                  const slideActual = diapositivas[Math.min(indiceDiapositivaEnVivo, diapositivas.length - 1)] || "";
+                  return <View style={[styles.teleprompterLyricsBox, { minHeight: 180, justifyContent: "center", padding: 18 }]}>
+                    {seccionActual?.titulo && seccionActual.titulo.toUpperCase() !== "CANCIÓN COMPLETA" && <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual.titulo}</Text>}
+                    <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "800", marginBottom: 10, textAlign: "center" }}>DIAPOSITIVA {indiceDiapositivaEnVivo + 1} DE {diapositivas.length}</Text>
+                    <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 18 }}>
+                      <TouchableOpacity disabled={indiceDiapositivaEnVivo === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaEnVivo === 0 ? 0.35 : 1 }}>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Anterior</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity disabled={indiceDiapositivaEnVivo >= diapositivas.length - 1} onPress={() => navegarDiapositivaEnVivo(1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#4F46E5", opacity: indiceDiapositivaEnVivo >= diapositivas.length - 1 ? 0.35 : 1 }}>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Siguiente →</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingTop: 12 }}>
+                      {diapositivas.map((diapositiva, index) => <TouchableOpacity key={index} onPress={() => navegarDiapositivaEnVivo(0, index)} style={{ minWidth: 74, maxWidth: 150, padding: 9, borderRadius: 8, backgroundColor: index === indiceDiapositivaEnVivo ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: index === indiceDiapositivaEnVivo ? "#A99BFF" : "#334155" }}>
+                        <Text numberOfLines={2} style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{index + 1}. {diapositiva}</Text>
+                      </TouchableOpacity>)}
+                    </ScrollView>
+                  </View>;
+                })() : (
+                  <View style={styles.teleprompterLyricsBox}>
+                    {secciones.length > 1 && <Text style={{ color: "#8B78FF", fontSize: 13, fontWeight: "900", marginBottom: 10 }}>{seccionActual?.titulo}</Text>}
+                    <Text style={styles.teleprompterLyricsText}>{secciones.length > 1 ? (seccionActual?.letra || "") : letraVista}</Text>
+                  </View>
+                )}
               </>;
             })()}
 

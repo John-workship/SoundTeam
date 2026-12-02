@@ -2611,7 +2611,7 @@ export default function App() {
       {esModoProyeccion ? (
         datosProyeccion?.modoPresentacion === "diapositivas" ? (
           <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000", justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24 }}>
-            {!!datosProyeccion?.seccion && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
             <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
               {datosProyeccion?.letra || ""}
             </Text>
@@ -2624,7 +2624,7 @@ export default function App() {
               scrollEventThrottle={16}
               contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 36 }}
             >
-              {!!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
               <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)), lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
                 {datosProyeccion?.letra || ""}
               </Text>

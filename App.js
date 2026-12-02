@@ -2777,34 +2777,7 @@ export default function App() {
                 <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>
                 <Text style={{ color: "#CBD5E1", fontSize: 11 }}>Congregación: solo letras. Pantalla de músicos: letras y acordes. Ambas avanzan juntas y conservan el tono original.</Text>
               </View>
-              {proyeccionAbierta && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, paddingVertical: 5, marginBottom: 10 }}>
-                  {obtenerSeccionesEnVivo(
-                    (repertorio.find(r =>
-                      r.titulo && setlistEnVivoActual[indiceCancionEnVivo]?.titulo &&
-                      r.titulo.toLowerCase() === setlistEnVivoActual[indiceCancionEnVivo].titulo.toLowerCase()
-                    )?.letra) || setlistEnVivoActual[indiceCancionEnVivo]?.letra || ""
-                  ).map((seccion, index) => (
-                    <TouchableOpacity
-                      key={index}
-                      onPress={() => {
-                        setIndiceSeccionEnVivo(index);
-                        setIndiceDiapositivaEnVivo(0);
-                      }}
-                      style={{
-                        backgroundColor: indiceSeccionEnVivo === index ? "#6D5AE8" : "#334155",
-                        borderWidth: 1,
-                        borderColor: indiceSeccionEnVivo === index ? "#A99BFF" : "#475569",
-                        paddingVertical: 10,
-                        paddingHorizontal: 15,
-                        borderRadius: 20
-                      }}
-                    >
-                      <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 12 }}>{seccion.abreviatura}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              )}
+
               {!!mensajeProyeccion && (
                 <Text style={{ color: "#7DD3FC", fontSize: 10, textAlign: "center", marginBottom: 10 }}>
                   {mensajeProyeccion}

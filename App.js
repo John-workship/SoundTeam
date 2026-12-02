@@ -611,6 +611,7 @@ export default function App() {
   const idProyeccionRef = useRef(null);
   const estadoProyeccionRef = useRef({ modoActivo: false, payload: { letra: "" } });
   const [setlistEnVivoActual, setSetlistEnVivoActual] = useState([]);
+  const [repertorio, setRepertorio] = useState([]);
   const [metronomoActivo, setMetronomoActivo] = useState(false);
   const [pulsoActivo, setPulsoActivo] = useState(false);
   const [bpmClick, setBpmClick] = useState(120);
@@ -1066,7 +1067,6 @@ export default function App() {
   const [rolesMusicalesNuevo, setRolesMusicalesNuevo] = useState([]);
   const [generandoClaveTemporalId, setGenerandoClaveTemporalId] = useState(null);
 
-  const [repertorio, setRepertorio] = useState([]);
   const [importandoCancionesCongregacionales, setImportandoCancionesCongregacionales] = useState(false);
   const [notasRepertorioAbiertas, setNotasRepertorioAbiertas] = useState({});
   const [busquedaRepertorio, setBusquedaRepertorio] = useState("");

@@ -604,6 +604,11 @@ export default function App() {
   const [proyeccionAbierta, setProyeccionAbierta] = useState(false);
   const [enlaceProyeccion, setEnlaceProyeccion] = useState("");
   const [mensajeProyeccion, setMensajeProyeccion] = useState("");
+  const [pantallasSalida, setPantallasSalida] = useState([]);
+  const [salidaCongregacion, setSalidaCongregacion] = useState(0);
+  const [salidaMusicos, setSalidaMusicos] = useState(0);
+  const [estadoDeteccionPantallas, setEstadoDeteccionPantallas] = useState("No se han detectado pantallas.");
+  const pantallasSalidaRef = useRef([]);
   const [mensajeInvitacion, setMensajeInvitacion] = useState("");
   const canalProyeccionRef = useRef(null);
   const scrollProyeccionRef = useRef(null);
@@ -2294,6 +2299,53 @@ export default function App() {
     alert(`${integrante} fue retirado del puesto.`);
   };
 
+  const detectarPantallasSalida = async () => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (typeof window.getScreenDetails !== "function") {
+      setPantallasSalida([]);
+      pantallasSalidaRef.current = [];
+      setEstadoDeteccionPantallas("Este navegador no permite detectar monitores. Abre la ventana y arrástrala manualmente al videobeam o televisor.");
+      return;
+    }
+    try {
+      const detalles = await window.getScreenDetails();
+      const pantallas = Array.from(detalles.screens || []);
+      pantallasSalidaRef.current = pantallas;
+      const opciones = pantallas.map((pantalla, indice) => ({
+        id: indice,
+        nombre: `${pantalla.isPrimary ? "Principal" : "Pantalla"} ${indice + 1} · ${pantalla.width || pantalla.availWidth || "?"}×${pantalla.height || pantalla.availHeight || "?"}`,
+        principal: !!pantalla.isPrimary,
+      }));
+      setPantallasSalida(opciones);
+      const principal = Math.max(0, pantallas.findIndex(p => p.isPrimary));
+      setSalidaCongregacion(principal);
+      setSalidaMusicos(pantallas.length > 1 ? (principal === 0 ? 1 : 0) : principal);
+      setEstadoDeteccionPantallas(pantallas.length > 1
+        ? `Se detectaron ${pantallas.length} pantallas. Puedes asignar una a cada salida.`
+        : "Se detectó una pantalla. Conecta el videobeam o televisor en modo escritorio extendido y vuelve a detectar.");
+    } catch (error) {
+      setEstadoDeteccionPantallas(error?.name === "NotAllowedError"
+        ? "No se concedió permiso para consultar las pantallas. Puedes permitirlo en el navegador o mover las ventanas manualmente."
+        : `No se pudieron consultar las pantallas: ${error?.message || "permiso no disponible"}. Usa el movimiento manual de ventanas.`);
+    }
+  };
+
+  const abrirVentanaEnPantalla = (url, nombre, indicePantalla) => {
+    const ventana = window.open(url, nombre, "popup=yes,width=1280,height=800");
+    if (!ventana) return null;
+    const pantalla = pantallasSalidaRef.current[indicePantalla];
+    if (pantalla) {
+      try {
+        ventana.moveTo(pantalla.availLeft ?? pantalla.left ?? 0, pantalla.availTop ?? pantalla.top ?? 0);
+        ventana.resizeTo(pantalla.availWidth || 1280, pantalla.availHeight || 800);
+        ventana.focus();
+      } catch (_) {
+        setMensajeProyeccion("La ventana se abrió, pero el navegador bloqueó su ubicación automática. Arrástrala a la pantalla seleccionada.");
+      }
+    }
+    return ventana;
+  };
+
   const abrirProyeccion = () => {
     if (Platform.OS !== "web" || typeof window === "undefined") {
       setMensajeProyeccion("Abre SoundTeam desde Safari o un navegador para crear la pantalla de proyección.");
@@ -2321,11 +2373,7 @@ export default function App() {
     idProyeccionRef.current = id;
     setEnlaceProyeccion(url.toString());
 
-    const ventana = window.open(
-      url.toString(),
-      `soundteam-proyeccion-${id}`,
-      "popup=yes,width=1280,height=800"
-    );
+    const ventana = abrirVentanaEnPantalla(url.toString(), `soundteam-proyeccion-${id}`, salidaCongregacion);
     ventanaProyeccionRef.current = ventana || null;
 
     const canal = supabase.channel(`soundteam-proyeccion-${id}`);
@@ -2355,7 +2403,7 @@ export default function App() {
     if (Platform.OS !== "web" || typeof window === "undefined" || !enlaceProyeccion) return;
     const url = new URL(enlaceProyeccion);
     url.searchParams.set("soundTeamProjectionMode", "letras_acordes");
-    window.open(url.toString(), "soundteam-proyeccion-musicos", "popup=yes,width=1280,height=800");
+    abrirVentanaEnPantalla(url.toString(), "soundteam-proyeccion-musicos", salidaMusicos);
   };
 
   const cerrarProyeccion = async () => {
@@ -2724,6 +2772,29 @@ export default function App() {
                 </View>
               </View>
 
+              <View style={{ backgroundColor: "#0B1730", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}>
+                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 7 }}>SALIDAS DE PANTALLA</Text>
+                <TouchableOpacity onPress={detectarPantallasSalida} style={{ backgroundColor: "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, alignSelf: "flex-start", marginBottom: 8 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>↻ Detectar pantallas conectadas</Text>
+                </TouchableOpacity>
+                {[
+                  { titulo: "Videobeam / congregación", seleccionado: salidaCongregacion, cambiar: setSalidaCongregacion },
+                  { titulo: "Monitor de músicos", seleccionado: salidaMusicos, cambiar: setSalidaMusicos },
+                ].map((salida, indice) => (
+                  <View key={indice} style={{ marginBottom: 7 }}>
+                    <Text style={{ color: "#CBD5E1", fontSize: 10, fontWeight: "800", marginBottom: 5 }}>{salida.titulo}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {(pantallasSalida.length ? pantallasSalida : [{ id: 0, nombre: "Pantalla actual (manual)" }]).map(pantalla => (
+                        <TouchableOpacity key={pantalla.id} onPress={() => salida.cambiar(pantalla.id)} style={{ backgroundColor: salida.seleccionado === pantalla.id ? "#0E7490" : "#334155", borderRadius: 7, paddingVertical: 7, paddingHorizontal: 9 }}>
+                          <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{pantalla.nombre}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+                <Text style={{ color: "#93C5FD", fontSize: 9 }}>{estadoDeteccionPantallas}</Text>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
+              </View>
               <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <TouchableOpacity
                   onPress={abrirProyeccion}

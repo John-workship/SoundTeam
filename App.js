@@ -597,6 +597,8 @@ export default function App() {
   const [modoEnVivoActivo, setModoEnVivoActivo] = useState(false);
   const [indiceCancionEnVivo, setIndiceCancionEnVivo] = useState(0);
   const [indiceSeccionEnVivo, setIndiceSeccionEnVivo] = useState(0);
+  const [indiceDiapositivaEnVivo, setIndiceDiapositivaEnVivo] = useState(0);
+  const [modoPresentacionProyeccion, setModoPresentacionProyeccion] = useState("diapositivas");
   const [proyeccionAbierta, setProyeccionAbierta] = useState(false);
   const [enlaceProyeccion, setEnlaceProyeccion] = useState("");
   const [mensajeProyeccion, setMensajeProyeccion] = useState("");
@@ -640,7 +642,12 @@ export default function App() {
 
   useEffect(() => {
     setIndiceSeccionEnVivo(0);
+    setIndiceDiapositivaEnVivo(0);
   }, [indiceCancionEnVivo]);
+
+  useEffect(() => {
+    setIndiceDiapositivaEnVivo(0);
+  }, [indiceSeccionEnVivo]);
 
   useEffect(() => {
     setSemitonosEnVivo(0);
@@ -756,6 +763,18 @@ export default function App() {
       setCompasClick(parametrosDestino.compas);
     };
 
+    const navegarDiapositivaEnVivo = (direccion, indiceDirecto = null) => {
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const objetoRepo = repertorio.find(r =>
+        r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()
+      ) || {};
+      const letra = objetoRepo.letra || cancion.letra || "";
+      const secciones = obtenerSeccionesEnVivo(letra);
+      const seccion = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
+      const total = dividirEnDiapositivas(seccion?.letra || letra).length;
+      setIndiceDiapositivaEnVivo(actual => Math.max(0, Math.min(total - 1, indiceDirecto == null ? actual + direccion : indiceDirecto)));
+    };
+
     const navegarSeccionEnVivo = (direccion) => {
       const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
       const objetoRepo = repertorio.find(r =>
@@ -764,6 +783,7 @@ export default function App() {
       const letra = objetoRepo.letra || cancion.letra || "";
       const total = obtenerSeccionesEnVivo(letra).length;
       setIndiceSeccionEnVivo(actual => Math.max(0, Math.min(Math.max(0, total - 1), actual + direccion)));
+      setIndiceDiapositivaEnVivo(0);
     };
 
     const ejecutarAccionControl = (accion) => {
@@ -1091,6 +1111,27 @@ export default function App() {
     });
   };
 
+  const dividirEnDiapositivas = (texto, maxLineas = 4, maxCaracteres = 190) => {
+    const lineas = String(texto || "").replace(/\r/g, "").split("\n");
+    const diapositivas = [];
+    let bloque = [];
+    let caracteres = 0;
+    lineas.forEach(linea => {
+      const siguienteCaracteres = caracteres + linea.length;
+      if (bloque.length && (bloque.length >= maxLineas || siguienteCaracteres > maxCaracteres)) {
+        const contenido = bloque.join("\n").trim();
+        if (contenido) diapositivas.push(contenido);
+        bloque = [];
+        caracteres = 0;
+      }
+      bloque.push(linea);
+      caracteres += linea.length;
+    });
+    const ultimo = bloque.join("\n").trim();
+    if (ultimo) diapositivas.push(ultimo);
+    return diapositivas.length ? diapositivas : [""];
+  };
+
   const construirEstadoProyeccion = () => {
     const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
     const objetoRepo = repertorio.find(r =>
@@ -1103,12 +1144,12 @@ export default function App() {
     const letraSinAcordes = String(letraOriginal)
       .replace(/\[[^\]]+\]/g, "")
       .split(/\r?\n/)
-      .filter(linea => {
+      .map(linea => {
         const limpia = linea.trim();
-        if (!limpia) return true;
+        if (!limpia) return linea;
         const tokens = limpia.split(/\s+/);
         const patronAcorde = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
-        return !tokens.every(token => patronAcorde.test(token));
+        return tokens.every(token => patronAcorde.test(token)) ? "" : linea;
       })
       .join("\n");
     const seccionesConAcordes = obtenerSeccionesEnVivo(letraOriginal);
@@ -1116,13 +1157,26 @@ export default function App() {
     const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
+    const diapositivasConAcordes = dividirEnDiapositivas(seccionConAcordes?.letra || letraOriginal);
+    const diapositivasSoloTexto = dividirEnDiapositivas(seccionSoloTexto?.letra || letraSinAcordes);
+    const totalDiapositivas = Math.max(diapositivasConAcordes.length, diapositivasSoloTexto.length);
+    const indiceDiapositiva = Math.min(indiceDiapositivaEnVivo, totalDiapositivas - 1);
+    const letraCompleta = modoVisualizacionProyeccion === "letras_acordes"
+      ? (seccionConAcordes?.letra || letraOriginal)
+      : (seccionSoloTexto?.letra || letraSinAcordes);
+    const letraDiapositiva = modoVisualizacionProyeccion === "letras_acordes"
+      ? (diapositivasConAcordes[indiceDiapositiva] || "")
+      : (diapositivasSoloTexto[indiceDiapositiva] || "");
 
     return {
-      letra: modoVisualizacionProyeccion === "letras_acordes"
-        ? (seccionConAcordes?.letra || letraOriginal)
-        : (seccionSoloTexto?.letra || letraSinAcordes),
+      letra: modoPresentacionProyeccion === "diapositivas" ? letraDiapositiva : letraCompleta,
       letraSoloTexto: seccionSoloTexto?.letra || letraSinAcordes,
       letraConAcordes: seccionConAcordes?.letra || letraOriginal,
+      diapositivasSoloTexto,
+      diapositivasConAcordes,
+      indiceDiapositiva,
+      totalDiapositivas,
+      modoPresentacion: modoPresentacionProyeccion,
       seccion: seccionConAcordes?.titulo || seccionSoloTexto?.titulo || "",
       indiceSeccion: indiceSeccionEnVivo,
       totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
@@ -1164,11 +1218,17 @@ export default function App() {
         });
       }
       const modoLocal = modoPantallaProyeccion;
+      const indiceSlide = Math.max(0, Number(payload?.indiceDiapositiva) || 0);
+      const diapositivasLocal = modoLocal === "letras_acordes"
+        ? payload?.diapositivasConAcordes
+        : payload?.diapositivasSoloTexto;
       setDatosProyeccion(payload ? {
         ...payload,
-        letra: modoLocal === "letras_acordes"
-          ? (payload.letraConAcordes || payload.letra || "")
-          : (payload.letraSoloTexto || payload.letra || ""),
+        letra: payload.modoPresentacion === "diapositivas"
+          ? (diapositivasLocal?.[indiceSlide] || "")
+          : (modoLocal === "letras_acordes"
+            ? (payload.letraConAcordes || payload.letra || "")
+            : (payload.letraSoloTexto || payload.letra || "")),
         modoVisualizacion: modoLocal
       } : null);
     });
@@ -1219,7 +1279,9 @@ export default function App() {
     semitonosEnVivo,
     modoNashvilleEnVivo,
     modoVisualizacionProyeccion,
-    indiceSeccionEnVivo
+    modoPresentacionProyeccion,
+    indiceSeccionEnVivo,
+    indiceDiapositivaEnVivo
   ]);
 
   const cargarRepertorioSupabase = async () => {
@@ -2546,38 +2608,28 @@ export default function App() {
   return (
     <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg }]}>
       {esModoProyeccion ? (
-        <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000" }}>
-          <ScrollView
-            ref={scrollProyeccionRef}
-            onScroll={event => {
-              posicionScrollProyeccionRef.current = event.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
-            contentContainerStyle={{
-              flexGrow: 1,
-              justifyContent: "center",
-              alignItems: "center",
-              paddingHorizontal: Math.max(24, anchoVentana * 0.06),
-              paddingVertical: 36
-            }}
-          >
-            {!!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
-            <Text
-              selectable
-              style={{
-                color: "#FFFFFF",
-                fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)),
-                lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)),
-                fontWeight: "600",
-                textAlign: "center",
-                width: "100%",
-                maxWidth: 1600
-              }}
-            >
+        datosProyeccion?.modoPresentacion === "diapositivas" ? (
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000", justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24 }}>
+            {!!datosProyeccion?.seccion && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+            <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
               {datosProyeccion?.letra || ""}
             </Text>
-          </ScrollView>
-        </View>
+          </View>
+        ) : (
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000" }}>
+            <ScrollView
+              ref={scrollProyeccionRef}
+              onScroll={event => { posicionScrollProyeccionRef.current = event.nativeEvent.contentOffset.y; }}
+              scrollEventThrottle={16}
+              contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 36 }}
+            >
+              {!!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+              <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)), lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
+                {datosProyeccion?.letra || ""}
+              </Text>
+            </ScrollView>
+          </View>
+        )
       ) : (
         <>
       {!!errorDatos && (
@@ -2891,14 +2943,44 @@ export default function App() {
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
               return <>
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
-                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => setIndiceSeccionEnVivo(index)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
+                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => { setIndiceSeccionEnVivo(index); setIndiceDiapositivaEnVivo(0); }} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>
                   </TouchableOpacity>)}
                 </ScrollView>}
-                <View style={styles.teleprompterLyricsBox}>
-                  {secciones.length > 1 && <Text style={{ color: "#8B78FF", fontSize: 13, fontWeight: "900", marginBottom: 10 }}>{seccionActual?.titulo}</Text>}
-                  <Text style={styles.teleprompterLyricsText}>{secciones.length > 1 ? (seccionActual?.letra || "") : letraVista}</Text>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 8 }}>
+                  <TouchableOpacity onPress={() => setModoPresentacionProyeccion("diapositivas")} style={{ flex: 1, padding: 10, borderRadius: 9, backgroundColor: modoPresentacionProyeccion === "diapositivas" ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: modoPresentacionProyeccion === "diapositivas" ? "#A99BFF" : "#334155" }}>
+                    <Text style={{ color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 11 }}>▣ Diapositivas</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setModoPresentacionProyeccion("desplazamiento")} style={{ flex: 1, padding: 10, borderRadius: 9, backgroundColor: modoPresentacionProyeccion === "desplazamiento" ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: modoPresentacionProyeccion === "desplazamiento" ? "#A99BFF" : "#334155" }}>
+                    <Text style={{ color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 11 }}>↕ Desplazamiento</Text>
+                  </TouchableOpacity>
                 </View>
+                {modoPresentacionProyeccion === "diapositivas" ? (() => {
+                  const diapositivas = dividirEnDiapositivas(seccionActual?.letra || letraVista);
+                  const slideActual = diapositivas[Math.min(indiceDiapositivaEnVivo, diapositivas.length - 1)] || "";
+                  return <View style={[styles.teleprompterLyricsBox, { minHeight: 180, justifyContent: "center", padding: 18 }]}>
+                    <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual?.titulo || "CANCIÓN"} · DIAPOSITIVA {indiceDiapositivaEnVivo + 1} DE {diapositivas.length}</Text>
+                    <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 18 }}>
+                      <TouchableOpacity disabled={indiceDiapositivaEnVivo === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaEnVivo === 0 ? 0.35 : 1 }}>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Anterior</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity disabled={indiceDiapositivaEnVivo >= diapositivas.length - 1} onPress={() => navegarDiapositivaEnVivo(1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#4F46E5", opacity: indiceDiapositivaEnVivo >= diapositivas.length - 1 ? 0.35 : 1 }}>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Siguiente →</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingTop: 12 }}>
+                      {diapositivas.map((diapositiva, index) => <TouchableOpacity key={index} onPress={() => navegarDiapositivaEnVivo(0, index)} style={{ minWidth: 74, maxWidth: 150, padding: 9, borderRadius: 8, backgroundColor: index === indiceDiapositivaEnVivo ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: index === indiceDiapositivaEnVivo ? "#A99BFF" : "#334155" }}>
+                        <Text numberOfLines={2} style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{index + 1}. {diapositiva}</Text>
+                      </TouchableOpacity>)}
+                    </ScrollView>
+                  </View>;
+                })() : (
+                  <View style={styles.teleprompterLyricsBox}>
+                    {secciones.length > 1 && <Text style={{ color: "#8B78FF", fontSize: 13, fontWeight: "900", marginBottom: 10 }}>{seccionActual?.titulo}</Text>}
+                    <Text style={styles.teleprompterLyricsText}>{secciones.length > 1 ? (seccionActual?.letra || "") : letraVista}</Text>
+                  </View>
+                )}
               </>;
             })()}
 

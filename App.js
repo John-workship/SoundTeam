@@ -2966,7 +2966,8 @@ export default function App() {
                   const diapositivas = dividirEnDiapositivas(seccionActual?.letra || letraVista);
                   const slideActual = diapositivas[Math.min(indiceDiapositivaEnVivo, diapositivas.length - 1)] || "";
                   return <View style={[styles.teleprompterLyricsBox, { minHeight: 180, justifyContent: "center", padding: 18 }]}>
-                    <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual?.titulo || "CANCIÓN"} · DIAPOSITIVA {indiceDiapositivaEnVivo + 1} DE {diapositivas.length}</Text>
+                    {seccionActual?.titulo && seccionActual.titulo.toUpperCase() !== "CANCIÓN COMPLETA" && <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual.titulo}</Text>}
+                    <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "800", marginBottom: 10, textAlign: "center" }}>DIAPOSITIVA {indiceDiapositivaEnVivo + 1} DE {diapositivas.length}</Text>
                     <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
                     <View style={{ flexDirection: "row", gap: 8, marginTop: 18 }}>
                       <TouchableOpacity disabled={indiceDiapositivaEnVivo === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaEnVivo === 0 ? 0.35 : 1 }}>

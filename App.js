@@ -2904,7 +2904,13 @@ export default function App() {
                   </TouchableOpacity>}
                 </View>
                 <Text style={{ color: "#CBD5E1", fontSize: 9, fontWeight: "800", marginBottom: 4 }}>Oscurecer fondo: {fondoOscurecimientoPublico}%</Text>
-                <input type="range" min="0" max="85" step="5" value={fondoOscurecimientoPublico} onChange={event => guardarFondoPublico({ darkness: Number(event.target.value) })} style={{ width: "100%", accentColor: "#38BDF8", marginBottom: 8 }} />
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, marginBottom: 9 }}>
+                  {[0, 25, 40, 55, 70, 85].map(valor => (
+                    <TouchableOpacity key={valor} onPress={() => guardarFondoPublico({ darkness: valor })} style={{ backgroundColor: fondoOscurecimientoPublico === valor ? "#0E7490" : "#26364F", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 9 }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{valor}%</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
                 <View style={{ height: 76, borderRadius: 8, overflow: "hidden", justifyContent: "center", alignItems: "center", backgroundColor: estilosFondosPublico[fondoPresetPublico]?.backgroundColor || "#000000", ...(estilosFondosPublico[fondoPresetPublico]?.backgroundImage ? { backgroundImage: estilosFondosPublico[fondoPresetPublico].backgroundImage } : {}) }}>
                   {!!fondoImagenPublico && <Image source={{ uri: fondoImagenPublico }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
                   <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${fondoOscurecimientoPublico / 100})` }} />

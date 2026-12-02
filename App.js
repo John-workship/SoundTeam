@@ -608,6 +608,9 @@ export default function App() {
   const [salidaCongregacion, setSalidaCongregacion] = useState(0);
   const [salidaMusicos, setSalidaMusicos] = useState(0);
   const [estadoDeteccionPantallas, setEstadoDeteccionPantallas] = useState("No se han detectado pantallas.");
+  const [fondoPresetPublico, setFondoPresetPublico] = useState("negro");
+  const [fondoImagenPublico, setFondoImagenPublico] = useState("");
+  const [fondoOscurecimientoPublico, setFondoOscurecimientoPublico] = useState(48);
   const pantallasSalidaRef = useRef([]);
   const [mensajeInvitacion, setMensajeInvitacion] = useState("");
   const canalProyeccionRef = useRef(null);
@@ -1141,6 +1144,68 @@ export default function App() {
     return diapositivas.length ? diapositivas : [""];
   };
 
+  const estilosFondosPublico = {
+    negro: { backgroundColor: "#000000" },
+    azul: { backgroundColor: "#07152D", backgroundImage: "linear-gradient(135deg, #07152D 0%, #123B68 52%, #050B18 100%)" },
+    violeta: { backgroundColor: "#160D2E", backgroundImage: "linear-gradient(135deg, #160D2E 0%, #43206E 52%, #080D20 100%)" },
+    amanecer: { backgroundColor: "#281326", backgroundImage: "linear-gradient(135deg, #281326 0%, #873F46 48%, #17213C 100%)" },
+    naturaleza: { backgroundColor: "#071B19", backgroundImage: "linear-gradient(135deg, #071B19 0%, #174B3E 52%, #06111B 100%)" },
+    abstracto: { backgroundColor: "#10182B", backgroundImage: "radial-gradient(circle at 18% 20%, rgba(62, 105, 180, 0.75), transparent 42%), radial-gradient(circle at 82% 78%, rgba(119, 62, 158, 0.65), transparent 44%), linear-gradient(135deg, #080D1B, #18233E)" }
+  };
+
+  useEffect(() => {
+    if (!organizacionId || Platform.OS !== "web" || typeof localStorage === "undefined") return;
+    try {
+      const guardado = JSON.parse(localStorage.getItem(`soundteam:projection-background:${organizacionId}`) || "null");
+      if (guardado) {
+        setFondoPresetPublico(guardado.preset || "negro");
+        setFondoImagenPublico(guardado.image || "");
+        setFondoOscurecimientoPublico(Number.isFinite(guardado.darkness) ? guardado.darkness : 48);
+      }
+    } catch (_) {}
+  }, [organizacionId]);
+
+  const guardarFondoPublico = (cambios = {}) => {
+    const siguiente = {
+      preset: cambios.preset ?? fondoPresetPublico,
+      image: cambios.image ?? fondoImagenPublico,
+      darkness: cambios.darkness ?? fondoOscurecimientoPublico
+    };
+    setFondoPresetPublico(siguiente.preset);
+    setFondoImagenPublico(siguiente.image);
+    setFondoOscurecimientoPublico(siguiente.darkness);
+    if (organizacionId && Platform.OS === "web" && typeof localStorage !== "undefined") {
+      try {
+        localStorage.setItem(`soundteam:projection-background:${organizacionId}`, JSON.stringify(siguiente));
+      } catch (_) {
+        setMensajeProyeccion("No se pudo guardar el fondo en este navegador. Prueba con una imagen más liviana.");
+      }
+    }
+  };
+
+  const seleccionarImagenFondoPublico = async () => {
+    try {
+      const resultado = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.35,
+        base64: true
+      });
+      if (resultado.canceled || !resultado.assets?.[0]?.base64) return;
+      const imagen = resultado.assets[0];
+      const uri = `data:${imagen.mimeType || "image/jpeg"};base64,${imagen.base64}`;
+      if (uri.length > 230000) {
+        setMensajeProyeccion("La imagen sigue siendo muy pesada. Elige una foto más liviana o recórtala antes de cargarla (máximo aproximado 170 KB).");
+        return;
+      }
+      guardarFondoPublico({ image: uri, preset: "personalizado" });
+      setMensajeProyeccion("Fondo personalizado listo. Se enviará a la pantalla del público.");
+    } catch (error) {
+      setMensajeProyeccion("No se pudo cargar la imagen: " + (error?.message || "inténtalo de nuevo."));
+    }
+  };
+
   const construirEstadoProyeccion = () => {
     const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
     const objetoRepo = repertorio.find(r =>
@@ -1192,6 +1257,11 @@ export default function App() {
       totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
       indiceCancion: indiceCancionEnVivo,
       modoVisualizacion: modoVisualizacionProyeccion,
+      fondoPublico: {
+        preset: fondoPresetPublico,
+        image: fondoImagenPublico,
+        darkness: fondoOscurecimientoPublico
+      },
       titulo: cancionActual.titulo || objetoRepo.titulo || ""
     };
   };
@@ -1291,7 +1361,10 @@ export default function App() {
     modoVisualizacionProyeccion,
     modoPresentacionProyeccion,
     indiceSeccionEnVivo,
-    indiceDiapositivaEnVivo
+    indiceDiapositivaEnVivo,
+    fondoPresetPublico,
+    fondoImagenPublico,
+    fondoOscurecimientoPublico
   ]);
 
   const cargarRepertorioSupabase = async () => {
@@ -2529,6 +2602,12 @@ export default function App() {
       : "No se pudo copiar automáticamente. Enlace para músicos: " + enlaceMusicos);
   };
 
+  const fondoRecibidoPublico = modoPantallaProyeccion === "letras" ? datosProyeccion?.fondoPublico : null;
+  const estiloFondoRecibido = fondoRecibidoPublico?.preset && estilosFondosPublico[fondoRecibidoPublico.preset]
+    ? estilosFondosPublico[fondoRecibidoPublico.preset]
+    : estilosFondosPublico.negro;
+  const overlayFondoRecibido = Math.max(0, Math.min(85, Number(fondoRecibidoPublico?.darkness ?? 48))) / 100;
+
   if (!sesionIniciada && !esModoProyeccion) {
     return (
       <View style={[styles.loginContainer, { backgroundColor: t.bg }]}>
@@ -2679,14 +2758,18 @@ export default function App() {
     <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg }]}>
       {esModoProyeccion ? (
         datosProyeccion?.modoPresentacion === "diapositivas" ? (
-          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000", justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24 }}>
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24, overflow: "hidden" }}>
+            {modoPantallaProyeccion === "letras" && !!fondoRecibidoPublico?.image && <Image source={{ uri: fondoRecibidoPublico.image }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
+            {modoPantallaProyeccion === "letras" && overlayFondoRecibido > 0 && <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${overlayFondoRecibido})` }} />}
             {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
             <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
               {datosProyeccion?.letra || ""}
             </Text>
           </View>
         ) : (
-          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000" }}>
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), overflow: "hidden" }}>
+            {modoPantallaProyeccion === "letras" && !!fondoRecibidoPublico?.image && <Image source={{ uri: fondoRecibidoPublico.image }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
+            {modoPantallaProyeccion === "letras" && overlayFondoRecibido > 0 && <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${overlayFondoRecibido})` }} />}
             <ScrollView
               ref={scrollProyeccionRef}
               onScroll={event => { posicionScrollProyeccionRef.current = event.nativeEvent.contentOffset.y; }}
@@ -2794,6 +2877,46 @@ export default function App() {
                 ))}
                 <Text style={{ color: "#93C5FD", fontSize: 9 }}>{estadoDeteccionPantallas}</Text>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
+              </View>
+              <View style={{ backgroundColor: "#101B32", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 11, marginBottom: 10 }}>
+                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 4 }}>FONDO DE LA PANTALLA DEL PÚBLICO</Text>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginBottom: 9 }}>Este ajuste no modifica la pantalla de músicos. La letra se mantiene sincronizada.</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 9 }}>
+                  {[
+                    { id: "negro", nombre: "Sin fondo" },
+                    { id: "azul", nombre: "Azul profundo" },
+                    { id: "violeta", nombre: "Violeta" },
+                    { id: "amanecer", nombre: "Amanecer" },
+                    { id: "naturaleza", nombre: "Naturaleza" },
+                    { id: "abstracto", nombre: "Abstracto" }
+                  ].map(opcion => (
+                    <TouchableOpacity key={opcion.id} onPress={() => guardarFondoPublico({ preset: opcion.id, image: "" })} style={{ backgroundColor: fondoPresetPublico === opcion.id && !fondoImagenPublico ? "#0E7490" : "#26364F", borderWidth: 1, borderColor: fondoPresetPublico === opcion.id && !fondoImagenPublico ? "#67E8F9" : "#475569", borderRadius: 7, paddingVertical: 7, paddingHorizontal: 9 }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{opcion.nombre}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                  <TouchableOpacity onPress={seleccionarImagenFondoPublico} style={{ backgroundColor: "#5B21B6", paddingVertical: 9, paddingHorizontal: 11, borderRadius: 8 }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>＋ Cargar imagen propia</Text>
+                  </TouchableOpacity>
+                  {!!fondoImagenPublico && <TouchableOpacity onPress={() => guardarFondoPublico({ image: "", preset: "negro" })} style={{ backgroundColor: "#7F1D1D", paddingVertical: 9, paddingHorizontal: 11, borderRadius: 8 }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Quitar imagen</Text>
+                  </TouchableOpacity>}
+                </View>
+                <Text style={{ color: "#CBD5E1", fontSize: 9, fontWeight: "800", marginBottom: 4 }}>Oscurecer fondo: {fondoOscurecimientoPublico}%</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, marginBottom: 9 }}>
+                  {[0, 25, 40, 55, 70, 85].map(valor => (
+                    <TouchableOpacity key={valor} onPress={() => guardarFondoPublico({ darkness: valor })} style={{ backgroundColor: fondoOscurecimientoPublico === valor ? "#0E7490" : "#26364F", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 9 }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{valor}%</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ height: 76, borderRadius: 8, overflow: "hidden", justifyContent: "center", alignItems: "center", backgroundColor: estilosFondosPublico[fondoPresetPublico]?.backgroundColor || "#000000", ...(estilosFondosPublico[fondoPresetPublico]?.backgroundImage ? { backgroundImage: estilosFondosPublico[fondoPresetPublico].backgroundImage } : {}) }}>
+                  {!!fondoImagenPublico && <Image source={{ uri: fondoImagenPublico }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
+                  <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${fondoOscurecimientoPublico / 100})` }} />
+                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800", textAlign: "center", zIndex: 1 }}>Tu amor nunca falla</Text>
+                </View>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 6 }}>Vista previa · La configuración se guarda en este navegador y se envía a la proyección activa.</Text>
               </View>
               <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <TouchableOpacity

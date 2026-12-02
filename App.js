@@ -2610,19 +2610,18 @@ export default function App() {
 
   const renderLetraMusicosColoreada = (texto) => {
     const patronSeccion = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
-    const patronAcorde = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\([^)]*\))?(?:\/[A-G](?:#|b)?)?$/i;
     return String(texto || "").split("\n").map((linea, indiceLinea, lineas) => {
       const seccion = linea.trim().match(patronSeccion);
       if (seccion) {
-        return <Text key={`sec-${indiceLinea}`} style={{ color: "#FBBF24", fontWeight: "900" }}>{seccion[1].toUpperCase()}{indiceLinea < lineas.length - 1 ? "\n" : ""}</Text>;
+        return <Text key={\`sec-\${indiceLinea}\`} style={{ color: "#FBBF24", fontWeight: "900" }}>{seccion[1].toUpperCase()}{indiceLinea < lineas.length - 1 ? "\n" : ""}</Text>;
       }
-      const partes = linea.split(/(\[[^\]]+\])/g);
-      return <Text key={`linea-${indiceLinea}`} style={{ color: "#FFFFFF" }}>{partes.map((parte, indiceParte) => {
-        const acorde = parte.match(/^\[([^\]]+)\]$/);
-        if (acorde && patronAcorde.test(acorde[1])) {
-          return <Text key={indiceParte} style={{ color: "#FF5B5B", fontWeight: "900" }}>{acorde[1]}</Text>;
+      const partes = linea.split(/(\[[^\]]*\])/g);
+      return <Text key={\`linea-\${indiceLinea}\`} style={{ color: "#FFFFFF" }}>{partes.map((parte, indiceParte) => {
+        const contenidoCorchetes = parte.match(/^\[([^\]]*)\]$/);
+        if (contenidoCorchetes) {
+          return <Text key={indiceParte} style={{ color: "#FF5B5B", fontWeight: "900" }}>{contenidoCorchetes[1]}</Text>;
         }
-        return acorde ? acorde[1] : parte;
+        return parte;
       })}{indiceLinea < lineas.length - 1 ? "\n" : ""}</Text>;
     });
   };

@@ -811,7 +811,7 @@ export default function App() {
     };
 
     useEffect(() => {
-      if (typeof window === "undefined") return;
+      if (rolUsuario !== "propietario" || typeof window === "undefined") return;
       const manejarTecla = (evento) => {
         if (!modoEnVivoActivo) return;
         const objetivo = evento.target;
@@ -830,14 +830,15 @@ export default function App() {
       };
       window.addEventListener("keydown", manejarTecla);
       return () => window.removeEventListener("keydown", manejarTecla);
-    }, [modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
+    }, [rolUsuario, modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
 
     useEffect(() => {
-      if (typeof window === "undefined") return;
+      if (rolUsuario !== "propietario" || typeof window === "undefined") return;
       try { window.localStorage.setItem("soundteam-midi-mapping", JSON.stringify(asignacionesMidi)); } catch (_) {}
     }, [asignacionesMidi]);
 
     useEffect(() => {
+      if (rolUsuario !== "propietario") return;
       const acceso = midiAccessRef.current;
       if (!acceso) return;
       const entradas = Array.from(acceso.inputs.values());
@@ -860,7 +861,7 @@ export default function App() {
       return () => {
         entradas.forEach(entrada => { if (entrada.onmidimessage === manejarMensajeMidi) entrada.onmidimessage = null; });
       };
-    }, [midiConectado, accionAprendiendoMidi, asignacionesMidi, modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
+    }, [rolUsuario, midiConectado, accionAprendiendoMidi, asignacionesMidi, modoEnVivoActivo, indiceCancionEnVivo, indiceSeccionEnVivo, setlistEnVivoActual, repertorio]);
 
     // Carga BPM y compás de la canción seleccionada.
     useEffect(() => {
@@ -2743,6 +2744,7 @@ export default function App() {
                   </TouchableOpacity>
                 )}
               </View>
+              {rolUsuario === "propietario" && (
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: "#334155" }}>
                 <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 5 }}>CONTROLADOR MIDI · TECLADO</Text>
                 <Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
@@ -2773,6 +2775,7 @@ export default function App() {
                   <TouchableOpacity onPress={() => ejecutarAccionControl("cancionSiguiente")} style={{ backgroundColor: "#2563EB", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Canción →</Text></TouchableOpacity>
                 </View>
               </View>
+              )}
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
                 <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>
                 <Text style={{ color: "#CBD5E1", fontSize: 11 }}>Congregación: solo letras. Pantalla de músicos: letras y acordes. Ambas avanzan juntas y conservan el tono original.</Text>

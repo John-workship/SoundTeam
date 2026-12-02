@@ -1141,9 +1141,10 @@ export default function App() {
     const letraOriginal = objetoRepo.letra || cancionActual.letra || "[INTRO]\nLetra no disponible en biblioteca.";
     // La proyección siempre conserva la tonalidad original: la transposición/Nashville
     // pertenece exclusivamente a la vista de trabajo del músico.
+    const encabezadoSeccion = /^\s*\[(?:INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[- ]?CORO|POST[- ]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
     const letraSinAcordes = String(letraOriginal)
-      .replace(/\[[^\]]+\]/g, "")
       .split(/\r?\n/)
+      .map(linea => encabezadoSeccion.test(linea) ? linea : linea.replace(/\[[^\]]+\]/g, ""))
       .map(linea => {
         const limpia = linea.trim();
         if (!limpia) return linea;

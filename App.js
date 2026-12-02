@@ -796,6 +796,7 @@ export default function App() {
     };
 
     const conectarControlMidi = async () => {
+      if (rolUsuario !== "propietario") return;
       if (Platform.OS !== "web" || typeof navigator === "undefined" || !navigator.requestMIDIAccess) {
         setMensajeMidi("Este navegador no admite MIDI Web. Puedes usar las flechas del teclado o los botones.");
         return;

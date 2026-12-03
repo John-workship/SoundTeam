@@ -640,6 +640,9 @@ export default function App() {
   const [avanceAutomaticoActivo, setAvanceAutomaticoActivo] = useState(false);
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
+  const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(true);
+  const [panelFondoAbierto, setPanelFondoAbierto] = useState(false);
+  const [panelMidiAbierto, setPanelMidiAbierto] = useState(false);
   const [modoVisualizacionProyeccion, setModoVisualizacionProyeccion] = useState("letras");
   const [midiConectado, setMidiConectado] = useState(false);
   const [mensajeMidi, setMensajeMidi] = useState("Control MIDI sin conectar");
@@ -2832,27 +2835,27 @@ export default function App() {
           </View>
 
           <View style={{ backgroundColor: "#111827", paddingHorizontal: 14, paddingTop: 11, paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: "#334155" }}>
-            <Text style={{ color: "#94A3B8", fontSize: 9, fontWeight: "900", letterSpacing: 1.4, marginBottom: 8 }}>CONTROL DE CANCIÓN · SIEMPRE DISPONIBLE</Text>
+            <Text style={{ color: "#94A3B8", fontSize: 9, fontWeight: "900", letterSpacing: 1.4, marginBottom: 8 }}>NAVEGACIÓN DEL REPERTORIO</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <TouchableOpacity
                 style={[styles.teleprompterNavBtn, { flex: 1, minWidth: 0, minHeight: 48, backgroundColor: "#334155", borderRadius: 11 }, indiceCancionEnVivo === 0 && { opacity: 0.35 }]}
                 disabled={indiceCancionEnVivo === 0}
                 onPress={() => cambiarCancionEnVivo(-1)}
               >
-                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 13 }}>← Anterior</Text>
+                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 12 }}>← Canción anterior</Text>
               </TouchableOpacity>
               <View style={{ flex: 1.35, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
                 <Text numberOfLines={1} style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", textAlign: "center" }}>
                   {(setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo || "Sin canción"}
                 </Text>
-                <Text style={{ color: "#94A3B8", fontSize: 10, marginTop: 3 }}>Toca para avanzar desde aquí</Text>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Navegación de canciones</Text>
               </View>
               <TouchableOpacity
                 style={[styles.teleprompterNavBtn, { flex: 1, minWidth: 0, minHeight: 48, backgroundColor: "#2563EB", borderRadius: 11 }, indiceCancionEnVivo >= setlistEnVivoActual.length - 1 && { opacity: 0.35 }]}
                 disabled={indiceCancionEnVivo >= setlistEnVivoActual.length - 1}
                 onPress={() => cambiarCancionEnVivo(1)}
               >
-                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 13 }}>Siguiente →</Text>
+                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 12 }}>Canción siguiente →</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2874,7 +2877,11 @@ export default function App() {
               </View>
 
               <View style={{ backgroundColor: "#0B1730", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}>
-                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 7 }}>SALIDAS DE PANTALLA</Text>
+                <TouchableOpacity onPress={() => setPanelSalidasAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelSalidasAbierto ? 10 : 0 }}>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destino independiente para congregación y músicos</Text></View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelSalidasAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelSalidasAbierto && <View>
                 <TouchableOpacity onPress={detectarPantallasSalida} style={{ backgroundColor: "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, alignSelf: "flex-start", marginBottom: 8 }}>
                   <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>↻ Detectar pantallas conectadas</Text>
                 </TouchableOpacity>
@@ -2895,9 +2902,14 @@ export default function App() {
                 ))}
                 <Text style={{ color: "#93C5FD", fontSize: 9 }}>{estadoDeteccionPantallas}</Text>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
+                </View>}
               </View>
               <View style={{ backgroundColor: "#101B32", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 11, marginBottom: 10 }}>
-                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 4 }}>FONDO DE LA PANTALLA DEL PÚBLICO</Text>
+                <TouchableOpacity onPress={() => setPanelFondoAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelFondoAbierto ? 9 : 0 }}>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text></View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelFondoAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelFondoAbierto && <View>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginBottom: 9 }}>Este ajuste no modifica la pantalla de músicos. La letra se mantiene sincronizada.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 9 }}>
                   {[
@@ -2935,6 +2947,7 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800", textAlign: "center", zIndex: 1 }}>Tu amor nunca falla</Text>
                 </View>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 6 }}>Vista previa · La configuración se guarda en este navegador y se envía a la proyección activa.</Text>
+                </View>}
               </View>
               <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <TouchableOpacity
@@ -2978,7 +2991,11 @@ export default function App() {
               </View>
               {rolUsuario === "propietario" && (
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: "#334155" }}>
-                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 5 }}>CONTROLADOR MIDI · TECLADO</Text>
+                <TouchableOpacity onPress={() => setPanelMidiAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelMidiAbierto ? 9 : 0 }}>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>03 · CONTROL MIDI EXPERIMENTAL</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Solo visible para el perfil propietario</Text></View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelMidiAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelMidiAbierto && <View><Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
                 <Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
                   <TouchableOpacity onPress={conectarControlMidi} style={{ backgroundColor: midiConectado ? "#166534" : "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 }}>
@@ -3006,6 +3023,7 @@ export default function App() {
                   <TouchableOpacity onPress={() => ejecutarAccionControl("cancionAnterior")} style={{ backgroundColor: "#475569", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Canción</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => ejecutarAccionControl("cancionSiguiente")} style={{ backgroundColor: "#2563EB", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Canción →</Text></TouchableOpacity>
                 </View>
+                </View>}
               </View>
               )}
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
@@ -3179,10 +3197,10 @@ export default function App() {
                     <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
                     <View style={{ flexDirection: "row", gap: 8, marginTop: 18 }}>
                       <TouchableOpacity disabled={indiceDiapositivaEnVivo === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaEnVivo === 0 ? 0.35 : 1 }}>
-                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Anterior</Text>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Diapositiva anterior</Text>
                       </TouchableOpacity>
                       <TouchableOpacity disabled={indiceDiapositivaEnVivo >= diapositivas.length - 1} onPress={() => navegarDiapositivaEnVivo(1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#4F46E5", opacity: indiceDiapositivaEnVivo >= diapositivas.length - 1 ? 0.35 : 1 }}>
-                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Siguiente →</Text>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Diapositiva siguiente →</Text>
                       </TouchableOpacity>
                     </View>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingTop: 12 }}>

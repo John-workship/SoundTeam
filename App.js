@@ -14,6 +14,25 @@ import {
 import { supabase, isSupabaseConfigured } from "./supabase";
 import * as ImagePicker from "expo-image-picker";
 
+
+const PALABRAS_CONECTORAS_TITULO = new Set([
+  "y", "e", "o", "u", "de", "del", "la", "las", "el", "los",
+  "en", "a", "al", "con", "por", "para", "sin", "sobre", "entre"
+]);
+
+const normalizarTituloCancion = (valor) => {
+  const palabras = String(valor || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  return palabras.map((palabra, indice) => {
+    const minuscula = palabra.toLocaleLowerCase("es-CO");
+    const clave = minuscula.replace(/^[¿¡"'([{]+|[.,;:!?)}\]"']+$/g, "");
+    if (indice > 0 && PALABRAS_CONECTORAS_TITULO.has(clave)) return minuscula;
+    return minuscula.replace(/^([¿¡"'([{]*)([a-záéíóúüñ])/u, (_, prefijo, letra) => prefijo + letra.toLocaleUpperCase("es-CO"));
+  }).join(" ");
+};
+
+const obtenerClaveTituloCancion = (valor) =>
+  normalizarTituloCancion(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 const TEMAS = {
   azul: {
     bg: "#070B19",
@@ -207,6 +226,19 @@ const transponerTono = (tono, semitonos) => {
   const coincidencia = (tono || "C").match(/^([A-G](?:#|b)?)(.*)$/);
   if (!coincidencia) return tono || "C";
   return obtenerNota(coincidencia[1], semitonos) + coincidencia[2];
+};
+
+const obtenerIndiceCromatico = (tono) => {
+  const coincidencia = String(tono || "C").match(/^([A-G](?:#|b)?)/);
+  if (!coincidencia) return -1;
+  return NOTAS_CROMATICAS.indexOf(obtenerNota(coincidencia[1], 0));
+};
+
+const calcularSemitonosEntreTonos = (tonoOrigen, tonoDestino) => {
+  const origen = obtenerIndiceCromatico(tonoOrigen);
+  const destino = obtenerIndiceCromatico(tonoDestino);
+  if (origen < 0 || destino < 0) return 0;
+  return (destino - origen + 12) % 12;
 };
 
 const convertirANashville = (letra, tono) => {
@@ -1216,7 +1248,7 @@ export default function App() {
     const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
     const objetoRepo = repertorio.find(r =>
       r.titulo && cancionActual.titulo &&
-      r.titulo.toLowerCase() === cancionActual.titulo.toLowerCase()
+      obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(cancionActual.titulo)
     ) || {};
     const letraOriginal = objetoRepo.letra || cancionActual.letra || "[INTRO]\nLetra no disponible en biblioteca.";
     // La proyección siempre conserva la tonalidad original: la transposición/Nashville
@@ -1239,9 +1271,12 @@ export default function App() {
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
     const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
-    const tonoTranspuesto = transponerTono(tonoOriginal, semitonosEnVivo);
+    const tonoBaseEvento = cancionActual.tono || tonoOriginal;
+    const semitonosEvento = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento);
+    const semitonosTotales = semitonosEvento + semitonosEnVivo;
+    const tonoTranspuesto = transponerTono(tonoBaseEvento, semitonosEnVivo);
     const letraConAcordesOriginal = seccionConAcordes?.letra || letraOriginal;
-    const letraConAcordesTranspuesta = transponerLetra(letraConAcordesOriginal, semitonosEnVivo);
+    const letraConAcordesTranspuesta = transponerLetra(letraConAcordesOriginal, semitonosTotales);
     const letraConAcordesMusicos = modoNashvilleEnVivo
       ? convertirANashville(letraConAcordesTranspuesta, tonoTranspuesto)
       : letraConAcordesTranspuesta;
@@ -1398,7 +1433,7 @@ export default function App() {
     if (data) {
       setRepertorio(data.filter((c) => String(c.sede_id || "general").toLowerCase() === String(sedeIdSeleccionada).toLowerCase()).map((c) => ({
         id: c.id,
-        titulo: c.titulo,
+        titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
         tono: c.tono || "C",
         bpm: c.bpm || "120",
@@ -2072,7 +2107,7 @@ export default function App() {
   const importarCancionesCongregacionales = async () => {
     if (!puedeGestionarRepertorio || importandoCancionesCongregacionales) return;
     const confirmado = confirm(
-      `Se preparó un lote de 30 canciones congregacionales para ${sedeActual.nombre}.\\n\\nSe omitirán las que ya existan en esta sede. Los tonos y BPM son valores iniciales sugeridos y podrás editarlos. Las letras quedarán vacías para que agregues material propio o autorizado.\\n\\n¿Continuar?`
+      `Se preparó un lote de 30 canciones congregacionales para ${sedeActual.nombre}.\\n\\nSe omitirán las que ya existan en cualquier sede de esta organización, aunque tengan diferencias de mayúsculas, tildes o espacios. Los tonos y BPM son valores iniciales sugeridos y podrás editarlos. Las letras quedarán vacías para que agregues material propio o autorizado.\\n\\n¿Continuar?`
     );
     if (!confirmado) return;
 
@@ -2080,7 +2115,7 @@ export default function App() {
     try {
       if (!organizacionId || !actorIntegranteId) throw new Error("No hay una organización y perfil activos.");
       const pendientes = CANCIONES_CONGREGACIONALES_INICIALES.map(c => ({
-        titulo: c.titulo,
+        titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
         tono: c.tono || "C",
         bpm: String(c.bpm || "120"),
@@ -2170,7 +2205,7 @@ export default function App() {
     }
 
     const cancion = {
-      titulo: nuevoTituloCancion.trim(),
+      titulo: normalizarTituloCancion(nuevoTituloCancion),
       artista: nuevoArtistaCancion.trim() || "Sin artista",
       tono: nuevoTonoCancion.trim() || "C",
       bpm: nuevoBpmCancion.trim() || "120",
@@ -2199,7 +2234,10 @@ export default function App() {
       p_compas: cancion.compas,
     });
     if (errorGuardado) {
-      alert(`No se pudo guardar la canción: ${errorGuardado.message}`);
+      const mensaje = String(errorGuardado.message || "");
+      alert(mensaje.toLocaleLowerCase("es-CO").includes("ya existe una canción con ese título")
+        ? "Ya existe una canción con ese título. Revisa el repertorio."
+        : `No se pudo guardar la canción: ${mensaje}`);
       return;
     }
     if (!idGuardado) {
@@ -3178,10 +3216,13 @@ export default function App() {
 
             {(() => {
               const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
-              const objetoRepo = repertorio.find(r => r.titulo && cancionActual.titulo && r.titulo.toLowerCase() === cancionActual.titulo.toLowerCase()) || {};
+              const objetoRepo = repertorio.find(r => r.titulo && cancionActual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(cancionActual.titulo)) || {};
               const letraBase = objetoRepo.letra || cancionActual.letra || "[INTRO]\\nLetra no disponible en biblioteca.";
-              const tonoActual = transponerTono(cancionActual.tono || objetoRepo.tono || "C", semitonosEnVivo);
-              const letraTranspuesta = transponerLetra(letraBase, semitonosEnVivo);
+              const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
+              const tonoBaseEvento = cancionActual.tono || tonoOriginal;
+              const semitonosTotales = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento) + semitonosEnVivo;
+              const tonoActual = transponerTono(tonoBaseEvento, semitonosEnVivo);
+              const letraTranspuesta = transponerLetra(letraBase, semitonosTotales);
               const letraVista = modoNashvilleEnVivo ? convertirANashville(letraTranspuesta, tonoActual) : letraTranspuesta;
               const secciones = obtenerSeccionesEnVivo(letraVista);
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
@@ -3674,9 +3715,9 @@ export default function App() {
                        )}
 
                        {(() => {
-                         const titulos = setlistActivo.map(c => (c.titulo || "").toLowerCase());
+                         const titulos = setlistActivo.map(c => obtenerClaveTituloCancion(c.titulo));
                          const disponibles = repertorio
-                           .filter(c => c.titulo && !titulos.includes(c.titulo.toLowerCase()))
+                           .filter(c => c.titulo && !titulos.includes(obtenerClaveTituloCancion(c.titulo)))
                            .sort((a, b) => a.titulo.localeCompare(b.titulo));
 
                          const lentas = disponibles.filter(c => (c.tipoSet || "").toLowerCase() === "lenta");
@@ -3689,11 +3730,12 @@ export default function App() {
                              alert("Selecciona una canción disponible.");
                              return;
                            }
-                           if (titulos.includes(titulo.toLowerCase())) {
+                           if (titulos.includes(obtenerClaveTituloCancion(titulo))) {
                              alert("Esa canción ya está en el setlist.");
                              return;
                            }
-                           const existente = repertorio.find(c => c.titulo && c.titulo.toLowerCase() === titulo.toLowerCase());
+                           const claveTitulo = obtenerClaveTituloCancion(titulo);
+                            const existente = repertorio.find(c => c.titulo && obtenerClaveTituloCancion(c.titulo) === claveTitulo);
                            setSetlistActivo(actual => [...actual, {
                              id: existente ? existente.id : undefined,
                              titulo: existente ? existente.titulo : titulo.trim(),

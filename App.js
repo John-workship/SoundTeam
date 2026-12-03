@@ -281,6 +281,7 @@ export default function App() {
   const esModoProyeccion = !!idProyeccionURL;
   const [datosProyeccion, setDatosProyeccion] = useState(null);
   const [proyeccionEnPantallaCompleta, setProyeccionEnPantallaCompleta] = useState(false);
+  const [mostrarSeccionesProyeccion, setMostrarSeccionesProyeccion] = useState(false);
   const googleLoginEnCursoRef = useRef(false);
   const { width: anchoVentana } = useWindowDimensions();
   const esEscritorio = anchoVentana >= 1024;
@@ -3563,7 +3564,8 @@ export default function App() {
               const indiceDiapositivaGlobal = Math.max(0, diapositivas.findIndex(slide => slide.indiceSeccion === indiceSeccionEnVivo && slide.indiceDiapositiva === indiceDiapositivaEnVivo));
               const slideActual = diapositivas[indiceDiapositivaGlobal]?.contenido || "";
               return <>
-                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>06 · SECCIONES Y PROYECCIÓN</Text>
+                <TouchableOpacity onPress={() => setMostrarSeccionesProyeccion(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#111C33", borderRadius: 9, borderWidth: 1, borderColor: "#33466D", paddingHorizontal: 12, paddingVertical: 11, marginTop: 14, marginBottom: 5 }}><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>06 · SECCIONES Y PROYECCIÓN</Text><Text style={{ color: "#A5B4FC", fontSize: 14, fontWeight: "900" }}>{mostrarSeccionesProyeccion ? "⌃" : "⌄"}</Text></TouchableOpacity>
+                {mostrarSeccionesProyeccion && <>
                 {rolUsuario === "propietario" && <View style={{ backgroundColor: "#111C33", borderRadius: 10, borderWidth: 1, borderColor: "#3B4B72", padding: 11, marginTop: 8 }}>
                   <Text style={{ color: "#C4B5FD", fontSize: 11, fontWeight: "900", marginBottom: 5 }}>07 · GUÍA VOCAL Y CONTEO DE ENTRADA · EXPERIMENTAL</Text>
                   <Text style={{ color: "#CBD5E1", fontSize: 10, marginBottom: 8 }}>Al elegir una sección, espera cuatro pulsos al BPM actual. Si hay una guía MP3/WAV, se reproduce durante el conteo; si no, el conteo es silencioso.</Text>
@@ -3630,6 +3632,7 @@ export default function App() {
                     <Text style={styles.teleprompterLyricsText}>{secciones.length > 1 ? (seccionActual?.letra || "") : letraVista}</Text>
                   </View>
                 )}
+                </>}
               </>;
             })()}
           </View>

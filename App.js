@@ -3059,7 +3059,7 @@ export default function App() {
 
               <View style={{ backgroundColor: "#0B1730", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}>
                 <TouchableOpacity onPress={() => setPanelSalidasAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelSalidasAbierto ? 10 : 0 }}>
-                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destino independiente para congregación y músicos</Text></View>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA Y APARIENCIA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destinos, modo ensayo y diseño de congregación</Text></View>
                   <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelSalidasAbierto ? "−" : "+"}</Text>
                 </TouchableOpacity>
                 {panelSalidasAbierto && <View>
@@ -3118,12 +3118,11 @@ export default function App() {
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
                 </View>}
               </View>
-              <View style={{ backgroundColor: "#101B32", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 11, marginBottom: 10 }}>
-                <TouchableOpacity onPress={() => setPanelFondoAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelFondoAbierto ? 9 : 0 }}>
-                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text></View>
-                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelFondoAbierto ? "−" : "+"}</Text>
-                </TouchableOpacity>
-                {panelFondoAbierto && <View>
+                <View style={{ borderTopWidth: 1, borderTopColor: "#334155", paddingTop: 11, marginTop: 5, marginBottom: 9 }}>
+                  <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text>
+                  <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text>
+                </View>
+                <View>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginBottom: 9 }}>Este ajuste no modifica la pantalla de músicos. La letra se mantiene sincronizada.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 9 }}>
                   {[
@@ -3161,7 +3160,7 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800", textAlign: "center", zIndex: 1 }}>Tu amor nunca falla</Text>
                 </View>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 6 }}>Vista previa · La configuración se guarda en este navegador y se envía a la proyección activa.</Text>
-                </View>}
+                </View>
               </View>
               <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <TouchableOpacity

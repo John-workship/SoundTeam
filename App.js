@@ -662,6 +662,9 @@ export default function App() {
   const [pulsoActivo, setPulsoActivo] = useState(false);
   const [bpmClick, setBpmClick] = useState(120);
   const [compasClick, setCompasClick] = useState("4/4");
+  const [figuraClick, setFiguraClick] = useState("negra");
+  const [acentosClickActivos, setAcentosClickActivos] = useState(true);
+  const [controlesClickAbiertos, setControlesClickAbiertos] = useState(true);
   const [volumenClick, setVolumenClick] = useState(70);
   const [paneoClick, setPaneoClick] = useState(0);
   const [errorClick, setErrorClick] = useState("");
@@ -706,6 +709,8 @@ export default function App() {
     const parametrosClickRef = useRef({
       bpm: 120,
       compas: "4/4",
+      figura: "negra",
+      acentos: true,
       volumen: 70,
       paneo: 0
     });
@@ -714,6 +719,8 @@ export default function App() {
     parametrosClickRef.current = {
       bpm: bpmClick,
       compas: compasClick,
+      figura: figuraClick,
+      acentos: acentosClickActivos,
       volumen: volumenClick,
       paneo: paneoClick
     };
@@ -724,9 +731,14 @@ export default function App() {
       compas === "6/8" ? 6 : 4;
 
     const obtenerParametrosCancion = (cancion = {}) => {
-      const bpmLeido = parseInt(cancion.bpm, 10);
-      const compasLeido = ["2/4", "3/4", "4/4", "6/8"].includes(cancion.compas)
-        ? cancion.compas
+      const cancionRepositorio = repertorio.find(r =>
+        r.titulo && cancion.titulo &&
+        obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(cancion.titulo)
+      ) || {};
+      const bpmLeido = parseInt(cancionRepositorio.bpm ?? cancion.bpm, 10);
+      const compasFuente = cancionRepositorio.compas || cancion.compas;
+      const compasLeido = ["2/4", "3/4", "4/4", "6/8"].includes(compasFuente)
+        ? compasFuente
         : "4/4";
 
       return {
@@ -922,7 +934,7 @@ export default function App() {
 
       setBpmClick(parametros.bpm);
       setCompasClick(parametros.compas);
-    }, [indiceCancionEnVivo, setlistEnVivoActual]);
+    }, [indiceCancionEnVivo, setlistEnVivoActual, repertorio]);
 
     // El audio se crea al pulsar Iniciar, respetando las restricciones del navegador.
     const alternarMetronomo = async () => {
@@ -975,16 +987,22 @@ export default function App() {
 
       const contexto = audioContextRef.current;
 
-      const programarSonido = (tiempo, esAcento, parametros) => {
+      const programarSonido = (tiempo, tipoAcento, parametros) => {
         const oscilador = contexto.createOscillator();
         const ganancia = contexto.createGain();
+        const acentoFuerte = tipoAcento === "fuerte";
+        const acentoSecundario = tipoAcento === "secundario";
 
         oscilador.type = "sine";
-        oscilador.frequency.setValueAtTime(esAcento ? 1250 : 850, tiempo);
+        oscilador.frequency.setValueAtTime(
+          acentoFuerte ? 1250 : acentoSecundario ? 1050 : 850,
+          tiempo
+        );
 
         const nivel = Math.max(
           0.0001,
-          (parametros.volumen / 100) * (esAcento ? 0.9 : 0.65)
+          (parametros.volumen / 100) *
+            (acentoFuerte ? 0.9 : acentoSecundario ? 0.78 : 0.55)
         );
         ganancia.gain.setValueAtTime(0.0001, tiempo);
         ganancia.gain.linearRampToValueAtTime(nivel, tiempo + 0.005);
@@ -1041,19 +1059,42 @@ export default function App() {
         while (siguientePulsoRef.current < contexto.currentTime + 0.12) {
           const parametros = parametrosClickRef.current;
           const pulsosPorCompas = obtenerPulsosPorCompas(parametros.compas);
-          const esAcento = numeroPulsoRef.current === 0;
+          // La figura determina cuánto avanza cada click respecto al pulso base.
+          // En 6/8, la negra con puntillo cubre los dos grupos de tres corcheas.
+          const pasoFigura = parametros.figura === "redonda" ? 4
+            : parametros.figura === "blanca" ? 2
+              : parametros.figura === "negraPuntillo"
+                ? (parametros.compas === "6/8" ? 3 : 1.5)
+                : parametros.figura === "corchea" ? 0.5
+                  : parametros.figura === "semicorchea" ? 0.25
+                    : 1;
+          const posicionPulso = ((numeroPulsoRef.current % pulsosPorCompas) + pulsosPorCompas) % pulsosPorCompas;
+          // En 6/8 se agrupan los seis pulsos en dos tiempos compuestos (3+3).
+          // El primer pulso lleva acento fuerte y el cuarto uno secundario.
+          const tipoAcento = !parametros.acentos
+            ? "normal"
+            : posicionPulso === 0
+              ? "fuerte"
+              : parametros.compas === "6/8" && Math.abs(posicionPulso - 3) < 0.001
+                ? "secundario"
+                : "normal";
 
-          programarSonido(siguientePulsoRef.current, esAcento, parametros);
+          programarSonido(siguientePulsoRef.current, tipoAcento, parametros);
 
           const transicion = transicionClickRef.current;
           if (transicion) {
-            const numeroCuenta = transicion.total - transicion.restantes + 1;
-            setCuentaEntrada({ actual: numeroCuenta, total: transicion.total });
-            transicion.restantes -= 1;
+            const avanceCuenta = pasoFigura < 1
+              ? (Number.isInteger(posicionPulso) ? 1 : 0)
+              : Math.max(1, Math.round(pasoFigura));
+            if (avanceCuenta > 0) {
+              const numeroCuenta = transicion.total - transicion.restantes + 1;
+              setCuentaEntrada({ actual: numeroCuenta, total: transicion.total });
+              transicion.restantes -= avanceCuenta;
+            }
 
             if (transicion.restantes <= 0) {
               const destinoIndice = transicion.destinoIndice;
-              const tiempoInicioCancion = siguientePulsoRef.current + (60 / parametros.bpm);
+              const tiempoInicioCancion = siguientePulsoRef.current + (60 / parametros.bpm) * pasoFigura;
               const demoraInicio = Math.max(
                 0,
                 (tiempoInicioCancion - contexto.currentTime) * 1000
@@ -1068,14 +1109,14 @@ export default function App() {
               }, demoraInicio);
             } else {
               numeroPulsoRef.current =
-                (numeroPulsoRef.current + 1) % pulsosPorCompas;
+                (numeroPulsoRef.current + pasoFigura) % pulsosPorCompas;
             }
           } else {
             numeroPulsoRef.current =
-              (numeroPulsoRef.current + 1) % pulsosPorCompas;
+              (numeroPulsoRef.current + pasoFigura) % pulsosPorCompas;
           }
 
-          siguientePulsoRef.current += 60 / parametros.bpm;
+          siguientePulsoRef.current += (60 / parametros.bpm) * pasoFigura;
         }
       };
 
@@ -3187,8 +3228,21 @@ export default function App() {
 
 
                   <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginTop: 10, gap: 10 }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => setControlesClickAbiertos(actual => !actual)}
+                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 30 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={controlesClickAbiertos ? "Plegar controles de velocidad" : "Desplegar controles de velocidad"}
+                    >
                       <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>VELOCIDAD</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                        <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "700" }}>{bpmClick} BPM · {compasClick}</Text>
+                        <Text style={{ color: "#38BDF8", fontSize: 13, fontWeight: "900" }}>{controlesClickAbiertos ? "▲" : "▼"}</Text>
+                      </View>
+                    </TouchableOpacity>
+                    {controlesClickAbiertos && <>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>BPM</Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                         <TouchableOpacity
                           style={styles.teleprompterActionBtn}
@@ -3229,6 +3283,44 @@ export default function App() {
                       ))}
                     </View>
 
+                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold", marginRight: 4 }}>FIGURA</Text>
+                      {[
+                        { value: "redonda", symbol: "𝅝", label: "Redonda", detail: "4 pulsos" },
+                        { value: "blanca", symbol: "𝅗𝅥", label: "Blanca", detail: "2 pulsos" },
+                        { value: "negra", symbol: "♩", label: "Negra", detail: "1 pulso" },
+                        { value: "negraPuntillo", symbol: "♩.", label: "Negra con puntillo", detail: "1½ pulsos · 3 en 6/8" },
+                        { value: "corchea", symbol: "♪", label: "Corchea", detail: "½ pulso" },
+                        { value: "semicorchea", symbol: "𝅘𝅥𝅯", label: "Semicorchea", detail: "¼ pulso" }
+                      ].map(figura => (
+                        <TouchableOpacity
+                          key={figura.value}
+                          onPress={() => setFiguraClick(figura.value)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${figura.label}, ${figura.detail}`}
+                          style={{ paddingVertical: 7, paddingHorizontal: 9, borderRadius: 7, minWidth: 64, alignItems: "center", backgroundColor: figuraClick === figura.value ? "#0369A1" : "#334155", borderWidth: 1, borderColor: figuraClick === figura.value ? "#38BDF8" : "#475569" }}
+                        >
+                          <Text style={{ color: "#FFF", fontSize: 19, fontWeight: "bold" }}>{figura.symbol}</Text>
+                          <Text style={{ color: "#FFF", fontSize: 9, fontWeight: "700" }}>{figura.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
+                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 7 }}>
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold", marginRight: 4 }}>ACENTOS</Text>
+                      {[{ value: true, label: "Con acentos" }, { value: false, label: "Sin acentos" }].map(opcion => (
+                        <TouchableOpacity
+                          key={opcion.label}
+                          onPress={() => setAcentosClickActivos(opcion.value)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: acentosClickActivos === opcion.value }}
+                          style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 7, backgroundColor: acentosClickActivos === opcion.value ? "#0369A1" : "#334155", borderWidth: 1, borderColor: acentosClickActivos === opcion.value ? "#38BDF8" : "#475569" }}
+                        >
+                          <Text style={{ color: "#FFF", fontSize: 11, fontWeight: "700" }}>{opcion.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
                     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 7 }}>
                       <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>VOLUMEN</Text>
                       <TouchableOpacity style={styles.teleprompterActionBtn} onPress={() => setVolumenClick(v => Math.max(0, v - 10))}>
@@ -3258,9 +3350,10 @@ export default function App() {
                     </View>
 
                     <Text style={{ color: "#64748B", fontSize: 10 }}>
-                      El primer pulso de cada compás lleva acento. En 6/8 se cuentan seis pulsos por compás.
+                      La figura cambia la frecuencia del click sin modificar el BPM. En 6/8 se conserva la agrupación 3+3; la negra con puntillo marca cada grupo.
                     </Text>
                     {!!errorClick && <Text style={{ color: "#FCA5A5", fontSize: 11 }}>{errorClick}</Text>}
+                    </>}
                   </View>
 
             {(() => {

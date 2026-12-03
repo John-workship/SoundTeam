@@ -3962,7 +3962,7 @@ export default function App() {
                       </View>
                       <Text style={{ color: "#7DD3FC", fontSize: 21, fontWeight: "900", paddingHorizontal: 5 }}>{mostrarCalendarioEventos ? "−" : "+"}</Text>
                     </TouchableOpacity>
-                    {esAdminOLider && (
+                    {mostrarCalendarioEventos && esAdminOLider && (
                       <TouchableOpacity
                         style={{ backgroundColor: t.primary, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 5 }}
                         onPress={() => {

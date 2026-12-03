@@ -645,6 +645,7 @@ export default function App() {
   const [salidaCongregacion, setSalidaCongregacion] = useState(0);
   const [salidaMusicos, setSalidaMusicos] = useState(0);
   const [salidaCongregacionActiva, setSalidaCongregacionActiva] = useState(true);
+  const [musicosEnVideobeam, setMusicosEnVideobeam] = useState(false);
   const [estadoDeteccionPantallas, setEstadoDeteccionPantallas] = useState("No se han detectado pantallas.");
   const [fondoPresetPublico, setFondoPresetPublico] = useState("negro");
   const [fondoImagenPublico, setFondoImagenPublico] = useState("");
@@ -2646,7 +2647,8 @@ export default function App() {
     if (Platform.OS !== "web" || typeof window === "undefined" || !enlaceProyeccion) return;
     const url = new URL(enlaceProyeccion);
     url.searchParams.set("soundTeamProjectionMode", "letras_acordes");
-    abrirVentanaEnPantalla(url.toString(), "soundteam-proyeccion-musicos", salidaMusicos);
+    const pantallaDestino = musicosEnVideobeam ? salidaCongregacion : salidaMusicos;
+    abrirVentanaEnPantalla(url.toString(), "soundteam-proyeccion-musicos", pantallaDestino);
   };
 
   const cerrarProyeccion = async () => {
@@ -3066,9 +3068,10 @@ export default function App() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setSalidaCongregacionActiva(v => !v)}
+                  disabled={musicosEnVideobeam}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: salidaCongregacionActiva }}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: salidaCongregacionActiva ? "#0E7490" : "#475569", backgroundColor: salidaCongregacionActiva ? "rgba(14,116,144,0.16)" : "rgba(51,65,85,0.35)", marginBottom: 9 }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: salidaCongregacionActiva ? "#0E7490" : "#475569", backgroundColor: salidaCongregacionActiva ? "rgba(14,116,144,0.16)" : "rgba(51,65,85,0.35)", marginBottom: 9, opacity: musicosEnVideobeam ? 0.45 : 1 }}
                 >
                   <View style={{ width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: salidaCongregacionActiva ? "#67E8F9" : "#94A3B8", backgroundColor: salidaCongregacionActiva ? "#0E7490" : "transparent", alignItems: "center", justifyContent: "center" }}>
                     {salidaCongregacionActiva && <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", lineHeight: 16 }}>✓</Text>}
@@ -3078,9 +3081,29 @@ export default function App() {
                     <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 2 }}>{salidaCongregacionActiva ? "Activado · se abrirá la salida de letras." : "Desactivado · podrás proyectar solo la pantalla de músicos."}</Text>
                   </View>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    setMusicosEnVideobeam(v => {
+                      const activar = !v;
+                      if (activar) setSalidaCongregacionActiva(false);
+                      return activar;
+                    });
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: musicosEnVideobeam }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: musicosEnVideobeam ? "#7C3AED" : "#475569", backgroundColor: musicosEnVideobeam ? "rgba(124,58,237,0.2)" : "rgba(51,65,85,0.35)", marginBottom: 10 }}
+                >
+                  <View style={{ width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: musicosEnVideobeam ? "#C4B5FD" : "#94A3B8", backgroundColor: musicosEnVideobeam ? "#6D28D9" : "transparent", alignItems: "center", justifyContent: "center" }}>
+                    {musicosEnVideobeam && <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", lineHeight: 16 }}>✓</Text>}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: "#F8FAFC", fontSize: 10, fontWeight: "900" }}>Usar videobeam para pantalla de músicos</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 2 }}>{musicosEnVideobeam ? "Modo ensayo activo · el videobeam mostrará letras y acordes; la salida de congregación queda apagada." : "Actívalo en ensayos para mostrar letras y acordes de músicos en el videobeam."}</Text>
+                  </View>
+                </TouchableOpacity>
                 {[
                   { titulo: "Videobeam / congregación", seleccionado: salidaCongregacion, cambiar: setSalidaCongregacion },
-                  { titulo: "Monitor de músicos", seleccionado: salidaMusicos, cambiar: setSalidaMusicos },
+                  { titulo: musicosEnVideobeam ? "Monitor alternativo de músicos" : "Monitor de músicos", seleccionado: salidaMusicos, cambiar: setSalidaMusicos },
                 ].map((salida, indice) => (
                   <View key={indice} style={{ marginBottom: 7 }}>
                     <Text style={{ color: "#CBD5E1", fontSize: 10, fontWeight: "800", marginBottom: 5 }}>{salida.titulo}</Text>

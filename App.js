@@ -890,7 +890,7 @@ export default function App() {
         return;
       }
       if (intervaloEntradaSeccionRef.current) clearInterval(intervaloEntradaSeccionRef.current);
-      setCuentaEntradaSeccion({ restantes: 4, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
+      setCuentaEntradaSeccion({ restantes: 4, indice, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
       const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
       const guia = guiasVocalesSecciones[obtenerClaveGuiaVocal(cancion, seccion)];
       if (guia?.dataUrl) reproducirGuiaVocal(guia);
@@ -905,7 +905,7 @@ export default function App() {
           setIndiceDiapositivaEnVivo(0);
           setCuentaEntradaSeccion(null);
         } else {
-          setCuentaEntradaSeccion({ restantes, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
+          setCuentaEntradaSeccion({ restantes, indice, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
         }
       }, duracionPulso);
     };
@@ -1443,6 +1443,9 @@ export default function App() {
     const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
+    const indiceSiguiente = Number.isInteger(cuentaEntradaSeccion?.indice) ? cuentaEntradaSeccion.indice : -1;
+    const seccionSiguienteConAcordes = indiceSiguiente >= 0 && indiceSiguiente !== indiceSeguro ? seccionesConAcordes[indiceSiguiente] : null;
+    const seccionSiguienteSoloTexto = indiceSiguiente >= 0 && indiceSiguiente !== indiceSeguro ? seccionesSoloTexto[indiceSiguiente] : null;
     const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
     const tonoBaseEvento = cancionActual.tono || tonoOriginal;
     const semitonosEvento = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento);
@@ -1453,6 +1456,11 @@ export default function App() {
     const letraConAcordesMusicos = modoNashvilleEnVivo
       ? convertirANashville(letraConAcordesTranspuesta, tonoTranspuesto)
       : letraConAcordesTranspuesta;
+    const letraSiguienteConAcordesTranspuesta = transponerLetra(seccionSiguienteConAcordes?.letra || "", semitonosTotales);
+    const letraSiguienteConAcordesMusicos = modoNashvilleEnVivo
+      ? convertirANashville(letraSiguienteConAcordesTranspuesta, tonoTranspuesto)
+      : letraSiguienteConAcordesTranspuesta;
+    const letraSiguienteSoloTexto = seccionSiguienteSoloTexto?.letra || "";
     const diapositivasConAcordes = dividirEnDiapositivas(letraConAcordesMusicos);
     const diapositivasSoloTexto = dividirEnDiapositivas(seccionSoloTexto?.letra || letraSinAcordes);
     const totalDiapositivas = Math.max(diapositivasConAcordes.length, diapositivasSoloTexto.length);
@@ -1478,7 +1486,12 @@ export default function App() {
       totalDiapositivas,
       modoPresentacion: modoPresentacionProyeccion,
       seccion: seccionConAcordes?.titulo || seccionSoloTexto?.titulo || "",
-      indiceSeccion: indiceSeccionEnVivo,
+      siguienteSeccion: cuentaEntradaSeccion && seccionSiguienteConAcordes ? {
+        titulo: seccionSiguienteConAcordes.titulo || seccionSiguienteSoloTexto?.titulo || cuentaEntradaSeccion.etiqueta,
+        letra: modoVisualizacionProyeccion === "letras_acordes" ? letraSiguienteConAcordesMusicos : letraSiguienteSoloTexto,
+        restantes: cuentaEntradaSeccion.restantes
+      } : null,
+      indiceSeccion: indiceSeguro,
       totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
       indiceCancion: indiceCancionEnVivo,
       modoVisualizacion: modoVisualizacionProyeccion,
@@ -1610,6 +1623,7 @@ export default function App() {
     modoPresentacionProyeccion,
     indiceSeccionEnVivo,
     indiceDiapositivaEnVivo,
+    cuentaEntradaSeccion,
     fondoPresetPublico,
     fondoImagenPublico,
     fondoOscurecimientoPublico
@@ -3086,6 +3100,7 @@ export default function App() {
             <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
               {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
             </Text>
+            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.siguienteSeccion && <View style={{ width: "100%", maxWidth: 1100, marginTop: 26, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 12, borderWidth: 1, borderColor: "rgba(103, 232, 249, 0.55)", backgroundColor: "rgba(15, 35, 55, 0.88)" }}><Text style={{ color: "#67E8F9", fontSize: 13, fontWeight: "900", textAlign: "center", letterSpacing: 1.5, marginBottom: 5 }}>SIGUIENTE · {datosProyeccion.siguienteSeccion.titulo}</Text><Text numberOfLines={4} style={{ color: "#DCE7F8", fontSize: Math.max(15, Math.min(24, anchoVentana * 0.019)), lineHeight: Math.max(22, Math.min(34, anchoVentana * 0.027)), textAlign: "center" }}>{renderLetraMusicosColoreada(datosProyeccion.siguienteSeccion.letra || "")}</Text><Text style={{ color: "#67E8F9", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 5 }}>ENTRADA EN {datosProyeccion.siguienteSeccion.restantes}</Text></View>}
           </View>
         ) : (
           <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), overflow: "hidden" }}>
@@ -3101,6 +3116,7 @@ export default function App() {
               <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)), lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
                 {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
               </Text>
+              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.siguienteSeccion && <View style={{ width: "100%", maxWidth: 1100, marginTop: 30, paddingHorizontal: 18, paddingVertical: 15, borderRadius: 12, borderWidth: 1, borderColor: "rgba(103, 232, 249, 0.55)", backgroundColor: "rgba(15, 35, 55, 0.92)" }}><Text style={{ color: "#67E8F9", fontSize: 14, fontWeight: "900", textAlign: "center", letterSpacing: 1.5, marginBottom: 7 }}>SIGUIENTE · {datosProyeccion.siguienteSeccion.titulo}</Text><Text numberOfLines={4} style={{ color: "#DCE7F8", fontSize: Math.max(16, Math.min(26, anchoVentana * 0.02)), lineHeight: Math.max(24, Math.min(36, anchoVentana * 0.028)), textAlign: "center" }}>{renderLetraMusicosColoreada(datosProyeccion.siguienteSeccion.letra || "")}</Text><Text style={{ color: "#67E8F9", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 6 }}>ENTRADA EN {datosProyeccion.siguienteSeccion.restantes}</Text></View>}
             </ScrollView>
           </View>
         )

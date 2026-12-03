@@ -225,6 +225,19 @@ const transponerTono = (tono, semitonos) => {
   return obtenerNota(coincidencia[1], semitonos) + coincidencia[2];
 };
 
+const obtenerIndiceCromatico = (tono) => {
+  const coincidencia = String(tono || "C").match(/^([A-G](?:#|b)?)/);
+  if (!coincidencia) return -1;
+  return NOTAS_CROMATICAS.indexOf(obtenerNota(coincidencia[1], 0));
+};
+
+const calcularSemitonosEntreTonos = (tonoOrigen, tonoDestino) => {
+  const origen = obtenerIndiceCromatico(tonoOrigen);
+  const destino = obtenerIndiceCromatico(tonoDestino);
+  if (origen < 0 || destino < 0) return 0;
+  return (destino - origen + 12) % 12;
+};
+
 const convertirANashville = (letra, tono) => {
   if (!letra) return "";
 
@@ -1255,9 +1268,12 @@ export default function App() {
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
     const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
-    const tonoTranspuesto = transponerTono(tonoOriginal, semitonosEnVivo);
+    const tonoBaseEvento = cancionActual.tono || tonoOriginal;
+    const semitonosEvento = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento);
+    const semitonosTotales = semitonosEvento + semitonosEnVivo;
+    const tonoTranspuesto = transponerTono(tonoBaseEvento, semitonosEnVivo);
     const letraConAcordesOriginal = seccionConAcordes?.letra || letraOriginal;
-    const letraConAcordesTranspuesta = transponerLetra(letraConAcordesOriginal, semitonosEnVivo);
+    const letraConAcordesTranspuesta = transponerLetra(letraConAcordesOriginal, semitonosTotales);
     const letraConAcordesMusicos = modoNashvilleEnVivo
       ? convertirANashville(letraConAcordesTranspuesta, tonoTranspuesto)
       : letraConAcordesTranspuesta;
@@ -3199,8 +3215,11 @@ export default function App() {
               const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
               const objetoRepo = repertorio.find(r => r.titulo && cancionActual.titulo && r.titulo.toLowerCase() === cancionActual.titulo.toLowerCase()) || {};
               const letraBase = objetoRepo.letra || cancionActual.letra || "[INTRO]\\nLetra no disponible en biblioteca.";
-              const tonoActual = transponerTono(cancionActual.tono || objetoRepo.tono || "C", semitonosEnVivo);
-              const letraTranspuesta = transponerLetra(letraBase, semitonosEnVivo);
+              const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
+              const tonoBaseEvento = cancionActual.tono || tonoOriginal;
+              const semitonosTotales = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento) + semitonosEnVivo;
+              const tonoActual = transponerTono(tonoBaseEvento, semitonosEnVivo);
+              const letraTranspuesta = transponerLetra(letraBase, semitonosTotales);
               const letraVista = modoNashvilleEnVivo ? convertirANashville(letraTranspuesta, tonoActual) : letraTranspuesta;
               const secciones = obtenerSeccionesEnVivo(letraVista);
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];

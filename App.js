@@ -2236,7 +2236,7 @@ export default function App() {
     if (errorGuardado) {
       const mensaje = String(errorGuardado.message || "");
       alert(mensaje.toLocaleLowerCase("es-CO").includes("ya existe una canción con ese título")
-        ? mensaje
+        ? "Ya existe una canción con ese título. Revisa el repertorio."
         : `No se pudo guardar la canción: ${mensaje}`);
       return;
     }

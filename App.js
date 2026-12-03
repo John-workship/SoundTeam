@@ -663,6 +663,7 @@ export default function App() {
   const [bpmClick, setBpmClick] = useState(120);
   const [compasClick, setCompasClick] = useState("4/4");
   const [figuraClick, setFiguraClick] = useState("negra");
+  const [acentosClickActivos, setAcentosClickActivos] = useState(true);
   const [controlesClickAbiertos, setControlesClickAbiertos] = useState(true);
   const [volumenClick, setVolumenClick] = useState(70);
   const [paneoClick, setPaneoClick] = useState(0);
@@ -709,6 +710,7 @@ export default function App() {
       bpm: 120,
       compas: "4/4",
       figura: "negra",
+      acentos: true,
       volumen: 70,
       paneo: 0
     });
@@ -718,6 +720,7 @@ export default function App() {
       bpm: bpmClick,
       compas: compasClick,
       figura: figuraClick,
+      acentos: acentosClickActivos,
       volumen: volumenClick,
       paneo: paneoClick
     };
@@ -1068,11 +1071,13 @@ export default function App() {
           const posicionPulso = ((numeroPulsoRef.current % pulsosPorCompas) + pulsosPorCompas) % pulsosPorCompas;
           // En 6/8 se agrupan los seis pulsos en dos tiempos compuestos (3+3).
           // El primer pulso lleva acento fuerte y el cuarto uno secundario.
-          const tipoAcento = posicionPulso === 0
-            ? "fuerte"
-            : parametros.compas === "6/8" && Math.abs(posicionPulso - 3) < 0.001
-              ? "secundario"
-              : "normal";
+          const tipoAcento = !parametros.acentos
+            ? "normal"
+            : posicionPulso === 0
+              ? "fuerte"
+              : parametros.compas === "6/8" && Math.abs(posicionPulso - 3) < 0.001
+                ? "secundario"
+                : "normal";
 
           programarSonido(siguientePulsoRef.current, tipoAcento, parametros);
 
@@ -3297,6 +3302,21 @@ export default function App() {
                         >
                           <Text style={{ color: "#FFF", fontSize: 19, fontWeight: "bold" }}>{figura.symbol}</Text>
                           <Text style={{ color: "#FFF", fontSize: 9, fontWeight: "700" }}>{figura.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
+                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 7 }}>
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold", marginRight: 4 }}>ACENTOS</Text>
+                      {[{ value: true, label: "Con acentos" }, { value: false, label: "Sin acentos" }].map(opcion => (
+                        <TouchableOpacity
+                          key={opcion.label}
+                          onPress={() => setAcentosClickActivos(opcion.value)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: acentosClickActivos === opcion.value }}
+                          style={{ paddingVertical: 7, paddingHorizontal: 11, borderRadius: 7, backgroundColor: acentosClickActivos === opcion.value ? "#0369A1" : "#334155", borderWidth: 1, borderColor: acentosClickActivos === opcion.value ? "#38BDF8" : "#475569" }}
+                        >
+                          <Text style={{ color: "#FFF", fontSize: 11, fontWeight: "700" }}>{opcion.label}</Text>
                         </TouchableOpacity>
                       ))}
                     </View>

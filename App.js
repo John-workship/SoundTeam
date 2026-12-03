@@ -172,7 +172,8 @@ const NOTAS_CROMATICAS = [
 ];
 
 const normalizarTonalidad = (valor) => {
-  const texto = String(valor || "C").trim();
+  const texto = String(valor ?? "").trim();
+  if (!texto) return "";
   const coincidencia = texto.match(/^([A-Ga-g])([#b]?)(.*)$/);
   return coincidencia
     ? `${coincidencia[1].toUpperCase()}${coincidencia[2]}${coincidencia[3].trim()}`
@@ -4799,6 +4800,12 @@ export default function App() {
                             <Text style={{ color: notasRepertorioAbiertas[nota] ? "#FFFFFF" : t.textMain, fontSize: 11, fontWeight: "800" }}>{nota} · {cantidad}</Text>
                           </TouchableOpacity>;
                         })}
+                        {(() => {
+                          const cantidadOtras = repertorio.filter(c => !normalizarTonalidad(c.tono)).length;
+                          return <TouchableOpacity onPress={() => setNotasRepertorioAbiertas(actual => ({ ...actual, Otras: !actual.Otras }))} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 20, backgroundColor: notasRepertorioAbiertas.Otras ? t.primary : t.bg, borderWidth: 1, borderColor: notasRepertorioAbiertas.Otras ? t.primary : t.border }}>
+                            <Text style={{ color: notasRepertorioAbiertas.Otras ? "#FFFFFF" : t.textMain, fontSize: 11, fontWeight: "800" }}>Otras · {cantidadOtras}</Text>
+                          </TouchableOpacity>;
+                        })()}
                       </View>
                       {obtenerTonalidadesRepertorio(repertorio).map((nota) => {
                          const cancionesNota = repertorio.filter((c) => {
@@ -4807,8 +4814,7 @@ export default function App() {
                            const tipo = String(c.tipoSet || c.tipo_set || "lenta").toLowerCase();
                            const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
                            if (!coincideTexto || !coincideTipo) return false;
-                           const tono = normalizarTonalidad(c.tono);
-                           return tono === nota;
+                           return normalizarTonalidad(c.tono) === nota;
                          });
                          if (!cancionesNota.length) return null;
                          const abierta = !!busquedaRepertorio.trim() || !!notasRepertorioAbiertas[nota];
@@ -4838,7 +4844,7 @@ export default function App() {
                           </View>
                           <View style={{ alignItems: "center", gap: 4 }}>
                             <View style={{ backgroundColor: t.primary, width: 40, height: 40, borderRadius: 11, justifyContent: "center", alignItems: "center" }}>
-                              <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 13 }}>{c.tono || "C"}</Text>
+                              <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 13 }}>{c.tono || "—"}</Text>
                             </View>
                             <Text style={{ color: t.textSub, fontSize: 9, fontWeight: "700" }}>TONO</Text>
                           </View>
@@ -4849,6 +4855,38 @@ export default function App() {
                            </View>
                          );
                        })}
+                      {(() => {
+                        const cancionesSinTono = repertorio.filter(c => {
+                          const textoBusqueda = busquedaRepertorio.trim().toLowerCase();
+                          const coincideTexto = !textoBusqueda || String(c.titulo || "").toLowerCase().includes(textoBusqueda) || String(c.artista || "").toLowerCase().includes(textoBusqueda);
+                          const tipo = String(c.tipoSet || c.tipo_set || "lenta").toLowerCase();
+                          const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
+                          return !normalizarTonalidad(c.tono) && coincideTexto && coincideTipo;
+                        });
+                        if (!cancionesSinTono.length) return null;
+                        const abierta = !!busquedaRepertorio.trim() || !!notasRepertorioAbiertas.Otras;
+                        return <View style={{ marginBottom: 8 }}>
+                          <TouchableOpacity onPress={() => setNotasRepertorioAbiertas(actual => ({ ...actual, Otras: !actual.Otras }))} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 12, borderRadius: 9, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border }}>
+                            <Text style={{ color: t.textMain, fontWeight: "bold", fontSize: 13 }}>Otras ({cancionesSinTono.length})</Text>
+                            <Text style={{ color: t.primary, fontWeight: "bold" }}>{abierta ? "▲" : "▼"}</Text>
+                          </TouchableOpacity>
+                          {abierta && <View style={{ marginTop: 7 }}>
+                            {cancionesSinTono.map(c => <TouchableOpacity key={c.id} style={[styles.repertorioItemRowPro, { borderBottomColor: t.border, backgroundColor: t.bg, borderRadius: 12, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: t.border }]} onPress={() => { setSemitonos(0); setModoNashville(false); setSeccionCancionActiva(0); setCancionSeleccionadaDetalle(c); }}>
+                              <View style={{ flex: 1, paddingVertical: 6, paddingRight: 10 }}>
+                                <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "bold", marginBottom: 4 }}>{c.titulo}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 12 }}>{c.artista || "Sin artista"}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>{c.bpm || "120"} BPM · Compás {c.compas || "4/4"} · {(c.tipoSet || c.tipo_set || "lenta").toLowerCase() === "rapida" ? "Rápida" : "Lenta"}</Text>
+                              </View>
+                              <View style={{ alignItems: "center", gap: 4 }}>
+                                <View style={{ backgroundColor: t.bg, width: 40, height: 40, borderRadius: 11, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: t.border }}>
+                                  <Text style={{ color: t.textSub, fontWeight: "bold", fontSize: 13 }}>—</Text>
+                                </View>
+                                <Text style={{ color: t.textSub, fontSize: 9, fontWeight: "700" }}>SIN TONO</Text>
+                              </View>
+                            </TouchableOpacity>)}
+                          </View>}
+                        </View>;
+                      })()}
                       </>}
                     </View>
                     </>

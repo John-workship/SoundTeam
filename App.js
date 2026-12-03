@@ -1470,6 +1470,41 @@ export default function App() {
   const scrollLetraRef = useRef(null);
   const posicionesSeccionesRef = useRef({});
   const siguienteIdSeccion = useRef(2);
+  const estadoInicialFormularioCancion = useRef(null);
+
+  const obtenerEstadoFormularioCancion = () => JSON.stringify([
+    nuevoTituloCancion, nuevoArtistaCancion, nuevoTonoCancion, nuevoBpmCancion,
+    nuevoCompasCancion, nuevoTipoSetCancion, etiquetasActuales, seccionesEditorCancion
+  ]);
+
+  useEffect(() => {
+    if (mostrarFormularioCancion) {
+      estadoInicialFormularioCancion.current = obtenerEstadoFormularioCancion();
+    } else {
+      estadoInicialFormularioCancion.current = null;
+    }
+  }, [mostrarFormularioCancion]);
+
+  const cancelarFormularioCancion = () => {
+    const hayCambios = estadoInicialFormularioCancion.current !== null
+      && obtenerEstadoFormularioCancion() !== estadoInicialFormularioCancion.current;
+    if (hayCambios && !confirm("Hay cambios sin guardar. ¿Deseas descartarlos?")) return;
+
+    setModoEdicionCancion(false);
+    setIdCancionEditando(null);
+    setMostrarFormularioCancion(false);
+    setNuevoTituloCancion("");
+    setNuevoArtistaCancion("");
+    setNuevoTonoCancion("C");
+    setNuevoBpmCancion("120");
+    setNuevoCompasCancion("4/4");
+    setNuevoTipoSetCancion("lenta");
+    setNuevaLetraCancion("");
+    setEtiquetasActuales([]);
+    setSeccionesEditorCancion([{ id: siguienteIdSeccion.current++, titulo: "ESTROFA 1", letra: "" }]);
+    setMostrarBibliotecaMusical(true);
+    setCancionSeleccionadaDetalle(null);
+  };
 
   const [idServicioChatActivo, setIdServicioChatActivo] = useState(null);
   const [mostrarDetalleChatMovil, setMostrarDetalleChatMovil] = useState(false);
@@ -4677,7 +4712,7 @@ export default function App() {
                     <>
                     {puedeAgregarCancion && (
                       <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, marginBottom: 12, borderWidth: 1, borderRadius: 16, padding: 17 }]}>
-                        <TouchableOpacity onPress={() => { setMostrarFormularioCancion(v => !v); if (mostrarFormularioCancion) { setModoEdicionCancion(false); setIdCancionEditando(null); setMostrarBibliotecaMusical(true); } }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: mostrarFormularioCancion ? 14 : 0, paddingVertical: 4 }}>
+                        <TouchableOpacity onPress={() => { if (mostrarFormularioCancion) cancelarFormularioCancion(); else setMostrarFormularioCancion(true); }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: mostrarFormularioCancion ? 14 : 0, paddingVertical: 4 }}>
                           <Text style={[styles.cardTitle, { color: t.textMain, fontSize: 16 }]}>{modoEdicionCancion ? "✏️ Editar canción" : "＋ Agregar nueva canción"}</Text>
                           <Text style={{ color: t.primary, fontSize: 18, fontWeight: "900" }}>{mostrarFormularioCancion ? "−" : "+"}</Text>
                         </TouchableOpacity>
@@ -4729,9 +4764,14 @@ export default function App() {
                             </View>
                           ))}
                         </View>
-                        <TouchableOpacity style={[styles.loginButton, { backgroundColor: t.primary }]} onPress={guardarOActualizarCancion}>
-                          <Text style={styles.loginButtonText}>{modoEdicionCancion ? "Guardar cambios" : "Guardar en repertorio"}</Text>
-                        </TouchableOpacity>
+                        <View style={{ flexDirection: esMovil ? "column" : "row", gap: 9, marginTop: 4 }}>
+                          <TouchableOpacity style={[styles.loginButton, { backgroundColor: t.primary, flex: 1 }]} onPress={guardarOActualizarCancion}>
+                            <Text style={styles.loginButtonText}>{modoEdicionCancion ? "Guardar cambios" : "Crear canción"}</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={cancelarFormularioCancion} style={{ flex: 1, minHeight: 46, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 11, borderWidth: 1, borderColor: t.border, backgroundColor: t.bg, alignItems: "center", justifyContent: "center" }}>
+                            <Text style={{ color: t.textMain, fontWeight: "900", fontSize: 12 }}>Cancelar</Text>
+                          </TouchableOpacity>
+                        </View>
                         </>}
                       </View>
                     )}

@@ -2996,7 +2996,6 @@ export default function App() {
                   <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelMidiAbierto ? "−" : "+"}</Text>
                 </TouchableOpacity>
                 {panelMidiAbierto && <View><Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
-                <Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
                   <TouchableOpacity onPress={conectarControlMidi} style={{ backgroundColor: midiConectado ? "#166534" : "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 }}>
                     <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 10 }}>{midiConectado ? "✓ MIDI disponible" : "Conectar MIDI"}</Text>
@@ -3026,11 +3025,6 @@ export default function App() {
                 </View>}
               </View>
               )}
-              <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
-                <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>
-                <Text style={{ color: "#CBD5E1", fontSize: 11 }}>Congregación: solo letras. Pantalla de músicos: letras y acordes. Ambas avanzan juntas y conservan el tono original.</Text>
-              </View>
-
               {!!mensajeProyeccion && (
                 <Text style={{ color: "#7DD3FC", fontSize: 10, textAlign: "center", marginBottom: 10 }}>
                   {mensajeProyeccion}
@@ -3045,7 +3039,9 @@ export default function App() {
                 </Text>
               )}
 
-              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginBottom: 12 }}>
+              <View style={{ backgroundColor: "#0B1730", borderWidth: 1, borderColor: "#334155", borderRadius: 10, padding: 11, marginBottom: 10 }}>
+                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginBottom: 9 }}>04 · CONTROL MUSICAL</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>
                 <TouchableOpacity onPress={() => setSemitonosEnVivo(v => v - 1)} style={{ backgroundColor: "#1E293B", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>− Tono</Text>
                 </TouchableOpacity>
@@ -3058,6 +3054,9 @@ export default function App() {
                 <TouchableOpacity onPress={() => { setSemitonosEnVivo(0); setModoNashvilleEnVivo(false); }} style={{ backgroundColor: "#475569", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>Original</Text>
                 </TouchableOpacity>
+              </View>
+
+                </View>
               </View>
 
               <View style={styles.teleprompterControlsRow}>
@@ -3175,6 +3174,7 @@ export default function App() {
               const secciones = obtenerSeccionesEnVivo(letraVista);
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
               return <>
+                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>05 · SECCIONES Y PROYECCIÓN</Text>
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
                   {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => { setIndiceSeccionEnVivo(index); setIndiceDiapositivaEnVivo(0); }} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>

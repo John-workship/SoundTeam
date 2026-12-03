@@ -3117,7 +3117,6 @@ export default function App() {
                 <Text style={{ color: "#93C5FD", fontSize: 9 }}>{estadoDeteccionPantallas}</Text>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
                 </View>}
-              </View>
                 <View style={{ borderTopWidth: 1, borderTopColor: "#334155", paddingTop: 11, marginTop: 5, marginBottom: 9 }}>
                   <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text>
                   <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text>

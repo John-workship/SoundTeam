@@ -3,6 +3,38 @@ alter table public.repertorio
   alter column compas drop not null,
   alter column compas drop default;
 
+-- These 24 songs were imported with 4/4 only because the old schema required it.
+update public.repertorio
+set compas = null
+where organizacion_id = '5188112d-ec7e-440b-a422-25db2bef388c'::uuid
+  and sede_id = 'general'
+  and titulo in (
+    'Todo lo que Respire',
+    'Grandes y Maravillosas Son Tus Obras',
+    'Si Tuviera Fe',
+    'Vamos a Adorar al Rey',
+    'Celebra Victorioso',
+    'Cristo Vive',
+    'Así como David Danzaba',
+    'Gózate Delante del Señor',
+    'Remolineando',
+    'El Poderoso de Israel',
+    'Santo por Siempre',
+    'Agnus Dei',
+    'Santo es el que Vive',
+    'Su Gloria Llena el Universo',
+    'Jesús',
+    'Canta al Señor Toda la Creación',
+    'El León de Judá',
+    'Vamos a Romper las Cadenas',
+    'La Fortaleza de Mi Vida',
+    'Delante de Tu Presencia',
+    'Como el Ciervo',
+    'Estoy Aquí, Desesperado por Ti',
+    'Yo Navegaré',
+    'Merecedor de Alabanza'
+  );
+
 create or replace function public.soundteam_guardar_cancion_v2(
   p_organizacion_id uuid,
   p_actor_integrante_id bigint,

@@ -31,7 +31,7 @@ const normalizarTituloCancion = (valor) => {
 };
 
 const obtenerClaveTituloCancion = (valor) =>
-  normalizarTituloCancion(valor).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  normalizarTituloCancion(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const TEMAS = {
   azul: {

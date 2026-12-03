@@ -2096,7 +2096,7 @@ export default function App() {
     try {
       if (!organizacionId || !actorIntegranteId) throw new Error("No hay una organización y perfil activos.");
       const pendientes = CANCIONES_CONGREGACIONALES_INICIALES.map(c => ({
-        titulo: c.titulo,
+        titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
         tono: c.tono || "C",
         bpm: String(c.bpm || "120"),

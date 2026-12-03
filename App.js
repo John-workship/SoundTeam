@@ -193,10 +193,13 @@ const transponerAcorde = (acorde, semitonos) => {
   }).join("/");
 };
 
+const esEtiquetaSeccionLetra = (texto) =>
+  /^(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ECO|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)$/i.test(String(texto || "").trim());
+
 const transponerLetra = (letra, semitonos) => {
   if (!letra || semitonos === 0) return letra || "";
   return letra.replace(/\[([^\]]+)\]/g, (completo, acorde) =>
-    `[${transponerAcorde(acorde, semitonos)}]`
+    esEtiquetaSeccionLetra(acorde) ? completo : `[${transponerAcorde(acorde, semitonos)}]`
   );
 };
 
@@ -230,7 +233,7 @@ const convertirANashville = (letra, tono) => {
   }).join("/");
 
   return letra.replace(/\[([^\]]+)\]/g, (completo, acorde) =>
-    `[${convertirAcorde(acorde)}]`
+    esEtiquetaSeccionLetra(acorde) ? completo : `[${convertirAcorde(acorde)}]`
   );
 };
 
@@ -604,6 +607,14 @@ export default function App() {
   const [proyeccionAbierta, setProyeccionAbierta] = useState(false);
   const [enlaceProyeccion, setEnlaceProyeccion] = useState("");
   const [mensajeProyeccion, setMensajeProyeccion] = useState("");
+  const [pantallasSalida, setPantallasSalida] = useState([]);
+  const [salidaCongregacion, setSalidaCongregacion] = useState(0);
+  const [salidaMusicos, setSalidaMusicos] = useState(0);
+  const [estadoDeteccionPantallas, setEstadoDeteccionPantallas] = useState("No se han detectado pantallas.");
+  const [fondoPresetPublico, setFondoPresetPublico] = useState("negro");
+  const [fondoImagenPublico, setFondoImagenPublico] = useState("");
+  const [fondoOscurecimientoPublico, setFondoOscurecimientoPublico] = useState(48);
+  const pantallasSalidaRef = useRef([]);
   const [mensajeInvitacion, setMensajeInvitacion] = useState("");
   const canalProyeccionRef = useRef(null);
   const scrollProyeccionRef = useRef(null);
@@ -632,6 +643,9 @@ export default function App() {
   const [avanceAutomaticoActivo, setAvanceAutomaticoActivo] = useState(false);
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
+  const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(true);
+  const [panelFondoAbierto, setPanelFondoAbierto] = useState(false);
+  const [panelMidiAbierto, setPanelMidiAbierto] = useState(false);
   const [modoVisualizacionProyeccion, setModoVisualizacionProyeccion] = useState("letras");
   const [midiConectado, setMidiConectado] = useState(false);
   const [mensajeMidi, setMensajeMidi] = useState("Control MIDI sin conectar");
@@ -1077,7 +1091,7 @@ export default function App() {
   const [filtroTipoRepertorio, setFiltroTipoRepertorio] = useState("todos");
 
   const obtenerSeccionesEnVivo = (letra) => {
-    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
+    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ECO|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
     const lineas = String(letra || "").replace(/\r/g, "").split("\n");
     const secciones = [];
     let actual = { titulo: "", lineas: [] };
@@ -1136,6 +1150,68 @@ export default function App() {
     return diapositivas.length ? diapositivas : [""];
   };
 
+  const estilosFondosPublico = {
+    negro: { backgroundColor: "#000000" },
+    azul: { backgroundColor: "#07152D", backgroundImage: "linear-gradient(135deg, #07152D 0%, #123B68 52%, #050B18 100%)" },
+    violeta: { backgroundColor: "#160D2E", backgroundImage: "linear-gradient(135deg, #160D2E 0%, #43206E 52%, #080D20 100%)" },
+    amanecer: { backgroundColor: "#281326", backgroundImage: "linear-gradient(135deg, #281326 0%, #873F46 48%, #17213C 100%)" },
+    naturaleza: { backgroundColor: "#071B19", backgroundImage: "linear-gradient(135deg, #071B19 0%, #174B3E 52%, #06111B 100%)" },
+    abstracto: { backgroundColor: "#10182B", backgroundImage: "radial-gradient(circle at 18% 20%, rgba(62, 105, 180, 0.75), transparent 42%), radial-gradient(circle at 82% 78%, rgba(119, 62, 158, 0.65), transparent 44%), linear-gradient(135deg, #080D1B, #18233E)" }
+  };
+
+  useEffect(() => {
+    if (!organizacionId || Platform.OS !== "web" || typeof localStorage === "undefined") return;
+    try {
+      const guardado = JSON.parse(localStorage.getItem(`soundteam:projection-background:${organizacionId}`) || "null");
+      if (guardado) {
+        setFondoPresetPublico(guardado.preset || "negro");
+        setFondoImagenPublico(guardado.image || "");
+        setFondoOscurecimientoPublico(Number.isFinite(guardado.darkness) ? guardado.darkness : 48);
+      }
+    } catch (_) {}
+  }, [organizacionId]);
+
+  const guardarFondoPublico = (cambios = {}) => {
+    const siguiente = {
+      preset: cambios.preset ?? fondoPresetPublico,
+      image: cambios.image ?? fondoImagenPublico,
+      darkness: cambios.darkness ?? fondoOscurecimientoPublico
+    };
+    setFondoPresetPublico(siguiente.preset);
+    setFondoImagenPublico(siguiente.image);
+    setFondoOscurecimientoPublico(siguiente.darkness);
+    if (organizacionId && Platform.OS === "web" && typeof localStorage !== "undefined") {
+      try {
+        localStorage.setItem(`soundteam:projection-background:${organizacionId}`, JSON.stringify(siguiente));
+      } catch (_) {
+        setMensajeProyeccion("No se pudo guardar el fondo en este navegador. Prueba con una imagen más liviana.");
+      }
+    }
+  };
+
+  const seleccionarImagenFondoPublico = async () => {
+    try {
+      const resultado = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [16, 9],
+        quality: 0.35,
+        base64: true
+      });
+      if (resultado.canceled || !resultado.assets?.[0]?.base64) return;
+      const imagen = resultado.assets[0];
+      const uri = `data:${imagen.mimeType || "image/jpeg"};base64,${imagen.base64}`;
+      if (uri.length > 230000) {
+        setMensajeProyeccion("La imagen sigue siendo muy pesada. Elige una foto más liviana o recórtala antes de cargarla (máximo aproximado 170 KB).");
+        return;
+      }
+      guardarFondoPublico({ image: uri, preset: "personalizado" });
+      setMensajeProyeccion("Fondo personalizado listo. Se enviará a la pantalla del público.");
+    } catch (error) {
+      setMensajeProyeccion("No se pudo cargar la imagen: " + (error?.message || "inténtalo de nuevo."));
+    }
+  };
+
   const construirEstadoProyeccion = () => {
     const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
     const objetoRepo = repertorio.find(r =>
@@ -1162,12 +1238,19 @@ export default function App() {
     const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
-    const diapositivasConAcordes = dividirEnDiapositivas(seccionConAcordes?.letra || letraOriginal);
+    const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
+    const tonoTranspuesto = transponerTono(tonoOriginal, semitonosEnVivo);
+    const letraConAcordesOriginal = seccionConAcordes?.letra || letraOriginal;
+    const letraConAcordesTranspuesta = transponerLetra(letraConAcordesOriginal, semitonosEnVivo);
+    const letraConAcordesMusicos = modoNashvilleEnVivo
+      ? convertirANashville(letraConAcordesTranspuesta, tonoTranspuesto)
+      : letraConAcordesTranspuesta;
+    const diapositivasConAcordes = dividirEnDiapositivas(letraConAcordesMusicos);
     const diapositivasSoloTexto = dividirEnDiapositivas(seccionSoloTexto?.letra || letraSinAcordes);
     const totalDiapositivas = Math.max(diapositivasConAcordes.length, diapositivasSoloTexto.length);
     const indiceDiapositiva = Math.min(indiceDiapositivaEnVivo, totalDiapositivas - 1);
     const letraCompleta = modoVisualizacionProyeccion === "letras_acordes"
-      ? (seccionConAcordes?.letra || letraOriginal)
+      ? letraConAcordesMusicos
       : (seccionSoloTexto?.letra || letraSinAcordes);
     const letraDiapositiva = modoVisualizacionProyeccion === "letras_acordes"
       ? (diapositivasConAcordes[indiceDiapositiva] || "")
@@ -1176,7 +1259,11 @@ export default function App() {
     return {
       letra: modoPresentacionProyeccion === "diapositivas" ? letraDiapositiva : letraCompleta,
       letraSoloTexto: seccionSoloTexto?.letra || letraSinAcordes,
-      letraConAcordes: seccionConAcordes?.letra || letraOriginal,
+      letraConAcordes: letraConAcordesMusicos,
+      tonoOriginal,
+      tonoTranspuesto,
+      semitonos: semitonosEnVivo,
+      modoNashville: modoNashvilleEnVivo,
       diapositivasSoloTexto,
       diapositivasConAcordes,
       indiceDiapositiva,
@@ -1187,6 +1274,11 @@ export default function App() {
       totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
       indiceCancion: indiceCancionEnVivo,
       modoVisualizacion: modoVisualizacionProyeccion,
+      fondoPublico: {
+        preset: fondoPresetPublico,
+        image: fondoImagenPublico,
+        darkness: fondoOscurecimientoPublico
+      },
       titulo: cancionActual.titulo || objetoRepo.titulo || ""
     };
   };
@@ -1286,7 +1378,10 @@ export default function App() {
     modoVisualizacionProyeccion,
     modoPresentacionProyeccion,
     indiceSeccionEnVivo,
-    indiceDiapositivaEnVivo
+    indiceDiapositivaEnVivo,
+    fondoPresetPublico,
+    fondoImagenPublico,
+    fondoOscurecimientoPublico
   ]);
 
   const cargarRepertorioSupabase = async () => {
@@ -2294,6 +2389,53 @@ export default function App() {
     alert(`${integrante} fue retirado del puesto.`);
   };
 
+  const detectarPantallasSalida = async () => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (typeof window.getScreenDetails !== "function") {
+      setPantallasSalida([]);
+      pantallasSalidaRef.current = [];
+      setEstadoDeteccionPantallas("Este navegador no permite detectar monitores. Abre la ventana y arrástrala manualmente al videobeam o televisor.");
+      return;
+    }
+    try {
+      const detalles = await window.getScreenDetails();
+      const pantallas = Array.from(detalles.screens || []);
+      pantallasSalidaRef.current = pantallas;
+      const opciones = pantallas.map((pantalla, indice) => ({
+        id: indice,
+        nombre: `${pantalla.isPrimary ? "Principal" : "Pantalla"} ${indice + 1} · ${pantalla.width || pantalla.availWidth || "?"}×${pantalla.height || pantalla.availHeight || "?"}`,
+        principal: !!pantalla.isPrimary,
+      }));
+      setPantallasSalida(opciones);
+      const principal = Math.max(0, pantallas.findIndex(p => p.isPrimary));
+      setSalidaCongregacion(principal);
+      setSalidaMusicos(pantallas.length > 1 ? (principal === 0 ? 1 : 0) : principal);
+      setEstadoDeteccionPantallas(pantallas.length > 1
+        ? `Se detectaron ${pantallas.length} pantallas. Puedes asignar una a cada salida.`
+        : "Se detectó una pantalla. Conecta el videobeam o televisor en modo escritorio extendido y vuelve a detectar.");
+    } catch (error) {
+      setEstadoDeteccionPantallas(error?.name === "NotAllowedError"
+        ? "No se concedió permiso para consultar las pantallas. Puedes permitirlo en el navegador o mover las ventanas manualmente."
+        : `No se pudieron consultar las pantallas: ${error?.message || "permiso no disponible"}. Usa el movimiento manual de ventanas.`);
+    }
+  };
+
+  const abrirVentanaEnPantalla = (url, nombre, indicePantalla) => {
+    const ventana = window.open(url, nombre, "popup=yes,width=1280,height=800");
+    if (!ventana) return null;
+    const pantalla = pantallasSalidaRef.current[indicePantalla];
+    if (pantalla) {
+      try {
+        ventana.moveTo(pantalla.availLeft ?? pantalla.left ?? 0, pantalla.availTop ?? pantalla.top ?? 0);
+        ventana.resizeTo(pantalla.availWidth || 1280, pantalla.availHeight || 800);
+        ventana.focus();
+      } catch (_) {
+        setMensajeProyeccion("La ventana se abrió, pero el navegador bloqueó su ubicación automática. Arrástrala a la pantalla seleccionada.");
+      }
+    }
+    return ventana;
+  };
+
   const abrirProyeccion = () => {
     if (Platform.OS !== "web" || typeof window === "undefined") {
       setMensajeProyeccion("Abre SoundTeam desde Safari o un navegador para crear la pantalla de proyección.");
@@ -2321,11 +2463,7 @@ export default function App() {
     idProyeccionRef.current = id;
     setEnlaceProyeccion(url.toString());
 
-    const ventana = window.open(
-      url.toString(),
-      `soundteam-proyeccion-${id}`,
-      "popup=yes,width=1280,height=800"
-    );
+    const ventana = abrirVentanaEnPantalla(url.toString(), `soundteam-proyeccion-${id}`, salidaCongregacion);
     ventanaProyeccionRef.current = ventana || null;
 
     const canal = supabase.channel(`soundteam-proyeccion-${id}`);
@@ -2355,7 +2493,7 @@ export default function App() {
     if (Platform.OS !== "web" || typeof window === "undefined" || !enlaceProyeccion) return;
     const url = new URL(enlaceProyeccion);
     url.searchParams.set("soundTeamProjectionMode", "letras_acordes");
-    window.open(url.toString(), "soundteam-proyeccion-musicos", "popup=yes,width=1280,height=800");
+    abrirVentanaEnPantalla(url.toString(), "soundteam-proyeccion-musicos", salidaMusicos);
   };
 
   const cerrarProyeccion = async () => {
@@ -2479,6 +2617,30 @@ export default function App() {
     setMensajeProyeccion(copiado
       ? "Enlace para pantalla de músicos copiado."
       : "No se pudo copiar automáticamente. Enlace para músicos: " + enlaceMusicos);
+  };
+
+  const fondoRecibidoPublico = modoPantallaProyeccion === "letras" ? datosProyeccion?.fondoPublico : null;
+  const estiloFondoRecibido = fondoRecibidoPublico?.preset && estilosFondosPublico[fondoRecibidoPublico.preset]
+    ? estilosFondosPublico[fondoRecibidoPublico.preset]
+    : estilosFondosPublico.negro;
+  const overlayFondoRecibido = Math.max(0, Math.min(85, Number(fondoRecibidoPublico?.darkness ?? 48))) / 100;
+
+  const renderLetraMusicosColoreada = (texto) => {
+    const patronSeccion = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
+    return String(texto || "").split("\n").map((linea, indiceLinea, lineas) => {
+      const seccion = linea.trim().match(patronSeccion);
+      if (seccion) {
+        return <Text key={"sec-" + indiceLinea} style={{ color: "#FBBF24", fontWeight: "900" }}>{seccion[1].toUpperCase()}{indiceLinea < lineas.length - 1 ? "\n" : ""}</Text>;
+      }
+      const partes = linea.split(/(\[[^\]]*\])/g);
+      return <Text key={"linea-" + indiceLinea} style={{ color: "#FFFFFF" }}>{partes.map((parte, indiceParte) => {
+        const contenidoCorchetes = parte.match(/^\[([^\]]*)\]$/);
+        if (contenidoCorchetes) {
+          return <Text key={indiceParte} style={{ color: "#FF5B5B", fontWeight: "900" }}>{contenidoCorchetes[1]}</Text>;
+        }
+        return parte;
+      })}{indiceLinea < lineas.length - 1 ? "\n" : ""}</Text>;
+    });
   };
 
   if (!sesionIniciada && !esModoProyeccion) {
@@ -2631,23 +2793,27 @@ export default function App() {
     <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg }]}>
       {esModoProyeccion ? (
         datosProyeccion?.modoPresentacion === "diapositivas" ? (
-          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000", justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24 }}>
-            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24, overflow: "hidden" }}>
+            {modoPantallaProyeccion === "letras" && !!fondoRecibidoPublico?.image && <Image source={{ uri: fondoRecibidoPublico.image }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
+            {modoPantallaProyeccion === "letras" && overlayFondoRecibido > 0 && <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${overlayFondoRecibido})` }} />}
+            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && <Text style={{ color: "#FBBF24", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "900", textAlign: "center", marginBottom: 22, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
             <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
-              {datosProyeccion?.letra || ""}
+              {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
             </Text>
           </View>
         ) : (
-          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: "#000000" }}>
+          <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), overflow: "hidden" }}>
+            {modoPantallaProyeccion === "letras" && !!fondoRecibidoPublico?.image && <Image source={{ uri: fondoRecibidoPublico.image }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
+            {modoPantallaProyeccion === "letras" && overlayFondoRecibido > 0 && <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${overlayFondoRecibido})` }} />}
             <ScrollView
               ref={scrollProyeccionRef}
               onScroll={event => { posicionScrollProyeccionRef.current = event.nativeEvent.contentOffset.y; }}
               scrollEventThrottle={16}
               contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 36 }}
             >
-              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#94A3B8", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "800", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
+              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.seccion && datosProyeccion?.totalSecciones > 1 && <Text style={{ color: "#FBBF24", fontSize: Math.max(14, Math.min(24, anchoVentana * 0.018)), fontWeight: "900", textAlign: "center", marginBottom: 18, letterSpacing: 2 }}>{datosProyeccion.seccion}</Text>}
               <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)), lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
-                {datosProyeccion?.letra || ""}
+                {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
               </Text>
             </ScrollView>
           </View>
@@ -2683,27 +2849,27 @@ export default function App() {
           </View>
 
           <View style={{ backgroundColor: "#111827", paddingHorizontal: 14, paddingTop: 11, paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: "#334155" }}>
-            <Text style={{ color: "#94A3B8", fontSize: 9, fontWeight: "900", letterSpacing: 1.4, marginBottom: 8 }}>CONTROL DE CANCIÓN · SIEMPRE DISPONIBLE</Text>
+            <Text style={{ color: "#94A3B8", fontSize: 9, fontWeight: "900", letterSpacing: 1.4, marginBottom: 8 }}>NAVEGACIÓN DEL REPERTORIO</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <TouchableOpacity
                 style={[styles.teleprompterNavBtn, { flex: 1, minWidth: 0, minHeight: 48, backgroundColor: "#334155", borderRadius: 11 }, indiceCancionEnVivo === 0 && { opacity: 0.35 }]}
                 disabled={indiceCancionEnVivo === 0}
                 onPress={() => cambiarCancionEnVivo(-1)}
               >
-                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 13 }}>← Anterior</Text>
+                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 12 }}>← Canción anterior</Text>
               </TouchableOpacity>
               <View style={{ flex: 1.35, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
                 <Text numberOfLines={1} style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", textAlign: "center" }}>
                   {(setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo || "Sin canción"}
                 </Text>
-                <Text style={{ color: "#94A3B8", fontSize: 10, marginTop: 3 }}>Toca para avanzar desde aquí</Text>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Navegación de canciones</Text>
               </View>
               <TouchableOpacity
                 style={[styles.teleprompterNavBtn, { flex: 1, minWidth: 0, minHeight: 48, backgroundColor: "#2563EB", borderRadius: 11 }, indiceCancionEnVivo >= setlistEnVivoActual.length - 1 && { opacity: 0.35 }]}
                 disabled={indiceCancionEnVivo >= setlistEnVivoActual.length - 1}
                 onPress={() => cambiarCancionEnVivo(1)}
               >
-                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 13 }}>Siguiente →</Text>
+                <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 12 }}>Canción siguiente →</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2724,6 +2890,79 @@ export default function App() {
                 </View>
               </View>
 
+              <View style={{ backgroundColor: "#0B1730", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}>
+                <TouchableOpacity onPress={() => setPanelSalidasAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelSalidasAbierto ? 10 : 0 }}>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destino independiente para congregación y músicos</Text></View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelSalidasAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelSalidasAbierto && <View>
+                <TouchableOpacity onPress={detectarPantallasSalida} style={{ backgroundColor: "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, alignSelf: "flex-start", marginBottom: 8 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>↻ Detectar pantallas conectadas</Text>
+                </TouchableOpacity>
+                {[
+                  { titulo: "Videobeam / congregación", seleccionado: salidaCongregacion, cambiar: setSalidaCongregacion },
+                  { titulo: "Monitor de músicos", seleccionado: salidaMusicos, cambiar: setSalidaMusicos },
+                ].map((salida, indice) => (
+                  <View key={indice} style={{ marginBottom: 7 }}>
+                    <Text style={{ color: "#CBD5E1", fontSize: 10, fontWeight: "800", marginBottom: 5 }}>{salida.titulo}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {(pantallasSalida.length ? pantallasSalida : [{ id: 0, nombre: "Pantalla actual (manual)" }]).map(pantalla => (
+                        <TouchableOpacity key={pantalla.id} onPress={() => salida.cambiar(pantalla.id)} style={{ backgroundColor: salida.seleccionado === pantalla.id ? "#0E7490" : "#334155", borderRadius: 7, paddingVertical: 7, paddingHorizontal: 9 }}>
+                          <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{pantalla.nombre}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+                <Text style={{ color: "#93C5FD", fontSize: 9 }}>{estadoDeteccionPantallas}</Text>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
+                </View>}
+              </View>
+              <View style={{ backgroundColor: "#101B32", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 11, marginBottom: 10 }}>
+                <TouchableOpacity onPress={() => setPanelFondoAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelFondoAbierto ? 9 : 0 }}>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text></View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelFondoAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelFondoAbierto && <View>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginBottom: 9 }}>Este ajuste no modifica la pantalla de músicos. La letra se mantiene sincronizada.</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 9 }}>
+                  {[
+                    { id: "negro", nombre: "Sin fondo" },
+                    { id: "azul", nombre: "Azul profundo" },
+                    { id: "violeta", nombre: "Violeta" },
+                    { id: "amanecer", nombre: "Amanecer" },
+                    { id: "naturaleza", nombre: "Naturaleza" },
+                    { id: "abstracto", nombre: "Abstracto" }
+                  ].map(opcion => (
+                    <TouchableOpacity key={opcion.id} onPress={() => guardarFondoPublico({ preset: opcion.id, image: "" })} style={{ backgroundColor: fondoPresetPublico === opcion.id && !fondoImagenPublico ? "#0E7490" : "#26364F", borderWidth: 1, borderColor: fondoPresetPublico === opcion.id && !fondoImagenPublico ? "#67E8F9" : "#475569", borderRadius: 7, paddingVertical: 7, paddingHorizontal: 9 }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{opcion.nombre}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+                  <TouchableOpacity onPress={seleccionarImagenFondoPublico} style={{ backgroundColor: "#5B21B6", paddingVertical: 9, paddingHorizontal: 11, borderRadius: 8 }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>＋ Cargar imagen propia</Text>
+                  </TouchableOpacity>
+                  {!!fondoImagenPublico && <TouchableOpacity onPress={() => guardarFondoPublico({ image: "", preset: "negro" })} style={{ backgroundColor: "#7F1D1D", paddingVertical: 9, paddingHorizontal: 11, borderRadius: 8 }}>
+                    <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Quitar imagen</Text>
+                  </TouchableOpacity>}
+                </View>
+                <Text style={{ color: "#CBD5E1", fontSize: 9, fontWeight: "800", marginBottom: 4 }}>Oscurecer fondo: {fondoOscurecimientoPublico}%</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, marginBottom: 9 }}>
+                  {[0, 25, 40, 55, 70, 85].map(valor => (
+                    <TouchableOpacity key={valor} onPress={() => guardarFondoPublico({ darkness: valor })} style={{ backgroundColor: fondoOscurecimientoPublico === valor ? "#0E7490" : "#26364F", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 9 }}>
+                      <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{valor}%</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ height: 76, borderRadius: 8, overflow: "hidden", justifyContent: "center", alignItems: "center", backgroundColor: estilosFondosPublico[fondoPresetPublico]?.backgroundColor || "#000000", ...(estilosFondosPublico[fondoPresetPublico]?.backgroundImage ? { backgroundImage: estilosFondosPublico[fondoPresetPublico].backgroundImage } : {}) }}>
+                  {!!fondoImagenPublico && <Image source={{ uri: fondoImagenPublico }} resizeMode="cover" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }} />}
+                  <View pointerEvents="none" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `rgba(0,0,0,${fondoOscurecimientoPublico / 100})` }} />
+                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800", textAlign: "center", zIndex: 1 }}>Tu amor nunca falla</Text>
+                </View>
+                <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 6 }}>Vista previa · La configuración se guarda en este navegador y se envía a la proyección activa.</Text>
+                </View>}
+              </View>
               <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <TouchableOpacity
                   onPress={abrirProyeccion}
@@ -2766,8 +3005,11 @@ export default function App() {
               </View>
               {rolUsuario === "propietario" && (
               <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 12, marginBottom: 10, borderWidth: 1, borderColor: "#334155" }}>
-                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 5 }}>CONTROLADOR MIDI · TECLADO</Text>
-                <Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
+                <TouchableOpacity onPress={() => setPanelMidiAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelMidiAbierto ? 9 : 0 }}>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>03 · CONTROL MIDI EXPERIMENTAL</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Solo visible para el perfil propietario</Text></View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelMidiAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelMidiAbierto && <View><Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
                   <TouchableOpacity onPress={conectarControlMidi} style={{ backgroundColor: midiConectado ? "#166534" : "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 }}>
                     <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 10 }}>{midiConectado ? "✓ MIDI disponible" : "Conectar MIDI"}</Text>
@@ -2794,13 +3036,9 @@ export default function App() {
                   <TouchableOpacity onPress={() => ejecutarAccionControl("cancionAnterior")} style={{ backgroundColor: "#475569", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Canción</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => ejecutarAccionControl("cancionSiguiente")} style={{ backgroundColor: "#2563EB", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Canción →</Text></TouchableOpacity>
                 </View>
+                </View>}
               </View>
               )}
-              <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginBottom: 10 }}>
-                <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 8 }}>PANTALLAS INDEPENDIENTES Y SINCRONIZADAS</Text>
-                <Text style={{ color: "#CBD5E1", fontSize: 11 }}>Congregación: solo letras. Pantalla de músicos: letras y acordes. Ambas avanzan juntas y conservan el tono original.</Text>
-              </View>
-
               {!!mensajeProyeccion && (
                 <Text style={{ color: "#7DD3FC", fontSize: 10, textAlign: "center", marginBottom: 10 }}>
                   {mensajeProyeccion}
@@ -2815,7 +3053,9 @@ export default function App() {
                 </Text>
               )}
 
-              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginBottom: 12 }}>
+              <View style={{ backgroundColor: "#0B1730", borderWidth: 1, borderColor: "#334155", borderRadius: 10, padding: 11, marginBottom: 10 }}>
+                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginBottom: 9 }}>04 · CONTROL MUSICAL</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>
                 <TouchableOpacity onPress={() => setSemitonosEnVivo(v => v - 1)} style={{ backgroundColor: "#1E293B", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>− Tono</Text>
                 </TouchableOpacity>
@@ -2829,7 +3069,8 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>Original</Text>
                 </TouchableOpacity>
               </View>
-
+              </View>
+              <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 10, marginBottom: 7 }}>05 · CLICK Y TEMPO</Text>
               <View style={styles.teleprompterControlsRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pulsoActivo ? "#22C55E" : "#64748B" }} />
@@ -2945,6 +3186,7 @@ export default function App() {
               const secciones = obtenerSeccionesEnVivo(letraVista);
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
               return <>
+                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>06 · SECCIONES Y PROYECCIÓN</Text>
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
                   {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => { setIndiceSeccionEnVivo(index); setIndiceDiapositivaEnVivo(0); }} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>
@@ -2964,15 +3206,15 @@ export default function App() {
                   return <View style={[styles.teleprompterLyricsBox, { minHeight: 180, justifyContent: "center", padding: 18 }]}>
                     {seccionActual?.titulo && seccionActual.titulo.toUpperCase() !== "CANCIÓN COMPLETA" && <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual.titulo}</Text>}
                     <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "800", marginBottom: 10, textAlign: "center" }}>DIAPOSITIVA {indiceDiapositivaEnVivo + 1} DE {diapositivas.length}</Text>
-                    <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
-                    <View style={{ flexDirection: "row", gap: 8, marginTop: 18 }}>
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 2, marginBottom: 16 }}>
                       <TouchableOpacity disabled={indiceDiapositivaEnVivo === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaEnVivo === 0 ? 0.35 : 1 }}>
-                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Anterior</Text>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Diapositiva anterior</Text>
                       </TouchableOpacity>
                       <TouchableOpacity disabled={indiceDiapositivaEnVivo >= diapositivas.length - 1} onPress={() => navegarDiapositivaEnVivo(1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#4F46E5", opacity: indiceDiapositivaEnVivo >= diapositivas.length - 1 ? 0.35 : 1 }}>
-                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Siguiente →</Text>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Diapositiva siguiente →</Text>
                       </TouchableOpacity>
                     </View>
+                    <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingTop: 12 }}>
                       {diapositivas.map((diapositiva, index) => <TouchableOpacity key={index} onPress={() => navegarDiapositivaEnVivo(0, index)} style={{ minWidth: 74, maxWidth: 150, padding: 9, borderRadius: 8, backgroundColor: index === indiceDiapositivaEnVivo ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: index === indiceDiapositivaEnVivo ? "#A99BFF" : "#334155" }}>
                         <Text numberOfLines={2} style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{index + 1}. {diapositiva}</Text>

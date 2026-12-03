@@ -4721,10 +4721,10 @@ export default function App() {
                         <TextInput style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 46, paddingHorizontal: 13 }]} placeholder="Título de la canción" placeholderTextColor={t.textSub} value={nuevoTituloCancion} onChangeText={setNuevoTituloCancion} />
                         <TextInput style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 46, paddingHorizontal: 13 }]} placeholder="Artista o autor" placeholderTextColor={t.textSub} value={nuevoArtistaCancion} onChangeText={setNuevoArtistaCancion} />
                         <View style={{ flexDirection: esMovil ? "column" : "row", gap: 8, width: "100%" }}>
-                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="Tono (C, G...)" placeholderTextColor={t.textSub} value={nuevoTonoCancion} onChangeText={setNuevoTonoCancion} />
-                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="BPM" placeholderTextColor={t.textSub} keyboardType="numeric" value={nuevoBpmCancion} onChangeText={setNuevoBpmCancion} />
+                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="Tono (opcional)" placeholderTextColor={t.textSub} value={nuevoTonoCancion} onChangeText={setNuevoTonoCancion} />
+                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="BPM (opcional)" placeholderTextColor={t.textSub} keyboardType="numeric" value={nuevoBpmCancion} onChangeText={setNuevoBpmCancion} />
                         </View>
-                         <Text style={[styles.inputLabel, { color: t.textMain }]}>Compás</Text>
+                         <Text style={[styles.inputLabel, { color: t.textMain }]}>Compás · opcional</Text>
                          <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
                            {["2/4", "3/4", "4/4", "6/8"].map(compas => (
                              <TouchableOpacity
@@ -4735,14 +4735,16 @@ export default function App() {
                                <Text style={{ color: nuevoCompasCancion === compas ? "#FFF" : t.textMain, textAlign: "center", fontWeight: "bold" }}>{compas}</Text>
                              </TouchableOpacity>
                            ))}
-                         </View>
-                        <Text style={[styles.inputLabel, { color: t.textMain }]}>Tipo de set</Text>
+                           <TouchableOpacity onPress={() => setNuevoCompasCancion("")} style={{ paddingHorizontal: 10, justifyContent: "center", borderRadius: 9, borderWidth: 1, borderColor: !nuevoCompasCancion ? t.primary : t.border, backgroundColor: !nuevoCompasCancion ? t.primary : t.bg }}><Text style={{ color: !nuevoCompasCancion ? "#FFF" : t.textMain, fontSize: 11, fontWeight: "700" }}>Sin definir</Text></TouchableOpacity>
+                        </View>
+                        <Text style={[styles.inputLabel, { color: t.textMain }]}>Tipo de set · opcional</Text>
                         <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
                           {[{key:"lenta",label:"🕯️ Lentas"},{key:"rapida",label:"⚡ Rápidas"}].map(op => (
                             <TouchableOpacity key={op.key} onPress={() => setNuevoTipoSetCancion(op.key)} style={{ flex: 1, padding: 12, borderRadius: 10, minHeight: 44, borderWidth: 1, borderColor: nuevoTipoSetCancion === op.key ? t.primary : t.border, backgroundColor: nuevoTipoSetCancion === op.key ? t.primary : t.bg }}>
                               <Text style={{ color: nuevoTipoSetCancion === op.key ? "#FFF" : t.textMain, textAlign: "center", fontWeight: "bold" }}>{op.label}</Text>
                             </TouchableOpacity>
                           ))}
+                          <TouchableOpacity onPress={() => setNuevoTipoSetCancion("")} style={{ flex: 1, padding: 12, borderRadius: 10, minHeight: 44, borderWidth: 1, borderColor: !nuevoTipoSetCancion ? t.primary : t.border, backgroundColor: !nuevoTipoSetCancion ? t.primary : t.bg }}><Text style={{ color: !nuevoTipoSetCancion ? "#FFF" : t.textMain, textAlign: "center", fontWeight: "bold" }}>Sin clasificar</Text></TouchableOpacity>
                         </View>
                         <View style={{ marginTop: 8, marginBottom: 12 }}>
                           <Text style={[styles.inputLabel, { color: t.textMain, marginBottom: 8 }]}>Estructura de la canción · agrega y ordena sus secciones</Text>

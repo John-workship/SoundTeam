@@ -14,6 +14,22 @@ import {
 import { supabase, isSupabaseConfigured } from "./supabase";
 import * as ImagePicker from "expo-image-picker";
 
+
+const PALABRAS_CONECTORAS_TITULO = new Set([
+  "y", "e", "o", "u", "de", "del", "la", "las", "el", "los",
+  "en", "a", "al", "con", "por", "para", "sin", "sobre", "entre"
+]);
+
+const normalizarTituloCancion = (valor) => {
+  const palabras = String(valor || "").replace(/\\s+/g, " ").trim().split(" ").filter(Boolean);
+  return palabras.map((palabra, indice) => {
+    const minuscula = palabra.toLocaleLowerCase("es-CO");
+    const clave = minuscula.replace(/^[¿¡"'([{]+|[.,;:!?)}\\]"']+$/g, "");
+    if (indice > 0 && PALABRAS_CONECTORAS_TITULO.has(clave)) return minuscula;
+    return minuscula.replace(/^([¿¡"'([{]*)([a-záéíóúüñ])/u, (_, prefijo, letra) => prefijo + letra.toLocaleUpperCase("es-CO"));
+  }).join(" ");
+};
+
 const TEMAS = {
   azul: {
     bg: "#070B19",
@@ -1398,7 +1414,7 @@ export default function App() {
     if (data) {
       setRepertorio(data.filter((c) => String(c.sede_id || "general").toLowerCase() === String(sedeIdSeleccionada).toLowerCase()).map((c) => ({
         id: c.id,
-        titulo: c.titulo,
+        titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
         tono: c.tono || "C",
         bpm: c.bpm || "120",
@@ -2072,7 +2088,7 @@ export default function App() {
   const importarCancionesCongregacionales = async () => {
     if (!puedeGestionarRepertorio || importandoCancionesCongregacionales) return;
     const confirmado = confirm(
-      `Se preparó un lote de 30 canciones congregacionales para ${sedeActual.nombre}.\\n\\nSe omitirán las que ya existan en esta sede. Los tonos y BPM son valores iniciales sugeridos y podrás editarlos. Las letras quedarán vacías para que agregues material propio o autorizado.\\n\\n¿Continuar?`
+      `Se preparó un lote de 30 canciones congregacionales para ${sedeActual.nombre}.\\n\\nSe omitirán las que ya existan en cualquier sede de esta organización, aunque tengan diferencias de mayúsculas, tildes o espacios. Los tonos y BPM son valores iniciales sugeridos y podrás editarlos. Las letras quedarán vacías para que agregues material propio o autorizado.\\n\\n¿Continuar?`
     );
     if (!confirmado) return;
 
@@ -2170,7 +2186,7 @@ export default function App() {
     }
 
     const cancion = {
-      titulo: nuevoTituloCancion.trim(),
+      titulo: normalizarTituloCancion(nuevoTituloCancion),
       artista: nuevoArtistaCancion.trim() || "Sin artista",
       tono: nuevoTonoCancion.trim() || "C",
       bpm: nuevoBpmCancion.trim() || "120",
@@ -2199,7 +2215,10 @@ export default function App() {
       p_compas: cancion.compas,
     });
     if (errorGuardado) {
-      alert(`No se pudo guardar la canción: ${errorGuardado.message}`);
+      const mensaje = String(errorGuardado.message || "");
+      alert(mensaje.toLocaleLowerCase("es-CO").includes("ya existe una canción con ese título")
+        ? mensaje
+        : `No se pudo guardar la canción: ${mensaje}`);
       return;
     }
     if (!idGuardado) {
@@ -3674,9 +3693,9 @@ export default function App() {
                        )}
 
                        {(() => {
-                         const titulos = setlistActivo.map(c => (c.titulo || "").toLowerCase());
+                         const titulos = setlistActivo.map(c => normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase());
                          const disponibles = repertorio
-                           .filter(c => c.titulo && !titulos.includes(c.titulo.toLowerCase()))
+                           .filter(c => c.titulo && !titulos.includes(normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()))
                            .sort((a, b) => a.titulo.localeCompare(b.titulo));
 
                          const lentas = disponibles.filter(c => (c.tipoSet || "").toLowerCase() === "lenta");
@@ -3689,11 +3708,11 @@ export default function App() {
                              alert("Selecciona una canción disponible.");
                              return;
                            }
-                           if (titulos.includes(titulo.toLowerCase())) {
+                           if (titulos.includes(normalizarTituloCancion(titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase())) {
                              alert("Esa canción ya está en el setlist.");
                              return;
                            }
-                           const existente = repertorio.find(c => c.titulo && c.titulo.toLowerCase() === titulo.toLowerCase());
+                           const claveTitulo = normalizarTituloCancion(titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();\n                            const existente = repertorio.find(c => c.titulo && normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase() === claveTitulo);
                            setSetlistActivo(actual => [...actual, {
                              id: existente ? existente.id : undefined,
                              titulo: existente ? existente.titulo : titulo.trim(),

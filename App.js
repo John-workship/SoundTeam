@@ -3083,11 +3083,9 @@ export default function App() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => {
-                    setMusicosEnVideobeam(v => {
-                      const activar = !v;
-                      if (activar) setSalidaCongregacionActiva(false);
-                      return activar;
-                    });
+                    const activar = !musicosEnVideobeam;
+                    setMusicosEnVideobeam(activar);
+                    if (activar) setSalidaCongregacionActiva(false);
                   }}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: musicosEnVideobeam }}

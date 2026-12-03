@@ -1238,12 +1238,19 @@ export default function App() {
     const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
-    const diapositivasConAcordes = dividirEnDiapositivas(seccionConAcordes?.letra || letraOriginal);
+    const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
+    const tonoTranspuesto = transponerTono(tonoOriginal, semitonosEnVivo);
+    const letraConAcordesOriginal = seccionConAcordes?.letra || letraOriginal;
+    const letraConAcordesTranspuesta = transponerLetra(letraConAcordesOriginal, semitonosEnVivo);
+    const letraConAcordesMusicos = modoNashvilleEnVivo
+      ? convertirANashville(letraConAcordesTranspuesta, tonoTranspuesto)
+      : letraConAcordesTranspuesta;
+    const diapositivasConAcordes = dividirEnDiapositivas(letraConAcordesMusicos);
     const diapositivasSoloTexto = dividirEnDiapositivas(seccionSoloTexto?.letra || letraSinAcordes);
     const totalDiapositivas = Math.max(diapositivasConAcordes.length, diapositivasSoloTexto.length);
     const indiceDiapositiva = Math.min(indiceDiapositivaEnVivo, totalDiapositivas - 1);
     const letraCompleta = modoVisualizacionProyeccion === "letras_acordes"
-      ? (seccionConAcordes?.letra || letraOriginal)
+      ? letraConAcordesMusicos
       : (seccionSoloTexto?.letra || letraSinAcordes);
     const letraDiapositiva = modoVisualizacionProyeccion === "letras_acordes"
       ? (diapositivasConAcordes[indiceDiapositiva] || "")
@@ -1252,7 +1259,11 @@ export default function App() {
     return {
       letra: modoPresentacionProyeccion === "diapositivas" ? letraDiapositiva : letraCompleta,
       letraSoloTexto: seccionSoloTexto?.letra || letraSinAcordes,
-      letraConAcordes: seccionConAcordes?.letra || letraOriginal,
+      letraConAcordes: letraConAcordesMusicos,
+      tonoOriginal,
+      tonoTranspuesto,
+      semitonos: semitonosEnVivo,
+      modoNashville: modoNashvilleEnVivo,
       diapositivasSoloTexto,
       diapositivasConAcordes,
       indiceDiapositiva,

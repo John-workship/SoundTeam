@@ -695,9 +695,6 @@ export default function App() {
     setIndiceDiapositivaEnVivo(0);
   }, [indiceCancionEnVivo]);
 
-  useEffect(() => {
-    setIndiceDiapositivaEnVivo(0);
-  }, [indiceSeccionEnVivo]);
 
   useEffect(() => {
     setSemitonosEnVivo(0);
@@ -815,14 +812,15 @@ export default function App() {
 
     const navegarDiapositivaEnVivo = (direccion, indiceDirecto = null) => {
       const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
-      const objetoRepo = repertorio.find(r =>
-        r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()
-      ) || {};
-      const letra = objetoRepo.letra || cancion.letra || "";
-      const secciones = obtenerSeccionesEnVivo(letra);
-      const seccion = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
-      const total = dividirEnDiapositivas(seccion?.letra || letra).length;
-      setIndiceDiapositivaEnVivo(actual => Math.max(0, Math.min(total - 1, indiceDirecto == null ? actual + direccion : indiceDirecto)));
+      const objetoRepo = repertorio.find(r => r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()) || {};
+      const diapositivas = obtenerDiapositivasCancionEnVivo(objetoRepo.letra || cancion.letra || "");
+      const indiceActual = diapositivas.findIndex(slide => slide.indiceSeccion === indiceSeccionEnVivo && slide.indiceDiapositiva === indiceDiapositivaEnVivo);
+      const base = indiceActual >= 0 ? indiceActual : 0;
+      const destino = Math.max(0, Math.min(diapositivas.length - 1, indiceDirecto == null ? base + direccion : indiceDirecto));
+      const slideDestino = diapositivas[destino];
+      if (!slideDestino) return;
+      setIndiceSeccionEnVivo(slideDestino.indiceSeccion);
+      setIndiceDiapositivaEnVivo(slideDestino.indiceDiapositiva);
     };
 
     const navegarSeccionEnVivo = (direccion) => {
@@ -838,7 +836,9 @@ export default function App() {
 
     const ejecutarAccionControl = (accion) => {
       if (!modoEnVivoActivo) return;
-      if (accion === "seccionAnterior") navegarSeccionEnVivo(-1);
+      if (accion === "diapositivaAnterior") navegarDiapositivaEnVivo(-1);
+      else if (accion === "diapositivaSiguiente") navegarDiapositivaEnVivo(1);
+      else if (accion === "seccionAnterior") navegarSeccionEnVivo(-1);
       else if (accion === "seccionSiguiente") navegarSeccionEnVivo(1);
       else if (accion === "cancionAnterior") cambiarCancionEnVivo(-1);
       else if (accion === "cancionSiguiente") cambiarCancionEnVivo(1);
@@ -868,6 +868,8 @@ export default function App() {
         const etiqueta = String(objetivo?.tagName || "").toLowerCase();
         if (["input", "textarea", "select"].includes(etiqueta) || objetivo?.isContentEditable) return;
         const acciones = {
+          PageUp: "diapositivaAnterior",
+          PageDown: "diapositivaSiguiente",
           ArrowUp: "seccionAnterior",
           ArrowDown: "seccionSiguiente",
           ArrowLeft: "cancionAnterior",
@@ -1182,6 +1184,13 @@ export default function App() {
     if (ultimo) diapositivas.push(ultimo);
     return diapositivas.length ? diapositivas : [""];
   };
+
+  const obtenerDiapositivasCancionEnVivo = (letra) =>
+    obtenerSeccionesEnVivo(letra).flatMap((seccion, indiceSeccion) =>
+      dividirEnDiapositivas(seccion.letra || "").map((contenido, indiceDiapositiva) => ({
+        indiceSeccion, indiceDiapositiva, tituloSeccion: seccion.titulo || "", contenido
+      }))
+    );
 
   const estilosFondosPublico = {
     negro: { backgroundColor: "#000000" },
@@ -3083,12 +3092,14 @@ export default function App() {
                   <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>03 · CONTROL MIDI EXPERIMENTAL</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Solo visible para el perfil propietario</Text></View>
                   <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelMidiAbierto ? "−" : "+"}</Text>
                 </TouchableOpacity>
-                {panelMidiAbierto && <View><Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Flechas ↑/↓: secciones · ←/→: canciones. También puedes asignar cuatro pedales MIDI.</Text>
+                {panelMidiAbierto && <View><Text style={{ color: "#94A3B8", fontSize: 10, marginBottom: 9 }}>Re Pág / Av Pág: diapositivas · ↑/↓: secciones · ←/→: canciones. Puedes asignar pedales MIDI.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 8 }}>
                   <TouchableOpacity onPress={conectarControlMidi} style={{ backgroundColor: midiConectado ? "#166534" : "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8 }}>
                     <Text style={{ color: "#FFF", fontWeight: "800", fontSize: 10 }}>{midiConectado ? "✓ MIDI disponible" : "Conectar MIDI"}</Text>
                   </TouchableOpacity>
                   {[
+                    { key: "diapositivaAnterior", label: "− Diapositiva" },
+                    { key: "diapositivaSiguiente", label: "+ Diapositiva" },
                     { key: "seccionAnterior", label: "− Sección" },
                     { key: "seccionSiguiente", label: "+ Sección" },
                     { key: "cancionAnterior", label: "− Canción" },
@@ -3105,6 +3116,8 @@ export default function App() {
                 </View>
                 <Text style={{ color: "#7DD3FC", fontSize: 10 }}>{mensajeMidi}</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 9 }}>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("diapositivaAnterior")} style={{ backgroundColor: "#334155", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Diapositiva</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => ejecutarAccionControl("diapositivaSiguiente")} style={{ backgroundColor: "#2563EB", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Diapositiva →</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => ejecutarAccionControl("seccionAnterior")} style={{ backgroundColor: "#334155", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Sección</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => ejecutarAccionControl("seccionSiguiente")} style={{ backgroundColor: "#334155", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>Sección →</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => ejecutarAccionControl("cancionAnterior")} style={{ backgroundColor: "#475569", padding: 9, borderRadius: 8 }}><Text style={{ color: "#FFF", fontSize: 10, fontWeight: "800" }}>← Canción</Text></TouchableOpacity>
@@ -3262,6 +3275,9 @@ export default function App() {
               const letraVista = modoNashvilleEnVivo ? convertirANashville(letraTranspuesta, tonoActual) : letraTranspuesta;
               const secciones = obtenerSeccionesEnVivo(letraVista);
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
+              const diapositivas = obtenerDiapositivasCancionEnVivo(letraVista);
+              const indiceDiapositivaGlobal = Math.max(0, diapositivas.findIndex(slide => slide.indiceSeccion === indiceSeccionEnVivo && slide.indiceDiapositiva === indiceDiapositivaEnVivo));
+              const slideActual = diapositivas[indiceDiapositivaGlobal]?.contenido || "";
               return <>
                 <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>06 · SECCIONES Y PROYECCIÓN</Text>
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
@@ -3278,23 +3294,21 @@ export default function App() {
                   </TouchableOpacity>
                 </View>
                 {modoPresentacionProyeccion === "diapositivas" ? (() => {
-                  const diapositivas = dividirEnDiapositivas(seccionActual?.letra || letraVista);
-                  const slideActual = diapositivas[Math.min(indiceDiapositivaEnVivo, diapositivas.length - 1)] || "";
                   return <View style={[styles.teleprompterLyricsBox, { minHeight: 180, justifyContent: "center", padding: 18 }]}>
-                    {seccionActual?.titulo && seccionActual.titulo.toUpperCase() !== "CANCIÓN COMPLETA" && <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual.titulo}</Text>}
-                    <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "800", marginBottom: 10, textAlign: "center" }}>DIAPOSITIVA {indiceDiapositivaEnVivo + 1} DE {diapositivas.length}</Text>
+                    {seccionActual?.titulo && <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual.titulo}</Text>}
+                    <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "800", marginBottom: 10, textAlign: "center" }}>DIAPOSITIVA {indiceDiapositivaGlobal + 1} DE {diapositivas.length} · CANCIÓN COMPLETA</Text>
                     <View style={{ flexDirection: "row", gap: 8, marginTop: 2, marginBottom: 16 }}>
-                      <TouchableOpacity disabled={indiceDiapositivaEnVivo === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaEnVivo === 0 ? 0.35 : 1 }}>
+                      <TouchableOpacity disabled={indiceDiapositivaGlobal === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaGlobal === 0 ? 0.35 : 1 }}>
                         <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Diapositiva anterior</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity disabled={indiceDiapositivaEnVivo >= diapositivas.length - 1} onPress={() => navegarDiapositivaEnVivo(1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#4F46E5", opacity: indiceDiapositivaEnVivo >= diapositivas.length - 1 ? 0.35 : 1 }}>
+                      <TouchableOpacity disabled={indiceDiapositivaGlobal >= diapositivas.length - 1} onPress={() => navegarDiapositivaEnVivo(1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#4F46E5", opacity: indiceDiapositivaGlobal >= diapositivas.length - 1 ? 0.35 : 1 }}>
                         <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Diapositiva siguiente →</Text>
                       </TouchableOpacity>
                     </View>
                     <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingTop: 12 }}>
-                      {diapositivas.map((diapositiva, index) => <TouchableOpacity key={index} onPress={() => navegarDiapositivaEnVivo(0, index)} style={{ minWidth: 74, maxWidth: 150, padding: 9, borderRadius: 8, backgroundColor: index === indiceDiapositivaEnVivo ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: index === indiceDiapositivaEnVivo ? "#A99BFF" : "#334155" }}>
-                        <Text numberOfLines={2} style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{index + 1}. {diapositiva}</Text>
+                      {diapositivas.map((diapositiva, index) => <TouchableOpacity key={index} onPress={() => navegarDiapositivaEnVivo(0, index)} style={{ minWidth: 74, maxWidth: 150, padding: 9, borderRadius: 8, backgroundColor: index === indiceDiapositivaGlobal ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: index === indiceDiapositivaGlobal ? "#A99BFF" : "#334155" }}>
+                        <Text numberOfLines={2} style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{index + 1}. {diapositiva.tituloSeccion ? diapositiva.tituloSeccion + " · " : ""}{diapositiva.contenido}</Text>
                       </TouchableOpacity>)}
                     </ScrollView>
                   </View>;

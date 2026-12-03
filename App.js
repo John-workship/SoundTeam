@@ -21,10 +21,10 @@ const PALABRAS_CONECTORAS_TITULO = new Set([
 ]);
 
 const normalizarTituloCancion = (valor) => {
-  const palabras = String(valor || "").replace(/\\s+/g, " ").trim().split(" ").filter(Boolean);
+  const palabras = String(valor || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   return palabras.map((palabra, indice) => {
     const minuscula = palabra.toLocaleLowerCase("es-CO");
-    const clave = minuscula.replace(/^[¿¡"'([{]+|[.,;:!?)}\\]"']+$/g, "");
+    const clave = minuscula.replace(/^[¿¡"'([{]+|[.,;:!?)}\]"']+$/g, "");
     if (indice > 0 && PALABRAS_CONECTORAS_TITULO.has(clave)) return minuscula;
     return minuscula.replace(/^([¿¡"'([{]*)([a-záéíóúüñ])/u, (_, prefijo, letra) => prefijo + letra.toLocaleUpperCase("es-CO"));
   }).join(" ");
@@ -3693,9 +3693,9 @@ export default function App() {
                        )}
 
                        {(() => {
-                         const titulos = setlistActivo.map(c => normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase());
+                         const titulos = setlistActivo.map(c => normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
                          const disponibles = repertorio
-                           .filter(c => c.titulo && !titulos.includes(normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()))
+                           .filter(c => c.titulo && !titulos.includes(normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()))
                            .sort((a, b) => a.titulo.localeCompare(b.titulo));
 
                          const lentas = disponibles.filter(c => (c.tipoSet || "").toLowerCase() === "lenta");
@@ -3708,11 +3708,11 @@ export default function App() {
                              alert("Selecciona una canción disponible.");
                              return;
                            }
-                           if (titulos.includes(normalizarTituloCancion(titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase())) {
+                           if (titulos.includes(normalizarTituloCancion(titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) {
                              alert("Esa canción ya está en el setlist.");
                              return;
                            }
-                           const claveTitulo = normalizarTituloCancion(titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();\n                            const existente = repertorio.find(c => c.titulo && normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase() === claveTitulo);
+                           const claveTitulo = normalizarTituloCancion(titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();\n                            const existente = repertorio.find(c => c.titulo && normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === claveTitulo);
                            setSetlistActivo(actual => [...actual, {
                              id: existente ? existente.id : undefined,
                              titulo: existente ? existente.titulo : titulo.trim(),

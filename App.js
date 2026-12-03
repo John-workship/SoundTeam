@@ -685,6 +685,8 @@ export default function App() {
   const [cuentaEntradaSeccion, setCuentaEntradaSeccion] = useState(null);
   const intervaloEntradaSeccionRef = useRef(null);
   const audioGuiaVocalRef = useRef(null);
+  const anchoBarraVolumenGuiaRef = useRef(1);
+  const anchoBarraVolumenClickRef = useRef(1);
   useEffect(() => {
     if (audioGuiaVocalRef.current) audioGuiaVocalRef.current.volume = Math.max(0, Math.min(1, volumenGuiaVocal / 100));
   }, [volumenGuiaVocal]);
@@ -3542,6 +3544,18 @@ export default function App() {
                         <Text style={{ color: "#FFF" }}>+</Text>
                       </TouchableOpacity>
                     </View>
+                    <View
+                      onLayout={e => { anchoBarraVolumenClickRef.current = Math.max(1, e.nativeEvent.layout.width); }}
+                      onStartShouldSetResponder={() => true}
+                      onMoveShouldSetResponder={() => true}
+                      onResponderGrant={e => setVolumenClick(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenClickRef.current * 100))))}
+                      onResponderMove={e => setVolumenClick(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenClickRef.current * 100))))}
+                      style={{ height: 28, justifyContent: "center", paddingHorizontal: 2, marginTop: 5, marginBottom: 8, touchAction: "none" }}
+                    >
+                      <View style={{ height: 8, borderRadius: 8, backgroundColor: "#26364F", overflow: "hidden" }}>
+                        <View style={{ width: volumenClick + "%", height: "100%", backgroundColor: "#38BDF8", borderRadius: 8 }} />
+                      </View>
+                    </View>
 
                     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                       <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold", marginRight: 4 }}>PANEО</Text>
@@ -3598,9 +3612,18 @@ export default function App() {
                     <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>Volumen de guía vocal</Text>
                     <Text style={{ color: "#7DD3FC", fontSize: 10, fontWeight: "900" }}>{volumenGuiaVocal}%</Text>
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 5 }}>
                     <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.max(0, v - 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>−</Text></TouchableOpacity>
-                    <View style={{ flex: 1, height: 7, borderRadius: 8, backgroundColor: "#26364F", overflow: "hidden" }}><View style={{ width: `${volumenGuiaVocal}%`, height: "100%", backgroundColor: "#38BDF8", borderRadius: 8 }} /></View>
+                    <View
+                      onLayout={e => { anchoBarraVolumenGuiaRef.current = Math.max(1, e.nativeEvent.layout.width); }}
+                      onStartShouldSetResponder={() => true}
+                      onMoveShouldSetResponder={() => true}
+                      onResponderGrant={e => setVolumenGuiaVocal(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenGuiaRef.current * 100))))}
+                      onResponderMove={e => setVolumenGuiaVocal(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenGuiaRef.current * 100))))}
+                      style={{ flex: 1, height: 30, justifyContent: "center", paddingHorizontal: 2, touchAction: "none" }}
+                    >
+                      <View style={{ height: 8, borderRadius: 8, backgroundColor: "#26364F", overflow: "hidden" }}><View style={{ width: volumenGuiaVocal + "%", height: "100%", backgroundColor: "#38BDF8", borderRadius: 8 }} /></View>
+                    </View>
                     <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.min(100, v + 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>+</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => setVolumenGuiaVocal(70)} style={{ backgroundColor: "#334155", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>70%</Text></TouchableOpacity>
                   </View>

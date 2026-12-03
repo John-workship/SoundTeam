@@ -1078,13 +1078,18 @@ export default function App() {
 
           const transicion = transicionClickRef.current;
           if (transicion) {
-            const numeroCuenta = transicion.total - transicion.restantes + 1;
-            setCuentaEntrada({ actual: numeroCuenta, total: transicion.total });
-            transicion.restantes -= Math.max(1, Math.round(pasoFigura));
+            const avanceCuenta = pasoFigura < 1
+              ? (Number.isInteger(posicionPulso) ? 1 : 0)
+              : Math.max(1, Math.round(pasoFigura));
+            if (avanceCuenta > 0) {
+              const numeroCuenta = transicion.total - transicion.restantes + 1;
+              setCuentaEntrada({ actual: numeroCuenta, total: transicion.total });
+              transicion.restantes -= avanceCuenta;
+            }
 
             if (transicion.restantes <= 0) {
               const destinoIndice = transicion.destinoIndice;
-              const tiempoInicioCancion = siguientePulsoRef.current + (60 / parametros.bpm);
+              const tiempoInicioCancion = siguientePulsoRef.current + (60 / parametros.bpm) * pasoFigura;
               const demoraInicio = Math.max(
                 0,
                 (tiempoInicioCancion - contexto.currentTime) * 1000

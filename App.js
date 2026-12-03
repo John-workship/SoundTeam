@@ -3055,10 +3055,8 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>Original</Text>
                 </TouchableOpacity>
               </View>
-
-                </View>
               </View>
-
+              <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 10, marginBottom: 7 }}>05 · CLICK Y TEMPO</Text>
               <View style={styles.teleprompterControlsRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pulsoActivo ? "#22C55E" : "#64748B" }} />
@@ -3174,7 +3172,7 @@ export default function App() {
               const secciones = obtenerSeccionesEnVivo(letraVista);
               const seccionActual = secciones[Math.min(indiceSeccionEnVivo, secciones.length - 1)] || secciones[0];
               return <>
-                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>05 · SECCIONES Y PROYECCIÓN</Text>
+                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>06 · SECCIONES Y PROYECCIÓN</Text>
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
                   {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => { setIndiceSeccionEnVivo(index); setIndiceDiapositivaEnVivo(0); }} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>

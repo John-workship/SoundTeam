@@ -682,7 +682,8 @@ export default function App() {
   const [avanceAutomaticoActivo, setAvanceAutomaticoActivo] = useState(false);
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
-  const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(true);
+  const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(false);
+  const [panelAparienciaAbierto, setPanelAparienciaAbierto] = useState(false);
   const [panelControlMusicalAbierto, setPanelControlMusicalAbierto] = useState(true);
   const [panelFondoAbierto, setPanelFondoAbierto] = useState(false);
   const [panelMidiAbierto, setPanelMidiAbierto] = useState(false);
@@ -1282,14 +1283,14 @@ export default function App() {
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
         aspect: [16, 9],
-        quality: 0.35,
+        quality: 0.2,
         base64: true
       });
       if (resultado.canceled || !resultado.assets?.[0]?.base64) return;
       const imagen = resultado.assets[0];
       const uri = `data:${imagen.mimeType || "image/jpeg"};base64,${imagen.base64}`;
       if (uri.length > 230000) {
-        setMensajeProyeccion("La imagen sigue siendo muy pesada. Elige una foto más liviana o recórtala antes de cargarla (máximo aproximado 170 KB).");
+        setMensajeProyeccion("La imagen supera el límite de 170 KB. Recórtala en formato horizontal 16:9 y vuelve a cargarla; se recomienda JPG.");
         return;
       }
       guardarFondoPublico({ image: uri, preset: "personalizado" });
@@ -3051,16 +3052,11 @@ export default function App() {
                     {(setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo || "Sin título"}
                   </Text>
                 </View>
-                <View style={styles.teleprompterToneBox}>
-                  <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "bold" }}>
-                    Tono: {transponerTono((setlistEnVivoActual[indiceCancionEnVivo] || {}).tono || "C", semitonosEnVivo)}
-                  </Text>
-                </View>
-              </View>
+               </View>
 
               <View style={{ backgroundColor: "#0B1730", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}>
                 <TouchableOpacity onPress={() => setPanelSalidasAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelSalidasAbierto ? 10 : 0 }}>
-                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA Y APARIENCIA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destinos, modo ensayo y diseño de congregación</Text></View>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destinos, modo ensayo y diseño de congregación</Text></View>
                   <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelSalidasAbierto ? "−" : "+"}</Text>
                 </TouchableOpacity>
                 {panelSalidasAbierto && <View>
@@ -3118,11 +3114,14 @@ export default function App() {
                 <Text style={{ color: "#93C5FD", fontSize: 9 }}>{estadoDeteccionPantallas}</Text>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
                 </View>}
-                <View style={{ borderTopWidth: 1, borderTopColor: "#334155", paddingTop: 11, marginTop: 5, marginBottom: 9 }}>
-                  <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text>
-                  <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text>
-                </View>
-                <View>
+                <TouchableOpacity onPress={() => setPanelAparienciaAbierto(v => !v)} style={{ borderTopWidth: 1, borderTopColor: "#334155", paddingTop: 11, marginTop: 5, marginBottom: panelAparienciaAbierto ? 9 : 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <View>
+                    <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text>
+                  </View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelAparienciaAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelAparienciaAbierto && <View>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginBottom: 9 }}>Este ajuste no modifica la pantalla de músicos. La letra se mantiene sincronizada.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 9 }}>
                   {[
@@ -3160,7 +3159,7 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800", textAlign: "center", zIndex: 1 }}>Tu amor nunca falla</Text>
                 </View>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 6 }}>Vista previa · La configuración se guarda en este navegador y se envía a la proyección activa.</Text>
-                </View>
+                </View>}
               </View>
               <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <TouchableOpacity
@@ -3260,7 +3259,7 @@ export default function App() {
                 <TouchableOpacity onPress={() => setPanelControlMusicalAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelControlMusicalAbierto ? 10 : 0 }}>
                   <View>
                     <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>04 · CONTROL MUSICAL, CLICK Y TEMPO</Text>
-                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Tono, Nashville, metrónomo, velocidad, compás, figura y acentos</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Tono: {((setlistEnVivoActual[indiceCancionEnVivo] || {}).tono || (repertorio.find(r => r.titulo && (setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion((setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo)) || {}).tono) ? transponerTono((setlistEnVivoActual[indiceCancionEnVivo] || {}).tono || (repertorio.find(r => r.titulo && (setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion((setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo)) || {}).tono, semitonosEnVivo) : "Sin tono"} · Nashville, metrónomo, velocidad, compás y acentos</Text>
                   </View>
                   <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelControlMusicalAbierto ? "−" : "+"}</Text>
                 </TouchableOpacity>

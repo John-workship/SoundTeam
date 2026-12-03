@@ -280,6 +280,9 @@ export default function App() {
     : "letras";
   const esModoProyeccion = !!idProyeccionURL;
   const [datosProyeccion, setDatosProyeccion] = useState(null);
+  const [proyeccionEnPantallaCompleta, setProyeccionEnPantallaCompleta] = useState(false);
+  const [mostrarGuiaVocal, setMostrarGuiaVocal] = useState(false);
+  const [mostrarSeccionesProyeccion, setMostrarSeccionesProyeccion] = useState(true);
   const googleLoginEnCursoRef = useRef(false);
   const { width: anchoVentana } = useWindowDimensions();
   const esEscritorio = anchoVentana >= 1024;
@@ -643,6 +646,8 @@ export default function App() {
   const [pantallasSalida, setPantallasSalida] = useState([]);
   const [salidaCongregacion, setSalidaCongregacion] = useState(0);
   const [salidaMusicos, setSalidaMusicos] = useState(0);
+  const [salidaCongregacionActiva, setSalidaCongregacionActiva] = useState(true);
+  const [musicosEnVideobeam, setMusicosEnVideobeam] = useState(false);
   const [estadoDeteccionPantallas, setEstadoDeteccionPantallas] = useState("No se han detectado pantallas.");
   const [fondoPresetPublico, setFondoPresetPublico] = useState("negro");
   const [fondoImagenPublico, setFondoImagenPublico] = useState("");
@@ -671,6 +676,21 @@ export default function App() {
   const [cuentaEntrada, setCuentaEntrada] = useState(null);
 
   const audioContextRef = useRef(null);
+  const [guiasVocalesSecciones, setGuiasVocalesSecciones] = useState(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return {};
+    try { return JSON.parse(window.localStorage.getItem("soundteam_guias_vocales_v1") || "{}"); }
+    catch (_) { return {}; }
+  });
+  const [paneoGuiaVocal, setPaneoGuiaVocal] = useState(0);
+  const [volumenGuiaVocal, setVolumenGuiaVocal] = useState(70);
+  const [cuentaEntradaSeccion, setCuentaEntradaSeccion] = useState(null);
+  const intervaloEntradaSeccionRef = useRef(null);
+  const audioGuiaVocalRef = useRef(null);
+  const anchoBarraVolumenGuiaRef = useRef(1);
+  const anchoBarraVolumenClickRef = useRef(1);
+  useEffect(() => {
+    if (audioGuiaVocalRef.current) audioGuiaVocalRef.current.volume = Math.max(0, Math.min(1, volumenGuiaVocal / 100));
+  }, [volumenGuiaVocal]);
   const schedulerClickRef = useRef(null);
   const siguientePulsoRef = useRef(0);
   const numeroPulsoRef = useRef(0);
@@ -679,7 +699,9 @@ export default function App() {
   const [avanceAutomaticoActivo, setAvanceAutomaticoActivo] = useState(false);
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
-  const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(true);
+  const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(false);
+  const [panelAparienciaAbierto, setPanelAparienciaAbierto] = useState(false);
+  const [panelControlMusicalAbierto, setPanelControlMusicalAbierto] = useState(true);
   const [panelFondoAbierto, setPanelFondoAbierto] = useState(false);
   const [panelMidiAbierto, setPanelMidiAbierto] = useState(false);
   const [modoVisualizacionProyeccion, setModoVisualizacionProyeccion] = useState("letras");
@@ -835,15 +857,123 @@ export default function App() {
       setIndiceDiapositivaEnVivo(slideDestino.indiceDiapositiva);
     };
 
+    const obtenerClaveGuiaVocal = (cancion, seccion) =>
+      `${normalizarTituloCancion(cancion?.titulo || "cancion").toLowerCase()}::${String(seccion?.abreviatura || seccion?.titulo || "seccion").toLowerCase()}`;
+
+    const reproducirGuiaVocal = async (guia) => {
+      if (!guia?.dataUrl || Platform.OS !== "web" || typeof window === "undefined") return;
+      try {
+        if (audioGuiaVocalRef.current) {
+          audioGuiaVocalRef.current.pause();
+          audioGuiaVocalRef.current = null;
+        }
+        const audio = new Audio(guia.dataUrl);
+        audio.volume = Math.max(0, Math.min(1, volumenGuiaVocal / 100));
+        audioGuiaVocalRef.current = audio;
+        const AudioContextWeb = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextWeb && audio.canPlayType) {
+          const contexto = new AudioContextWeb();
+          const fuente = contexto.createMediaElementSource(audio);
+          if (contexto.createStereoPanner) {
+            const paneador = contexto.createStereoPanner();
+            paneador.pan.value = Math.max(-1, Math.min(1, paneoGuiaVocal / 100));
+            fuente.connect(paneador);
+            paneador.connect(contexto.destination);
+          } else {
+            fuente.connect(contexto.destination);
+          }
+          audio.onended = () => { contexto.close().catch(() => {}); };
+          await contexto.resume();
+        }
+        await audio.play();
+      } catch (error) {
+        console.warn("No se pudo reproducir la guía vocal:", error);
+      }
+    };
+
+    const seleccionarSeccionConEntrada = (indice, seccion) => {
+      if (rolUsuario !== "propietario") {
+        setIndiceSeccionEnVivo(indice);
+        setIndiceDiapositivaEnVivo(0);
+        return;
+      }
+      if (intervaloEntradaSeccionRef.current) clearInterval(intervaloEntradaSeccionRef.current);
+      setCuentaEntradaSeccion({ restantes: 4, indice, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const guia = guiasVocalesSecciones[obtenerClaveGuiaVocal(cancion, seccion)];
+      if (guia?.dataUrl) reproducirGuiaVocal(guia);
+      let restantes = 4;
+      const duracionPulso = 60000 / Math.max(30, Number(bpmClick) || 120);
+      intervaloEntradaSeccionRef.current = setInterval(() => {
+        restantes -= 1;
+        if (restantes <= 0) {
+          clearInterval(intervaloEntradaSeccionRef.current);
+          intervaloEntradaSeccionRef.current = null;
+          setIndiceSeccionEnVivo(indice);
+          setIndiceDiapositivaEnVivo(0);
+          setCuentaEntradaSeccion(null);
+        } else {
+          setCuentaEntradaSeccion({ restantes, indice, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
+        }
+      }, duracionPulso);
+    };
+
+    const guardarGuiaVocalSeccion = (clave, dataUrl, nombre) => {
+      setGuiasVocalesSecciones(actual => {
+        const siguiente = { ...actual, [clave]: { dataUrl, nombre, actualizada: new Date().toISOString() } };
+        try { window.localStorage.setItem("soundteam_guias_vocales_v1", JSON.stringify(siguiente)); }
+        catch (_) { setMensajeProyeccion("No hay espacio local suficiente para guardar este audio. Usa una grabación más corta."); }
+        return siguiente;
+      });
+    };
+
+    const cargarGuiaVocalSeccion = (seccion) => {
+      if (Platform.OS !== "web" || typeof document === "undefined") return;
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const clave = obtenerClaveGuiaVocal(cancion, seccion);
+      const selector = document.createElement("input");
+      selector.type = "file";
+      selector.accept = "audio/mpeg,audio/wav,audio/mp3,.mp3,.wav";
+      selector.onchange = () => {
+        const archivo = selector.files?.[0];
+        if (!archivo) return;
+        if (!/^audio\/(mpeg|wav|x-wav)$/.test(archivo.type) && !/\.(mp3|wav)$/i.test(archivo.name)) {
+          setMensajeProyeccion("Formato no válido. Selecciona un archivo MP3 o WAV.");
+          return;
+        }
+        if (archivo.size > 1500000) {
+          setMensajeProyeccion("La guía vocal debe pesar máximo 1,5 MB. Usa un audio corto y optimizado.");
+          return;
+        }
+        const lector = new FileReader();
+        lector.onload = () => guardarGuiaVocalSeccion(clave, String(lector.result), archivo.name);
+        lector.onerror = () => setMensajeProyeccion("No se pudo leer el archivo de audio.");
+        lector.readAsDataURL(archivo);
+      };
+      selector.click();
+    };
+
+    const eliminarGuiaVocalSeccion = (seccion) => {
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const clave = obtenerClaveGuiaVocal(cancion, seccion);
+      setGuiasVocalesSecciones(actual => {
+        const siguiente = { ...actual };
+        delete siguiente[clave];
+        try { window.localStorage.setItem("soundteam_guias_vocales_v1", JSON.stringify(siguiente)); } catch (_) {}
+        return siguiente;
+      });
+    };
+
     const navegarSeccionEnVivo = (direccion) => {
       const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
       const objetoRepo = repertorio.find(r =>
         r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()
       ) || {};
       const letra = objetoRepo.letra || cancion.letra || "";
-      const total = obtenerSeccionesEnVivo(letra).length;
-      setIndiceSeccionEnVivo(actual => Math.max(0, Math.min(Math.max(0, total - 1), actual + direccion)));
-      setIndiceDiapositivaEnVivo(0);
+      const secciones = obtenerSeccionesEnVivo(letra);
+      const destino = Math.max(0, Math.min(Math.max(0, secciones.length - 1), indiceSeccionEnVivo + direccion));
+      const seccion = secciones[destino];
+      if (seccion) seleccionarSeccionConEntrada(destino, seccion);
     };
 
     const ejecutarAccionControl = (accion) => {
@@ -1278,14 +1408,14 @@ export default function App() {
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
         aspect: [16, 9],
-        quality: 0.35,
+        quality: 0.2,
         base64: true
       });
       if (resultado.canceled || !resultado.assets?.[0]?.base64) return;
       const imagen = resultado.assets[0];
       const uri = `data:${imagen.mimeType || "image/jpeg"};base64,${imagen.base64}`;
       if (uri.length > 230000) {
-        setMensajeProyeccion("La imagen sigue siendo muy pesada. Elige una foto más liviana o recórtala antes de cargarla (máximo aproximado 170 KB).");
+        setMensajeProyeccion("La imagen supera el límite de 170 KB. Recórtala en formato horizontal 16:9 y vuelve a cargarla; se recomienda JPG.");
         return;
       }
       guardarFondoPublico({ image: uri, preset: "personalizado" });
@@ -1321,6 +1451,9 @@ export default function App() {
     const indiceSeguro = Math.min(indiceSeccionEnVivo, Math.max(seccionesConAcordes.length, seccionesSoloTexto.length) - 1);
     const seccionConAcordes = seccionesConAcordes[indiceSeguro] || seccionesConAcordes[0];
     const seccionSoloTexto = seccionesSoloTexto[indiceSeguro] || seccionesSoloTexto[0];
+    const indiceSiguiente = Number.isInteger(cuentaEntradaSeccion?.indice) ? cuentaEntradaSeccion.indice : -1;
+    const seccionSiguienteConAcordes = indiceSiguiente >= 0 && indiceSiguiente !== indiceSeguro ? seccionesConAcordes[indiceSiguiente] : null;
+    const seccionSiguienteSoloTexto = indiceSiguiente >= 0 && indiceSiguiente !== indiceSeguro ? seccionesSoloTexto[indiceSiguiente] : null;
     const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
     const tonoBaseEvento = cancionActual.tono || tonoOriginal;
     const semitonosEvento = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento);
@@ -1331,6 +1464,11 @@ export default function App() {
     const letraConAcordesMusicos = modoNashvilleEnVivo
       ? convertirANashville(letraConAcordesTranspuesta, tonoTranspuesto)
       : letraConAcordesTranspuesta;
+    const letraSiguienteConAcordesTranspuesta = transponerLetra(seccionSiguienteConAcordes?.letra || "", semitonosTotales);
+    const letraSiguienteConAcordesMusicos = modoNashvilleEnVivo
+      ? convertirANashville(letraSiguienteConAcordesTranspuesta, tonoTranspuesto)
+      : letraSiguienteConAcordesTranspuesta;
+    const letraSiguienteSoloTexto = seccionSiguienteSoloTexto?.letra || "";
     const diapositivasConAcordes = dividirEnDiapositivas(letraConAcordesMusicos);
     const diapositivasSoloTexto = dividirEnDiapositivas(seccionSoloTexto?.letra || letraSinAcordes);
     const totalDiapositivas = Math.max(diapositivasConAcordes.length, diapositivasSoloTexto.length);
@@ -1356,7 +1494,12 @@ export default function App() {
       totalDiapositivas,
       modoPresentacion: modoPresentacionProyeccion,
       seccion: seccionConAcordes?.titulo || seccionSoloTexto?.titulo || "",
-      indiceSeccion: indiceSeccionEnVivo,
+      siguienteSeccion: cuentaEntradaSeccion && seccionSiguienteConAcordes ? {
+        titulo: seccionSiguienteConAcordes.titulo || seccionSiguienteSoloTexto?.titulo || cuentaEntradaSeccion.etiqueta,
+        letra: modoVisualizacionProyeccion === "letras_acordes" ? letraSiguienteConAcordesMusicos : letraSiguienteSoloTexto,
+        restantes: cuentaEntradaSeccion.restantes
+      } : null,
+      indiceSeccion: indiceSeguro,
       totalSecciones: Math.max(seccionesConAcordes.length, seccionesSoloTexto.length),
       indiceCancion: indiceCancionEnVivo,
       modoVisualizacion: modoVisualizacionProyeccion,
@@ -1382,6 +1525,29 @@ export default function App() {
       event: "actualizacion",
       payload: estadoActual.payload
     });
+  };
+
+  useEffect(() => {
+    if (!esModoProyeccion || Platform.OS !== "web" || typeof document === "undefined") return;
+    const actualizarPantallaCompleta = () => setProyeccionEnPantallaCompleta(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", actualizarPantallaCompleta);
+    actualizarPantallaCompleta();
+    return () => document.removeEventListener("fullscreenchange", actualizarPantallaCompleta);
+  }, [esModoProyeccion]);
+
+  const activarPantallaCompletaProyeccion = async () => {
+    if (typeof document === "undefined") return;
+    const elemento = document.documentElement;
+    const solicitarPantallaCompleta = elemento.requestFullscreen || elemento.webkitRequestFullscreen;
+    if (!solicitarPantallaCompleta) {
+      window.alert("Este navegador no permite activar pantalla completa desde SoundTeam. Usa la opción de pantalla completa del navegador.");
+      return;
+    }
+    try {
+      await solicitarPantallaCompleta.call(elemento);
+    } catch (_) {
+      window.alert("No se pudo activar la pantalla completa. Pulsa el botón desde esta ventana o usa la opción de pantalla completa del navegador.");
+    }
   };
 
   useEffect(() => {
@@ -1465,6 +1631,7 @@ export default function App() {
     modoPresentacionProyeccion,
     indiceSeccionEnVivo,
     indiceDiapositivaEnVivo,
+    cuentaEntradaSeccion,
     fondoPresetPublico,
     fondoImagenPublico,
     fondoOscurecimientoPublico
@@ -2545,7 +2712,7 @@ export default function App() {
   };
 
   const abrirVentanaEnPantalla = (url, nombre, indicePantalla) => {
-    const ventana = window.open(url, nombre, "popup=yes,width=1280,height=800");
+    const ventana = window.open(url, nombre, "popup=yes,width=1280,height=800,toolbar=no,menubar=no,location=no,status=no,scrollbars=no,resizable=yes");
     if (!ventana) return null;
     const pantalla = pantallasSalidaRef.current[indicePantalla];
     if (pantalla) {
@@ -2587,7 +2754,9 @@ export default function App() {
     idProyeccionRef.current = id;
     setEnlaceProyeccion(url.toString());
 
-    const ventana = abrirVentanaEnPantalla(url.toString(), `soundteam-proyeccion-${id}`, salidaCongregacion);
+    const ventana = salidaCongregacionActiva
+      ? abrirVentanaEnPantalla(url.toString(), `soundteam-proyeccion-${id}`, salidaCongregacion)
+      : null;
     ventanaProyeccionRef.current = ventana || null;
 
     const canal = supabase.channel(`soundteam-proyeccion-${id}`);
@@ -2603,8 +2772,10 @@ export default function App() {
         publicarEstadoProyeccion(canal);
         setMensajeProyeccion(
           ventana
-            ? "Proyección conectada. Puedes mover esa ventana a la pantalla externa."
-            : "Sesión creada. Si el navegador bloqueó la ventana, copia el enlace para abrirlo en la pantalla externa."
+            ? "Sesión conectada. Mueve la ventana de congregación a su pantalla y activa pantalla completa. La pantalla de músicos se abre por separado."
+            : salidaCongregacionActiva
+              ? "Sesión creada, pero el navegador bloqueó la ventana de congregación. Puedes abrirla desde el enlace. La pantalla de músicos está disponible por separado."
+              : "Sesión de proyección iniciada sin enviar contenido al videobeam. Ya puedes abrir únicamente la pantalla de músicos para el ensayo."
         );
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         setProyeccionAbierta(false);
@@ -2617,7 +2788,8 @@ export default function App() {
     if (Platform.OS !== "web" || typeof window === "undefined" || !enlaceProyeccion) return;
     const url = new URL(enlaceProyeccion);
     url.searchParams.set("soundTeamProjectionMode", "letras_acordes");
-    abrirVentanaEnPantalla(url.toString(), "soundteam-proyeccion-musicos", salidaMusicos);
+    const pantallaDestino = musicosEnVideobeam ? salidaCongregacion : salidaMusicos;
+    abrirVentanaEnPantalla(url.toString(), "soundteam-proyeccion-musicos", pantallaDestino);
   };
 
   const cerrarProyeccion = async () => {
@@ -2914,7 +3086,19 @@ export default function App() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg }]}>
+    <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg, ...(esModoProyeccion ? { position: "relative" } : {}) }]}>
+      {esModoProyeccion && !proyeccionEnPantallaCompleta && (
+        <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 9999, alignItems: "center", paddingTop: 18 }}>
+          <TouchableOpacity
+            onPress={activarPantallaCompletaProyeccion}
+            accessibilityRole="button"
+            accessibilityLabel="Entrar a pantalla completa"
+            style={{ backgroundColor: "rgba(15, 23, 42, 0.92)", borderColor: "rgba(148, 163, 184, 0.55)", borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 11 }}
+          >
+            <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", letterSpacing: 0.4 }}>⛶  Entrar a pantalla completa</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       {esModoProyeccion ? (
         datosProyeccion?.modoPresentacion === "diapositivas" ? (
           <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24, overflow: "hidden" }}>
@@ -2924,6 +3108,7 @@ export default function App() {
             <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(30, Math.min(72, anchoVentana * 0.052)), lineHeight: Math.max(44, Math.min(96, anchoVentana * 0.068)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
               {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
             </Text>
+            {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.siguienteSeccion && <View style={{ width: "100%", maxWidth: 1100, marginTop: 26, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 12, borderWidth: 1, borderColor: "rgba(103, 232, 249, 0.55)", backgroundColor: "rgba(15, 35, 55, 0.88)" }}><Text style={{ color: "#67E8F9", fontSize: 13, fontWeight: "900", textAlign: "center", letterSpacing: 1.5, marginBottom: 5 }}>SIGUIENTE · {datosProyeccion.siguienteSeccion.titulo}</Text><Text numberOfLines={4} style={{ color: "#DCE7F8", fontSize: Math.max(15, Math.min(24, anchoVentana * 0.019)), lineHeight: Math.max(22, Math.min(34, anchoVentana * 0.027)), textAlign: "center" }}>{renderLetraMusicosColoreada(datosProyeccion.siguienteSeccion.letra || "")}</Text><Text style={{ color: "#67E8F9", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 5 }}>ENTRADA EN {datosProyeccion.siguienteSeccion.restantes}</Text></View>}
           </View>
         ) : (
           <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), overflow: "hidden" }}>
@@ -2939,6 +3124,7 @@ export default function App() {
               <Text selectable style={{ color: "#FFFFFF", fontSize: Math.max(26, Math.min(64, anchoVentana * 0.045)), lineHeight: Math.max(39, Math.min(88, anchoVentana * 0.063)), fontWeight: "600", textAlign: "center", width: "100%", maxWidth: 1600 }}>
                 {modoPantallaProyeccion === "letras_acordes" ? renderLetraMusicosColoreada(datosProyeccion?.letra || "") : (datosProyeccion?.letra || "")}
               </Text>
+              {modoPantallaProyeccion === "letras_acordes" && !!datosProyeccion?.siguienteSeccion && <View style={{ width: "100%", maxWidth: 1100, marginTop: 30, paddingHorizontal: 18, paddingVertical: 15, borderRadius: 12, borderWidth: 1, borderColor: "rgba(103, 232, 249, 0.55)", backgroundColor: "rgba(15, 35, 55, 0.92)" }}><Text style={{ color: "#67E8F9", fontSize: 14, fontWeight: "900", textAlign: "center", letterSpacing: 1.5, marginBottom: 7 }}>SIGUIENTE · {datosProyeccion.siguienteSeccion.titulo}</Text><Text numberOfLines={4} style={{ color: "#DCE7F8", fontSize: Math.max(16, Math.min(26, anchoVentana * 0.02)), lineHeight: Math.max(24, Math.min(36, anchoVentana * 0.028)), textAlign: "center" }}>{renderLetraMusicosColoreada(datosProyeccion.siguienteSeccion.letra || "")}</Text><Text style={{ color: "#67E8F9", fontSize: 10, fontWeight: "800", textAlign: "right", marginTop: 6 }}>ENTRADA EN {datosProyeccion.siguienteSeccion.restantes}</Text></View>}
             </ScrollView>
           </View>
         )
@@ -3007,25 +3193,53 @@ export default function App() {
                     {(setlistEnVivoActual[indiceCancionEnVivo] || {}).titulo || "Sin título"}
                   </Text>
                 </View>
-                <View style={styles.teleprompterToneBox}>
-                  <Text style={{ color: "#FFF", fontSize: 12, fontWeight: "bold" }}>
-                    Tono: {transponerTono((setlistEnVivoActual[indiceCancionEnVivo] || {}).tono || "C", semitonosEnVivo)}
-                  </Text>
-                </View>
-              </View>
+               </View>
 
               <View style={{ backgroundColor: "#0B1730", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 10 }}>
                 <TouchableOpacity onPress={() => setPanelSalidasAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelSalidasAbierto ? 10 : 0 }}>
-                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destino independiente para congregación y músicos</Text></View>
+                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>01 · PANTALLAS DE SALIDA</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Destinos, modo ensayo y diseño de congregación</Text></View>
                   <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelSalidasAbierto ? "−" : "+"}</Text>
                 </TouchableOpacity>
                 {panelSalidasAbierto && <View>
                 <TouchableOpacity onPress={detectarPantallasSalida} style={{ backgroundColor: "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, alignSelf: "flex-start", marginBottom: 8 }}>
                   <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>↻ Detectar pantallas conectadas</Text>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setSalidaCongregacionActiva(v => !v)}
+                  disabled={musicosEnVideobeam}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: salidaCongregacionActiva }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: salidaCongregacionActiva ? "#0E7490" : "#475569", backgroundColor: salidaCongregacionActiva ? "rgba(14,116,144,0.16)" : "rgba(51,65,85,0.35)", marginBottom: 9, opacity: musicosEnVideobeam ? 0.45 : 1 }}
+                >
+                  <View style={{ width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: salidaCongregacionActiva ? "#67E8F9" : "#94A3B8", backgroundColor: salidaCongregacionActiva ? "#0E7490" : "transparent", alignItems: "center", justifyContent: "center" }}>
+                    {salidaCongregacionActiva && <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", lineHeight: 16 }}>✓</Text>}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: "#F8FAFC", fontSize: 10, fontWeight: "900" }}>Enviar letras al videobeam / congregación</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 2 }}>{salidaCongregacionActiva ? "Activado · se abrirá la salida de letras." : "Desactivado · podrás proyectar solo la pantalla de músicos."}</Text>
+                  </View>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    const activar = !musicosEnVideobeam;
+                    setMusicosEnVideobeam(activar);
+                    if (activar) setSalidaCongregacionActiva(false);
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: musicosEnVideobeam }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: musicosEnVideobeam ? "#7C3AED" : "#475569", backgroundColor: musicosEnVideobeam ? "rgba(124,58,237,0.2)" : "rgba(51,65,85,0.35)", marginBottom: 10 }}
+                >
+                  <View style={{ width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: musicosEnVideobeam ? "#C4B5FD" : "#94A3B8", backgroundColor: musicosEnVideobeam ? "#6D28D9" : "transparent", alignItems: "center", justifyContent: "center" }}>
+                    {musicosEnVideobeam && <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", lineHeight: 16 }}>✓</Text>}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: "#F8FAFC", fontSize: 10, fontWeight: "900" }}>Usar videobeam para pantalla de músicos</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 2 }}>{musicosEnVideobeam ? "Modo ensayo activo · el videobeam mostrará letras y acordes; la salida de congregación queda apagada." : "Actívalo en ensayos para mostrar letras y acordes de músicos en el videobeam."}</Text>
+                  </View>
+                </TouchableOpacity>
                 {[
                   { titulo: "Videobeam / congregación", seleccionado: salidaCongregacion, cambiar: setSalidaCongregacion },
-                  { titulo: "Monitor de músicos", seleccionado: salidaMusicos, cambiar: setSalidaMusicos },
+                  { titulo: musicosEnVideobeam ? "Monitor alternativo de músicos" : "Monitor de músicos", seleccionado: salidaMusicos, cambiar: setSalidaMusicos },
                 ].map((salida, indice) => (
                   <View key={indice} style={{ marginBottom: 7 }}>
                     <Text style={{ color: "#CBD5E1", fontSize: 10, fontWeight: "800", marginBottom: 5 }}>{salida.titulo}</Text>
@@ -3041,13 +3255,14 @@ export default function App() {
                 <Text style={{ color: "#93C5FD", fontSize: 9 }}>{estadoDeteccionPantallas}</Text>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 4 }}>La detección automática depende del navegador. Si no está disponible, conecta la pantalla en modo extendido y mueve la ventana manualmente.</Text>
                 </View>}
-              </View>
-              <View style={{ backgroundColor: "#101B32", borderColor: "#334155", borderWidth: 1, borderRadius: 10, padding: 11, marginBottom: 10 }}>
-                <TouchableOpacity onPress={() => setPanelFondoAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelFondoAbierto ? 9 : 0 }}>
-                  <View><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text><Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text></View>
-                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelFondoAbierto ? "−" : "+"}</Text>
+                <TouchableOpacity onPress={() => setPanelAparienciaAbierto(v => !v)} style={{ borderTopWidth: 1, borderTopColor: "#334155", paddingTop: 11, marginTop: 5, marginBottom: panelAparienciaAbierto ? 9 : 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <View>
+                    <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900" }}>02 · APARIENCIA DE CONGREGACIÓN</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Fondo, imagen y oscurecimiento de la pantalla pública</Text>
+                  </View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelAparienciaAbierto ? "−" : "+"}</Text>
                 </TouchableOpacity>
-                {panelFondoAbierto && <View>
+                {panelAparienciaAbierto && <View>
                 <Text style={{ color: "#94A3B8", fontSize: 9, marginBottom: 9 }}>Este ajuste no modifica la pantalla de músicos. La letra se mantiene sincronizada.</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 9 }}>
                   {[
@@ -3093,7 +3308,7 @@ export default function App() {
                   style={{ backgroundColor: proyeccionAbierta ? "#166534" : "#0E7490", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
                 >
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>
-                    {proyeccionAbierta ? "✓ Proyección activa" : "↗ Abrir pantalla de proyección"}
+                    {proyeccionAbierta ? "✓ Sesión de proyección activa" : "↗ Iniciar sesión de proyección"}
                   </Text>
                 </TouchableOpacity>
                 {!!enlaceProyeccion && (
@@ -3182,7 +3397,15 @@ export default function App() {
               )}
 
               <View style={{ backgroundColor: "#0B1730", borderWidth: 1, borderColor: "#334155", borderRadius: 10, padding: 11, marginBottom: 10 }}>
-                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginBottom: 9 }}>04 · CONTROL MUSICAL</Text>
+                <TouchableOpacity onPress={() => setPanelControlMusicalAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelControlMusicalAbierto ? 10 : 0 }}>
+                  <View>
+                    <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>04 · CONTROL MUSICAL, CLICK Y TEMPO</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Nashville, metrónomo, velocidad, compás y acentos</Text>
+                  </View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelControlMusicalAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelControlMusicalAbierto && <View>
+                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 9 }}>CONTROL MUSICAL · CANCIÓN ACTUAL</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>
                 <TouchableOpacity onPress={() => setSemitonosEnVivo(v => v - 1)} style={{ backgroundColor: "#1E293B", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>− Tono</Text>
@@ -3190,6 +3413,10 @@ export default function App() {
                 <TouchableOpacity onPress={() => setSemitonosEnVivo(v => v + 1)} style={{ backgroundColor: "#1E293B", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>+ Tono</Text>
                 </TouchableOpacity>
+                <View style={{ backgroundColor: "#0E7490", borderWidth: 1, borderColor: "#67E8F9", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, margin: 3, minWidth: 112, alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ color: "#CFFAFE", fontSize: 9, fontWeight: "900", letterSpacing: 0.6 }}>TONO ACTUAL</Text>
+                  <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "900", marginTop: 1 }}>{(() => { const actual = setlistEnVivoActual[indiceCancionEnVivo] || {}; const base = actual.tono || (repertorio.find(r => r.titulo && actual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(actual.titulo)) || {}).tono; return base ? transponerTono(base, semitonosEnVivo) : "—"; })()}</Text>
+                </View>
                 <TouchableOpacity onPress={() => setModoNashvilleEnVivo(v => !v)} style={{ backgroundColor: "#1D4ED8", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>{modoNashvilleEnVivo ? "Ver acordes" : "Nashville"}</Text>
                 </TouchableOpacity>
@@ -3197,8 +3424,7 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>Original</Text>
                 </TouchableOpacity>
               </View>
-              </View>
-              <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 10, marginBottom: 7 }}>05 · CLICK Y TEMPO</Text>
+              <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginTop: 12, marginBottom: 7 }}>CLICK Y TEMPO</Text>
               <View style={styles.teleprompterControlsRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pulsoActivo ? "#22C55E" : "#64748B" }} />
@@ -3224,23 +3450,11 @@ export default function App() {
 
                 </View>
               </View>
-            </View>
 
 
                   <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginTop: 10, gap: 10 }}>
-                    <TouchableOpacity
-                      onPress={() => setControlesClickAbiertos(actual => !actual)}
-                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 30 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={controlesClickAbiertos ? "Plegar controles de velocidad" : "Desplegar controles de velocidad"}
-                    >
-                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>VELOCIDAD</Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "700" }}>{bpmClick} BPM · {compasClick}</Text>
-                        <Text style={{ color: "#38BDF8", fontSize: 13, fontWeight: "900" }}>{controlesClickAbiertos ? "▲" : "▼"}</Text>
-                      </View>
-                    </TouchableOpacity>
-                    {controlesClickAbiertos && <>
+                    <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 2 }}>VELOCIDAD Y PATRÓN DEL CLICK</Text>
+                    <>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                       <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>BPM</Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -3331,30 +3545,39 @@ export default function App() {
                         <Text style={{ color: "#FFF" }}>+</Text>
                       </TouchableOpacity>
                     </View>
-
-                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold", marginRight: 4 }}>PANEО</Text>
-                      {[
-                        { label: "Izquierda", value: -1 },
-                        { label: "Centro", value: 0 },
-                        { label: "Derecha", value: 1 }
-                      ].map(opcion => (
-                        <TouchableOpacity
-                          key={opcion.label}
-                          onPress={() => setPaneoClick(opcion.value)}
-                          style={{ paddingVertical: 6, paddingHorizontal: 9, borderRadius: 6, backgroundColor: paneoClick === opcion.value ? "#0284C7" : "#334155" }}
-                        >
-                          <Text style={{ color: "#FFF", fontSize: 10 }}>{opcion.label}</Text>
-                        </TouchableOpacity>
-                      ))}
+                    <View
+                      onLayout={e => { anchoBarraVolumenClickRef.current = Math.max(1, e.nativeEvent.layout.width); }}
+                      onStartShouldSetResponder={() => true}
+                      onMoveShouldSetResponder={() => true}
+                      onResponderGrant={e => setVolumenClick(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenClickRef.current * 100))))}
+                      onResponderMove={e => setVolumenClick(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenClickRef.current * 100))))}
+                      style={{ height: 28, justifyContent: "center", paddingHorizontal: 2, marginTop: 5, marginBottom: 8, touchAction: "none" }}
+                    >
+                      <View style={{ height: 8, borderRadius: 8, backgroundColor: "#26364F", overflow: "hidden" }}>
+                        <View style={{ width: volumenClick + "%", height: "100%", backgroundColor: "#38BDF8", borderRadius: 8 }} />
+                      </View>
                     </View>
+
+                    <TouchableOpacity
+                      onPress={() => setPaneoClick(v => v === -1 ? 0 : -1)}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: paneoClick === -1 }}
+                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "#334155", marginTop: 3, marginBottom: 5 }}
+                    >
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>PAN</Text>
+                      <View style={{ width: 58, height: 30, borderRadius: 16, padding: 2, justifyContent: "center", backgroundColor: paneoClick === -1 ? "#0EA5E9" : "#303640", borderWidth: 1, borderColor: paneoClick === -1 ? "#38BDF8" : "#4B5563" }}>
+                        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "#D1D5DB", alignSelf: paneoClick === -1 ? "flex-end" : "flex-start" }} />
+                      </View>
+                    </TouchableOpacity>
 
                     <Text style={{ color: "#64748B", fontSize: 10 }}>
                       La figura cambia la frecuencia del click sin modificar el BPM. En 6/8 se conserva la agrupación 3+3; la negra con puntillo marca cada grupo.
                     </Text>
                     {!!errorClick && <Text style={{ color: "#FCA5A5", fontSize: 11 }}>{errorClick}</Text>}
-                    </>}
+                    </>
                   </View>
+                </View>}
+              </View>
 
             {(() => {
               const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
@@ -3372,9 +3595,61 @@ export default function App() {
               const indiceDiapositivaGlobal = Math.max(0, diapositivas.findIndex(slide => slide.indiceSeccion === indiceSeccionEnVivo && slide.indiceDiapositiva === indiceDiapositivaEnVivo));
               const slideActual = diapositivas[indiceDiapositivaGlobal]?.contenido || "";
               return <>
-                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>06 · SECCIONES Y PROYECCIÓN</Text>
+                {rolUsuario === "propietario" && <>
+                <TouchableOpacity onPress={() => setMostrarGuiaVocal(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: mostrarGuiaVocal }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#111C33", borderRadius: 9, borderWidth: 1, borderColor: "#33466D", paddingHorizontal: 12, paddingVertical: 11, marginTop: 8, marginBottom: 5 }}><Text style={{ color: "#C4B5FD", fontSize: 11, fontWeight: "900" }}>06 · GUÍA VOCAL Y CONTEO DE ENTRADA · EXPERIMENTAL</Text><Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{mostrarGuiaVocal ? "−" : "+"}</Text></TouchableOpacity>
+                {mostrarGuiaVocal && <View style={{ backgroundColor: "#111C33", borderRadius: 10, borderWidth: 1, borderColor: "#3B4B72", padding: 11, marginTop: 4 }}>
+                  <Text style={{ color: "#CBD5E1", fontSize: 10, marginBottom: 8 }}>Al elegir una sección, espera cuatro pulsos al BPM actual. Si hay una guía MP3/WAV, se reproduce durante el conteo; si no, el conteo es silencioso.</Text>
+                  <TouchableOpacity
+                    onPress={() => setPaneoGuiaVocal(v => v === -100 ? 0 : -100)}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: paneoGuiaVocal === -100 }}
+                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "#334155", marginBottom: 8 }}
+                  >
+                    <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>PAN</Text>
+                    <View style={{ width: 58, height: 30, borderRadius: 16, padding: 2, justifyContent: "center", backgroundColor: paneoGuiaVocal === -100 ? "#0EA5E9" : "#303640", borderWidth: 1, borderColor: paneoGuiaVocal === -100 ? "#38BDF8" : "#4B5563" }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "#D1D5DB", alignSelf: paneoGuiaVocal === -100 ? "flex-end" : "flex-start" }} />
+                    </View>
+                  </TouchableOpacity>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 9, marginBottom: 6 }}>
+                    <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>Volumen de guía vocal</Text>
+                    <Text style={{ color: "#7DD3FC", fontSize: 10, fontWeight: "900" }}>{volumenGuiaVocal}%</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 5 }}>
+                    <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.max(0, v - 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>−</Text></TouchableOpacity>
+                    <View
+                      onLayout={e => { anchoBarraVolumenGuiaRef.current = Math.max(1, e.nativeEvent.layout.width); }}
+                      onStartShouldSetResponder={() => true}
+                      onMoveShouldSetResponder={() => true}
+                      onResponderGrant={e => setVolumenGuiaVocal(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenGuiaRef.current * 100))))}
+                      onResponderMove={e => setVolumenGuiaVocal(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenGuiaRef.current * 100))))}
+                      style={{ flex: 1, height: 30, justifyContent: "center", paddingHorizontal: 2, touchAction: "none" }}
+                    >
+                      <View style={{ height: 8, borderRadius: 8, backgroundColor: "#26364F", overflow: "hidden" }}><View style={{ width: volumenGuiaVocal + "%", height: "100%", backgroundColor: "#38BDF8", borderRadius: 8 }} /></View>
+                    </View>
+                    <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.min(100, v + 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>+</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => setVolumenGuiaVocal(70)} style={{ backgroundColor: "#334155", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>70%</Text></TouchableOpacity>
+                  </View>
+                  <Text style={{ color: "#94A3B8", fontSize: 9, textAlign: "center", marginBottom: 8 }}>Activado: izquierda · Desactivado: centro. Independiente del metrónomo.</Text>
+                  {secciones.map((seccion, index) => {
+                    const cancionGuia = setlistEnVivoActual[indiceCancionEnVivo] || {};
+                    const claveGuia = obtenerClaveGuiaVocal(cancionGuia, seccion);
+                    const guia = guiasVocalesSecciones[claveGuia];
+                    return <View key={`guia-${index}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 5, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: "#26364F" }}>
+                      <Text style={{ color: "#F8FAFC", fontSize: 10, fontWeight: "900", width: 38 }}>{seccion.abreviatura}</Text>
+                      <Text numberOfLines={1} style={{ color: guia ? "#86EFAC" : "#94A3B8", fontSize: 9, flex: 1 }}>{guia?.nombre || "Sin grabación · conteo silencioso"}</Text>
+                      <TouchableOpacity onPress={() => cargarGuiaVocalSeccion(seccion)} style={{ backgroundColor: "#4C1D95", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{guia ? "Reemplazar" : "＋ Audio"}</Text></TouchableOpacity>
+                      {!!guia && <TouchableOpacity onPress={() => reproducirGuiaVocal(guia)} style={{ backgroundColor: "#0E7490", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>▶</Text></TouchableOpacity>}
+                      {!!guia && <TouchableOpacity onPress={() => eliminarGuiaVocalSeccion(seccion)} style={{ backgroundColor: "#7F1D1D", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>×</Text></TouchableOpacity>}
+                    </View>;
+                  })}
+                  {!!cuentaEntradaSeccion && <Text style={{ color: "#67E8F9", fontSize: 12, fontWeight: "900", textAlign: "center", marginTop: 7 }}>ENTRADA: {cuentaEntradaSeccion.etiqueta.toUpperCase()} · {cuentaEntradaSeccion.restantes}</Text>}
+                  <Text style={{ color: "#64748B", fontSize: 9, marginTop: 5 }}>Audios guardados en este navegador para pruebas de Propietario (máximo 1,5 MB por archivo).</Text>
+                </View>}
+                </>}
+                <TouchableOpacity onPress={() => setMostrarSeccionesProyeccion(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: mostrarSeccionesProyeccion }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#111C33", borderRadius: 9, borderWidth: 1, borderColor: "#33466D", paddingHorizontal: 12, paddingVertical: 11, marginTop: 14, marginBottom: 5 }}><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>07 · SECCIONES Y PROYECCIÓN</Text><Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{mostrarSeccionesProyeccion ? "−" : "+"}</Text></TouchableOpacity>
+                {mostrarSeccionesProyeccion && <>
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
-                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => { setIndiceSeccionEnVivo(index); setIndiceDiapositivaEnVivo(0); }} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
+                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => seleccionarSeccionConEntrada(index, seccion)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>
                   </TouchableOpacity>)}
                 </ScrollView>}
@@ -3411,9 +3686,10 @@ export default function App() {
                     <Text style={styles.teleprompterLyricsText}>{secciones.length > 1 ? (seccionActual?.letra || "") : letraVista}</Text>
                   </View>
                 )}
+                </>}
               </>;
             })()}
-
+          </View>
           </ScrollView>
         </View>
       ) : (

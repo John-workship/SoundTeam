@@ -172,7 +172,8 @@ const NOTAS_CROMATICAS = [
 ];
 
 const normalizarTonalidad = (valor) => {
-  const texto = String(valor || "C").trim();
+  const texto = String(valor ?? "").trim();
+  if (!texto) return "";
   const coincidencia = texto.match(/^([A-Ga-g])([#b]?)(.*)$/);
   return coincidencia
     ? `${coincidencia[1].toUpperCase()}${coincidencia[2]}${coincidencia[3].trim()}`
@@ -1435,10 +1436,10 @@ export default function App() {
         id: c.id,
         titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
-        tono: c.tono || "C",
-        bpm: c.bpm || "120",
-        compas: c.compas || "4/4",
-        tipoSet: (c.tipo_set || (parseInt(c.bpm || "120", 10) < 110 ? "lenta" : "rapida")).toLowerCase(),
+        tono: c.tono || "",
+        bpm: c.bpm || "",
+        compas: c.compas || "",
+        tipoSet: (c.tipo_set || "").toLowerCase(),
         letra: c.letra || "",
         sedeId: c.sede_id,
       })));
@@ -1457,10 +1458,10 @@ export default function App() {
   const [idCancionEditando, setIdCancionEditando] = useState(null);
   const [nuevoTituloCancion, setNuevoTituloCancion] = useState("");
   const [nuevoArtistaCancion, setNuevoArtistaCancion] = useState("");
-  const [nuevoTonoCancion, setNuevoTonoCancion] = useState("C");
-  const [nuevoBpmCancion, setNuevoBpmCancion] = useState("120");
-  const [nuevoCompasCancion, setNuevoCompasCancion] = useState("4/4");
-  const [nuevoTipoSetCancion, setNuevoTipoSetCancion] = useState("lenta");
+  const [nuevoTonoCancion, setNuevoTonoCancion] = useState("");
+  const [nuevoBpmCancion, setNuevoBpmCancion] = useState("");
+  const [nuevoCompasCancion, setNuevoCompasCancion] = useState("");
+  const [nuevoTipoSetCancion, setNuevoTipoSetCancion] = useState("");
   const [nuevaLetraCancion, setNuevaLetraCancion] = useState("");
   const [etiquetasActuales, setEtiquetasActuales] = useState([]);
   const [mostrarFormularioCancion, setMostrarFormularioCancion] = useState(false);
@@ -1495,10 +1496,10 @@ export default function App() {
     setMostrarFormularioCancion(false);
     setNuevoTituloCancion("");
     setNuevoArtistaCancion("");
-    setNuevoTonoCancion("C");
-    setNuevoBpmCancion("120");
-    setNuevoCompasCancion("4/4");
-    setNuevoTipoSetCancion("lenta");
+    setNuevoTonoCancion("");
+    setNuevoBpmCancion("");
+    setNuevoCompasCancion("");
+    setNuevoTipoSetCancion("");
     setNuevaLetraCancion("");
     setEtiquetasActuales([]);
     setSeccionesEditorCancion([{ id: siguienteIdSeccion.current++, titulo: "ESTROFA 1", letra: "" }]);
@@ -2152,9 +2153,9 @@ export default function App() {
       const pendientes = CANCIONES_CONGREGACIONALES_INICIALES.map(c => ({
         titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
-        tono: c.tono || "C",
+        tono: c.tono || "",
         bpm: String(c.bpm || "120"),
-        compas: c.compas || "4/4",
+        compas: c.compas || "",
         tipo_set: c.tipo_set || c.tipoSet || "lenta",
         etiquetas: ["Congregacional", "Tono y BPM sugeridos"],
         letra: "",
@@ -2242,10 +2243,10 @@ export default function App() {
     const cancion = {
       titulo: normalizarTituloCancion(nuevoTituloCancion),
       artista: nuevoArtistaCancion.trim() || "Sin artista",
-      tono: nuevoTonoCancion.trim() || "C",
-      bpm: nuevoBpmCancion.trim() || "120",
-      compas: nuevoCompasCancion,
-      tipo_set: nuevoTipoSetCancion,
+      tono: nuevoTonoCancion.trim() || null,
+      bpm: nuevoBpmCancion.trim() || null,
+      compas: nuevoCompasCancion || null,
+      tipo_set: nuevoTipoSetCancion || null,
       etiquetas: etiquetasActuales,
       letra: seccionesEditorCancion.map(s => `[${s.titulo.trim().toUpperCase() || "SECCIÓN"}]\n${s.letra || ""}`).join("\n\n"),
       sede_id: sedeIdSeleccionada,
@@ -2287,10 +2288,10 @@ export default function App() {
     setCancionSeleccionadaDetalle(null);
     setNuevoTituloCancion("");
     setNuevoArtistaCancion("");
-    setNuevoTonoCancion("C");
-    setNuevoBpmCancion("120");
-    setNuevoCompasCancion("4/4");
-    setNuevoTipoSetCancion("lenta");
+    setNuevoTonoCancion("");
+    setNuevoBpmCancion("");
+    setNuevoCompasCancion("");
+    setNuevoTipoSetCancion("");
     setNuevaLetraCancion("");
     setSeccionesEditorCancion([{ id: siguienteIdSeccion.current++, titulo: "ESTROFA 1", letra: "" }]);
     setEtiquetasActuales([]);
@@ -4613,10 +4614,10 @@ export default function App() {
                             const c = cancionSeleccionadaDetalle;
                             setNuevoTituloCancion(c.titulo || "");
                             setNuevoArtistaCancion(c.artista || "");
-                            setNuevoTonoCancion(c.tono || "C");
-                            setNuevoBpmCancion(String(c.bpm || "120"));
-                            setNuevoCompasCancion(c.compas || "4/4");
-                            setNuevoTipoSetCancion(c.tipoSet || c.tipo_set || "lenta");
+                            setNuevoTonoCancion(c.tono || "");
+                            setNuevoBpmCancion(String(c.bpm || ""));
+                            setNuevoCompasCancion(c.compas || "");
+                            setNuevoTipoSetCancion(c.tipoSet || c.tipo_set || "");
                             const partes = [];
                             const patron = /^\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[- ]?CORO|POST[- ]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
                             const lineasLetra = (c.letra || "").split("\n");
@@ -4720,10 +4721,10 @@ export default function App() {
                         <TextInput style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 46, paddingHorizontal: 13 }]} placeholder="Título de la canción" placeholderTextColor={t.textSub} value={nuevoTituloCancion} onChangeText={setNuevoTituloCancion} />
                         <TextInput style={[styles.loginInput, { backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 46, paddingHorizontal: 13 }]} placeholder="Artista o autor" placeholderTextColor={t.textSub} value={nuevoArtistaCancion} onChangeText={setNuevoArtistaCancion} />
                         <View style={{ flexDirection: esMovil ? "column" : "row", gap: 8, width: "100%" }}>
-                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="Tono (C, G...)" placeholderTextColor={t.textSub} value={nuevoTonoCancion} onChangeText={setNuevoTonoCancion} />
-                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="BPM" placeholderTextColor={t.textSub} keyboardType="numeric" value={nuevoBpmCancion} onChangeText={setNuevoBpmCancion} />
+                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="Tono (opcional)" placeholderTextColor={t.textSub} value={nuevoTonoCancion} onChangeText={setNuevoTonoCancion} />
+                          <TextInput style={[styles.loginInput, { flex: 1, width: esMovil ? "100%" : undefined, backgroundColor: t.bg, borderColor: t.border, color: t.textMain, marginBottom: 10, borderRadius: 11, minHeight: 44, paddingHorizontal: 13 }]} placeholder="BPM (opcional)" placeholderTextColor={t.textSub} keyboardType="numeric" value={nuevoBpmCancion} onChangeText={setNuevoBpmCancion} />
                         </View>
-                         <Text style={[styles.inputLabel, { color: t.textMain }]}>Compás</Text>
+                         <Text style={[styles.inputLabel, { color: t.textMain }]}>Compás · opcional</Text>
                          <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
                            {["2/4", "3/4", "4/4", "6/8"].map(compas => (
                              <TouchableOpacity
@@ -4734,8 +4735,9 @@ export default function App() {
                                <Text style={{ color: nuevoCompasCancion === compas ? "#FFF" : t.textMain, textAlign: "center", fontWeight: "bold" }}>{compas}</Text>
                              </TouchableOpacity>
                            ))}
-                         </View>
-                        <Text style={[styles.inputLabel, { color: t.textMain }]}>Tipo de set</Text>
+                           <TouchableOpacity onPress={() => setNuevoCompasCancion("")} style={{ paddingHorizontal: 10, justifyContent: "center", borderRadius: 9, borderWidth: 1, borderColor: !nuevoCompasCancion ? t.primary : t.border, backgroundColor: !nuevoCompasCancion ? t.primary : t.bg }}><Text style={{ color: !nuevoCompasCancion ? "#FFF" : t.textMain, fontSize: 11, fontWeight: "700" }}>Sin definir</Text></TouchableOpacity>
+                        </View>
+                        <Text style={[styles.inputLabel, { color: t.textMain }]}>Tipo de set · opcional</Text>
                         <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
                           {[{key:"lenta",label:"🕯️ Lentas"},{key:"rapida",label:"⚡ Rápidas"}].map(op => (
                             <TouchableOpacity key={op.key} onPress={() => setNuevoTipoSetCancion(op.key)} style={{ flex: 1, padding: 12, borderRadius: 10, minHeight: 44, borderWidth: 1, borderColor: nuevoTipoSetCancion === op.key ? t.primary : t.border, backgroundColor: nuevoTipoSetCancion === op.key ? t.primary : t.bg }}>
@@ -4799,16 +4801,21 @@ export default function App() {
                             <Text style={{ color: notasRepertorioAbiertas[nota] ? "#FFFFFF" : t.textMain, fontSize: 11, fontWeight: "800" }}>{nota} · {cantidad}</Text>
                           </TouchableOpacity>;
                         })}
+                        {(() => {
+                          const cantidadOtras = repertorio.filter(c => !normalizarTonalidad(c.tono)).length;
+                          return <TouchableOpacity onPress={() => setNotasRepertorioAbiertas(actual => ({ ...actual, Otras: !actual.Otras }))} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 20, backgroundColor: notasRepertorioAbiertas.Otras ? t.primary : t.bg, borderWidth: 1, borderColor: notasRepertorioAbiertas.Otras ? t.primary : t.border }}>
+                            <Text style={{ color: notasRepertorioAbiertas.Otras ? "#FFFFFF" : t.textMain, fontSize: 11, fontWeight: "800" }}>Otras · {cantidadOtras}</Text>
+                          </TouchableOpacity>;
+                        })()}
                       </View>
                       {obtenerTonalidadesRepertorio(repertorio).map((nota) => {
                          const cancionesNota = repertorio.filter((c) => {
                            const textoBusqueda = busquedaRepertorio.trim().toLowerCase();
                            const coincideTexto = !textoBusqueda || String(c.titulo || "").toLowerCase().includes(textoBusqueda) || String(c.artista || "").toLowerCase().includes(textoBusqueda);
-                           const tipo = String(c.tipoSet || c.tipo_set || "lenta").toLowerCase();
+                           const tipo = String(c.tipoSet || c.tipo_set || "").toLowerCase();
                            const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
                            if (!coincideTexto || !coincideTipo) return false;
-                           const tono = normalizarTonalidad(c.tono);
-                           return tono === nota;
+                           return normalizarTonalidad(c.tono) === nota;
                          });
                          if (!cancionesNota.length) return null;
                          const abierta = !!busquedaRepertorio.trim() || !!notasRepertorioAbiertas[nota];
@@ -4833,12 +4840,12 @@ export default function App() {
                             <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "bold", marginBottom: 4 }}>{c.titulo}</Text>
                             <Text style={{ color: t.textSub, fontSize: 12 }}>{c.artista || "Sin artista"}</Text>
                             <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>
-                              {c.bpm || "120"} BPM · Compás {c.compas || "4/4"} · {(c.tipoSet || c.tipo_set || "lenta").toLowerCase() === "rapida" ? "Rápida" : "Lenta"}
+                              {[c.bpm ? `${c.bpm} BPM` : "Sin BPM", `Compás ${c.compas || "Sin definir"}`, (c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : null].filter(Boolean).join(" · ")}
                             </Text>
                           </View>
                           <View style={{ alignItems: "center", gap: 4 }}>
                             <View style={{ backgroundColor: t.primary, width: 40, height: 40, borderRadius: 11, justifyContent: "center", alignItems: "center" }}>
-                              <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 13 }}>{c.tono || "C"}</Text>
+                              <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 13 }}>{c.tono || "—"}</Text>
                             </View>
                             <Text style={{ color: t.textSub, fontSize: 9, fontWeight: "700" }}>TONO</Text>
                           </View>
@@ -4849,6 +4856,38 @@ export default function App() {
                            </View>
                          );
                        })}
+                      {(() => {
+                        const cancionesSinTono = repertorio.filter(c => {
+                          const textoBusqueda = busquedaRepertorio.trim().toLowerCase();
+                          const coincideTexto = !textoBusqueda || String(c.titulo || "").toLowerCase().includes(textoBusqueda) || String(c.artista || "").toLowerCase().includes(textoBusqueda);
+                          const tipo = String(c.tipoSet || c.tipo_set || "").toLowerCase();
+                          const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
+                          return !normalizarTonalidad(c.tono) && coincideTexto && coincideTipo;
+                        });
+                        if (!cancionesSinTono.length) return null;
+                        const abierta = !!busquedaRepertorio.trim() || !!notasRepertorioAbiertas.Otras;
+                        return <View style={{ marginBottom: 8 }}>
+                          <TouchableOpacity onPress={() => setNotasRepertorioAbiertas(actual => ({ ...actual, Otras: !actual.Otras }))} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 12, borderRadius: 9, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border }}>
+                            <Text style={{ color: t.textMain, fontWeight: "bold", fontSize: 13 }}>Otras ({cancionesSinTono.length})</Text>
+                            <Text style={{ color: t.primary, fontWeight: "bold" }}>{abierta ? "▲" : "▼"}</Text>
+                          </TouchableOpacity>
+                          {abierta && <View style={{ marginTop: 7 }}>
+                            {cancionesSinTono.map(c => <TouchableOpacity key={c.id} style={[styles.repertorioItemRowPro, { borderBottomColor: t.border, backgroundColor: t.bg, borderRadius: 12, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: t.border }]} onPress={() => { setSemitonos(0); setModoNashville(false); setSeccionCancionActiva(0); setCancionSeleccionadaDetalle(c); }}>
+                              <View style={{ flex: 1, paddingVertical: 6, paddingRight: 10 }}>
+                                <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "bold", marginBottom: 4 }}>{c.titulo}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 12 }}>{c.artista || "Sin artista"}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>{[c.bpm ? `${c.bpm} BPM` : "Sin BPM", `Compás ${c.compas || "Sin definir"}`, (c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : null].filter(Boolean).join(" · ")}</Text>
+                              </View>
+                              <View style={{ alignItems: "center", gap: 4 }}>
+                                <View style={{ backgroundColor: t.bg, width: 40, height: 40, borderRadius: 11, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: t.border }}>
+                                  <Text style={{ color: t.textSub, fontWeight: "bold", fontSize: 13 }}>—</Text>
+                                </View>
+                                <Text style={{ color: t.textSub, fontSize: 9, fontWeight: "700" }}>SIN TONO</Text>
+                              </View>
+                            </TouchableOpacity>)}
+                          </View>}
+                        </View>;
+                      })()}
                       </>}
                     </View>
                     </>

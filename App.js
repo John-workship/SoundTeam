@@ -280,6 +280,7 @@ export default function App() {
     : "letras";
   const esModoProyeccion = !!idProyeccionURL;
   const [datosProyeccion, setDatosProyeccion] = useState(null);
+  const [proyeccionEnPantallaCompleta, setProyeccionEnPantallaCompleta] = useState(false);
   const googleLoginEnCursoRef = useRef(false);
   const { width: anchoVentana } = useWindowDimensions();
   const esEscritorio = anchoVentana >= 1024;
@@ -1382,6 +1383,29 @@ export default function App() {
       event: "actualizacion",
       payload: estadoActual.payload
     });
+  };
+
+  useEffect(() => {
+    if (!esModoProyeccion || Platform.OS !== "web" || typeof document === "undefined") return;
+    const actualizarPantallaCompleta = () => setProyeccionEnPantallaCompleta(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", actualizarPantallaCompleta);
+    actualizarPantallaCompleta();
+    return () => document.removeEventListener("fullscreenchange", actualizarPantallaCompleta);
+  }, [esModoProyeccion]);
+
+  const activarPantallaCompletaProyeccion = async () => {
+    if (typeof document === "undefined") return;
+    const elemento = document.documentElement;
+    const solicitarPantallaCompleta = elemento.requestFullscreen || elemento.webkitRequestFullscreen;
+    if (!solicitarPantallaCompleta) {
+      window.alert("Este navegador no permite activar pantalla completa desde SoundTeam. Usa la opción de pantalla completa del navegador.");
+      return;
+    }
+    try {
+      await solicitarPantallaCompleta.call(elemento);
+    } catch (_) {
+      window.alert("No se pudo activar la pantalla completa. Pulsa el botón desde esta ventana o usa la opción de pantalla completa del navegador.");
+    }
   };
 
   useEffect(() => {
@@ -2545,7 +2569,7 @@ export default function App() {
   };
 
   const abrirVentanaEnPantalla = (url, nombre, indicePantalla) => {
-    const ventana = window.open(url, nombre, "popup=yes,width=1280,height=800");
+    const ventana = window.open(url, nombre, "popup=yes,width=1280,height=800,toolbar=no,menubar=no,location=no,status=no,scrollbars=no,resizable=yes");
     if (!ventana) return null;
     const pantalla = pantallasSalidaRef.current[indicePantalla];
     if (pantalla) {
@@ -2603,7 +2627,7 @@ export default function App() {
         publicarEstadoProyeccion(canal);
         setMensajeProyeccion(
           ventana
-            ? "Proyección conectada. Puedes mover esa ventana a la pantalla externa."
+            ? "Proyección conectada. Mueve la ventana a la pantalla externa y pulsa «Entrar a pantalla completa» dentro de ella."
             : "Sesión creada. Si el navegador bloqueó la ventana, copia el enlace para abrirlo en la pantalla externa."
         );
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -2914,7 +2938,19 @@ export default function App() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg }]}>
+    <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg, ...(esModoProyeccion ? { position: "relative" } : {}) }]}>
+      {esModoProyeccion && !proyeccionEnPantallaCompleta && (
+        <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 9999, alignItems: "center", paddingTop: 18 }}>
+          <TouchableOpacity
+            onPress={activarPantallaCompletaProyeccion}
+            accessibilityRole="button"
+            accessibilityLabel="Entrar a pantalla completa"
+            style={{ backgroundColor: "rgba(15, 23, 42, 0.92)", borderColor: "rgba(148, 163, 184, 0.55)", borderWidth: 1, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 11 }}
+          >
+            <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", letterSpacing: 0.4 }}>⛶  Entrar a pantalla completa</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       {esModoProyeccion ? (
         datosProyeccion?.modoPresentacion === "diapositivas" ? (
           <View style={{ flex: 1, width: "100%", minHeight: "100vh", backgroundColor: modoPantallaProyeccion === "letras" ? estiloFondoRecibido.backgroundColor : "#000000", ...(modoPantallaProyeccion === "letras" ? { backgroundImage: estiloFondoRecibido.backgroundImage } : {}), justifyContent: "center", alignItems: "center", paddingHorizontal: Math.max(24, anchoVentana * 0.06), paddingVertical: 24, overflow: "hidden" }}>

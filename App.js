@@ -3284,7 +3284,7 @@ export default function App() {
                         { value: "redonda", symbol: "𝅝", label: "Redonda", detail: "4 pulsos" },
                         { value: "blanca", symbol: "𝅗𝅥", label: "Blanca", detail: "2 pulsos" },
                         { value: "negra", symbol: "♩", label: "Negra", detail: "1 pulso" },
-                        { value: "negraPuntillo", symbol: "♩.", label: "Negra con puntillo", detail: "1½ pulsos" },
+                        { value: "negraPuntillo", symbol: "♩.", label: "Negra con puntillo", detail: "1½ pulsos · 3 en 6/8" },
                         { value: "corchea", symbol: "♪", label: "Corchea", detail: "½ pulso" },
                         { value: "semicorchea", symbol: "𝅘𝅥𝅯", label: "Semicorchea", detail: "¼ pulso" }
                       ].map(figura => (

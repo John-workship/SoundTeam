@@ -4841,7 +4841,7 @@ export default function App() {
                             <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "bold", marginBottom: 4 }}>{c.titulo}</Text>
                             <Text style={{ color: t.textSub, fontSize: 12 }}>{c.artista || "Sin artista"}</Text>
                             <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>
-                              {c.bpm ? `${c.bpm} BPM` : "Sin BPM"} · Compás {c.compas || "Sin definir"} · {(c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : ""}
+                              {[c.bpm ? `${c.bpm} BPM` : "Sin BPM", `Compás ${c.compas || "Sin definir"}`, (c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : null].filter(Boolean).join(" · ")}
                             </Text>
                           </View>
                           <View style={{ alignItems: "center", gap: 4 }}>
@@ -4877,7 +4877,7 @@ export default function App() {
                               <View style={{ flex: 1, paddingVertical: 6, paddingRight: 10 }}>
                                 <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "bold", marginBottom: 4 }}>{c.titulo}</Text>
                                 <Text style={{ color: t.textSub, fontSize: 12 }}>{c.artista || "Sin artista"}</Text>
-                                <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>{c.bpm ? `${c.bpm} BPM` : "Sin BPM"} · Compás {c.compas || "Sin definir"} · {(c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : ""}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>{[c.bpm ? `${c.bpm} BPM` : "Sin BPM", `Compás ${c.compas || "Sin definir"}`, (c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : null].filter(Boolean).join(" · ")}</Text>
                               </View>
                               <View style={{ alignItems: "center", gap: 4 }}>
                                 <View style={{ backgroundColor: t.bg, width: 40, height: 40, borderRadius: 11, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: t.border }}>

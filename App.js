@@ -2613,10 +2613,10 @@ export default function App() {
     return String(texto || "").split("\n").map((linea, indiceLinea, lineas) => {
       const seccion = linea.trim().match(patronSeccion);
       if (seccion) {
-        return <Text key={\`sec-\${indiceLinea}\`} style={{ color: "#FBBF24", fontWeight: "900" }}>{seccion[1].toUpperCase()}{indiceLinea < lineas.length - 1 ? "\n" : ""}</Text>;
+        return <Text key={"sec-" + indiceLinea} style={{ color: "#FBBF24", fontWeight: "900" }}>{seccion[1].toUpperCase()}{indiceLinea < lineas.length - 1 ? "\n" : ""}</Text>;
       }
       const partes = linea.split(/(\[[^\]]*\])/g);
-      return <Text key={\`linea-\${indiceLinea}\`} style={{ color: "#FFFFFF" }}>{partes.map((parte, indiceParte) => {
+      return <Text key={"linea-" + indiceLinea} style={{ color: "#FFFFFF" }}>{partes.map((parte, indiceParte) => {
         const contenidoCorchetes = parte.match(/^\[([^\]]*)\]$/);
         if (contenidoCorchetes) {
           return <Text key={indiceParte} style={{ color: "#FF5B5B", fontWeight: "900" }}>{contenidoCorchetes[1]}</Text>;

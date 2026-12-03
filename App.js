@@ -3623,12 +3623,12 @@ export default function App() {
                       onResponderMove={e => setVolumenGuiaVocal(Math.round(Math.max(0, Math.min(100, e.nativeEvent.locationX / anchoBarraVolumenGuiaRef.current * 100))))}
                       style={{ flex: 1, height: 30, justifyContent: "center", paddingHorizontal: 2, touchAction: "none" }}
                     >
-                      <View style={{ height: 8, borderRadius: 8, backgroundColor: "#26364F", overflow: "visible" }}><View style={{ width: volumenGuiaVocal + "%", height: "100%", backgroundColor: "#38BDF8", borderRadius: 8, position: "relative" }}><View style={{ position: "absolute", right: -8, top: -5, width: 18, height: 18, borderRadius: 9, backgroundColor: "#E0F2FE", borderWidth: 2, borderColor: "#38BDF8" }} /></View></View>
+                      <View style={{ height: 8, borderRadius: 8, backgroundColor: "#26364F", overflow: "hidden" }}><View style={{ width: volumenGuiaVocal + "%", height: "100%", backgroundColor: "#38BDF8", borderRadius: 8 }} /></View>
                     </View>
                     <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.min(100, v + 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>+</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => setVolumenGuiaVocal(70)} style={{ backgroundColor: "#334155", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>70%</Text></TouchableOpacity>
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
                     <TouchableOpacity onPress={() => setPaneoGuiaVocal(v => Math.max(-100, v - 10))} style={{ flex: 1, alignItems: "center", backgroundColor: "#26364F", borderRadius: 9, paddingVertical: 10 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>L −</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => setPaneoGuiaVocal(0)} style={{ flex: 1, alignItems: "center", backgroundColor: paneoGuiaVocal === 0 ? "#075985" : "#334155", borderWidth: 1, borderColor: paneoGuiaVocal === 0 ? "#38BDF8" : "#475569", borderRadius: 9, paddingVertical: 10 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>C · Centro</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => setPaneoGuiaVocal(v => Math.min(100, v + 10))} style={{ flex: 1, alignItems: "center", backgroundColor: "#26364F", borderRadius: 9, paddingVertical: 10 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>R +</Text></TouchableOpacity>
@@ -3651,7 +3651,44 @@ export default function App() {
                 </View>}
                 </>}
                 {mostrarSeccionesProyeccion && <>
-
+                {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
+                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => seleccionarSeccionConEntrada(index, seccion)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
+                    <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>
+                  </TouchableOpacity>)}
+                </ScrollView>}
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 8 }}>
+                  <TouchableOpacity onPress={() => setModoPresentacionProyeccion("diapositivas")} style={{ flex: 1, padding: 10, borderRadius: 9, backgroundColor: modoPresentacionProyeccion === "diapositivas" ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: modoPresentacionProyeccion === "diapositivas" ? "#A99BFF" : "#334155" }}>
+                    <Text style={{ color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 11 }}>▣ Diapositivas</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setModoPresentacionProyeccion("desplazamiento")} style={{ flex: 1, padding: 10, borderRadius: 9, backgroundColor: modoPresentacionProyeccion === "desplazamiento" ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: modoPresentacionProyeccion === "desplazamiento" ? "#A99BFF" : "#334155" }}>
+                    <Text style={{ color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 11 }}>↕ Desplazamiento</Text>
+                  </TouchableOpacity>
+                </View>
+                {modoPresentacionProyeccion === "diapositivas" ? (() => {
+                  return <View style={[styles.teleprompterLyricsBox, { minHeight: 180, justifyContent: "center", padding: 18 }]}>
+                    {seccionActual?.titulo && <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual.titulo}</Text>}
+                    <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "800", marginBottom: 10, textAlign: "center" }}>DIAPOSITIVA {indiceDiapositivaGlobal + 1} DE {diapositivas.length} · CANCIÓN COMPLETA</Text>
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 2, marginBottom: 16 }}>
+                      <TouchableOpacity disabled={indiceDiapositivaGlobal === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaGlobal === 0 ? 0.35 : 1 }}>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Diapositiva anterior</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity disabled={indiceDiapositivaGlobal >= diapositivas.length - 1} onPress={() => navegarDiapositivaEnVivo(1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#4F46E5", opacity: indiceDiapositivaGlobal >= diapositivas.length - 1 ? 0.35 : 1 }}>
+                        <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Diapositiva siguiente →</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingTop: 12 }}>
+                      {diapositivas.map((diapositiva, index) => <TouchableOpacity key={index} onPress={() => navegarDiapositivaEnVivo(0, index)} style={{ minWidth: 74, maxWidth: 150, padding: 9, borderRadius: 8, backgroundColor: index === indiceDiapositivaGlobal ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: index === indiceDiapositivaGlobal ? "#A99BFF" : "#334155" }}>
+                        <Text numberOfLines={2} style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{index + 1}. {diapositiva.tituloSeccion ? diapositiva.tituloSeccion + " · " : ""}{diapositiva.contenido}</Text>
+                      </TouchableOpacity>)}
+                    </ScrollView>
+                  </View>;
+                })() : (
+                  <View style={styles.teleprompterLyricsBox}>
+                    {secciones.length > 1 && <Text style={{ color: "#8B78FF", fontSize: 13, fontWeight: "900", marginBottom: 10 }}>{seccionActual?.titulo}</Text>}
+                    <Text style={styles.teleprompterLyricsText}>{secciones.length > 1 ? (seccionActual?.letra || "") : letraVista}</Text>
+                  </View>
+                )}
                 </>}
               </>;
             })()}

@@ -3275,7 +3275,7 @@ export default function App() {
                 </TouchableOpacity>
                 <View style={{ backgroundColor: "#0E7490", borderWidth: 1, borderColor: "#67E8F9", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, margin: 3, minWidth: 112, alignItems: "center", justifyContent: "center" }}>
                   <Text style={{ color: "#CFFAFE", fontSize: 9, fontWeight: "900", letterSpacing: 0.6 }}>TONO ACTUAL</Text>
-                  <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "900", marginTop: 1 }}>{(() => { const actual = setlistEnVivoActual[indiceCancionEnVivo] || {}; const base = actual.tono || (repertorio.find(r => r.titulo && actual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(actual.titulo)) || {}).tono; return base ? transponerTono(base, semitonosEnVivo) : "—"; })()}</Text>
+                  <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "900", marginTop: 1 }}>{(() => { const actual = setlistEnVivoActual[indiceCancionEnVivo] || {}; const base = actual.tono || (repertorio.find(r => r.titulo && actual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(actual.titulo)) || {}).tono; return base ? transponerTono(base, semitonosServicioEnVivo + semitonosEnVivo) : "—"; })()}</Text>
                 </View>
                 <TouchableOpacity onPress={() => setModoNashvilleEnVivo(v => !v)} style={{ backgroundColor: "#1D4ED8", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>{modoNashvilleEnVivo ? "Ver acordes" : "Nashville"}</Text>

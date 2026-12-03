@@ -538,6 +538,7 @@ export default function App() {
 
   const [mesSeleccionadoObj, setMesSeleccionadoObj] = useState(listaMesesDinamicos[0]);
   const [diaSeleccionado, setDiaSeleccionado] = useState(fechaActualObj.getDate());
+  const [mostrarCalendarioEventos, setMostrarCalendarioEventos] = useState(false);
   const esDomingoSeleccionado = new Date(mesSeleccionadoObj.year, mesSeleccionadoObj.mesIndex, diaSeleccionado).getDay() === 0;
 
   const [servicios, setServicios] = useState([]);
@@ -3949,10 +3950,18 @@ export default function App() {
                     </View>
                   </View>
                   <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10, gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: t.textMain, fontSize: 17, fontWeight: "900" }}>Calendario de actividades</Text>
-                      <Text style={{ color: t.textSub, fontSize: 11, marginTop: 3 }}>Selecciona una fecha para consultar sus servicios.</Text>
-                    </View>
+                    <TouchableOpacity
+                      onPress={() => setMostrarCalendarioEventos(v => !v)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: mostrarCalendarioEventos }}
+                      style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 5, paddingRight: 10 }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: t.textMain, fontSize: 17, fontWeight: "900" }}>Calendario de actividades</Text>
+                        <Text style={{ color: t.textSub, fontSize: 11, marginTop: 3 }}>{diaSeleccionado} de {mesSeleccionadoObj.nombre} · Toca para {mostrarCalendarioEventos ? "ocultar" : "seleccionar fecha"}</Text>
+                      </View>
+                      <Text style={{ color: "#7DD3FC", fontSize: 21, fontWeight: "900", paddingHorizontal: 5 }}>{mostrarCalendarioEventos ? "−" : "+"}</Text>
+                    </TouchableOpacity>
                     {esAdminOLider && (
                       <TouchableOpacity
                         style={{ backgroundColor: t.primary, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 5 }}
@@ -3971,6 +3980,7 @@ export default function App() {
                       </TouchableOpacity>
                     )}
                   </View>
+                  {mostrarCalendarioEventos && <>
                   <View style={styles.monthsRow}>
                     {listaMesesDinamicos.map((itemMes) => {
                       const esSeleccionado = mesSeleccionadoObj.key === itemMes.key;
@@ -4015,7 +4025,7 @@ export default function App() {
                           <TouchableOpacity
                             key={index}
                             style={[styles.dayCell, { backgroundColor: t.bg, borderColor: t.border }, esSeleccionado && { backgroundColor: t.selectedDay, borderColor: t.selectedDay }]}
-                            onPress={() => setDiaSeleccionado(item.diaNum)}
+                            onPress={() => { setDiaSeleccionado(item.diaNum); setMostrarCalendarioEventos(false); }}
                           >
                             <Text style={[styles.dayText, { color: t.textMain }, esSeleccionado && styles.dayTextSelected]}>
                               {item.diaNum}
@@ -4026,6 +4036,7 @@ export default function App() {
                       })}
                     </View>
                   </View>
+                  </>}
 
                   <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 22, marginBottom: 12, gap: 8 }}>
                     <View style={{ flex: 1 }}>

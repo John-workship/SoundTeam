@@ -4025,7 +4025,7 @@ export default function App() {
                           <TouchableOpacity
                             key={index}
                             style={[styles.dayCell, { backgroundColor: t.bg, borderColor: t.border }, esSeleccionado && { backgroundColor: t.selectedDay, borderColor: t.selectedDay }]}
-                            onPress={() => { setDiaSeleccionado(item.diaNum); setMostrarCalendarioEventos(false); }}
+                            onPress={() => { setDiaSeleccionado(item.diaNum); }}
                           >
                             <Text style={[styles.dayText, { color: t.textMain }, esSeleccionado && styles.dayTextSelected]}>
                               {item.diaNum}

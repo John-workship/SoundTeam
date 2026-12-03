@@ -3558,22 +3558,17 @@ export default function App() {
                       </View>
                     </View>
 
-                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold", marginRight: 4 }}>PANEО</Text>
-                      {[
-                        { label: "Izquierda", value: -1 },
-                        { label: "Centro", value: 0 },
-                        { label: "Derecha", value: 1 }
-                      ].map(opcion => (
-                        <TouchableOpacity
-                          key={opcion.label}
-                          onPress={() => setPaneoClick(opcion.value)}
-                          style={{ paddingVertical: 6, paddingHorizontal: 9, borderRadius: 6, backgroundColor: paneoClick === opcion.value ? "#0284C7" : "#334155" }}
-                        >
-                          <Text style={{ color: "#FFF", fontSize: 10 }}>{opcion.label}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
+                    <TouchableOpacity
+                      onPress={() => setPaneoClick(v => v === -1 ? 0 : -1)}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: paneoClick === -1 }}
+                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "#334155", marginTop: 3, marginBottom: 5 }}
+                    >
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>PAN</Text>
+                      <View style={{ width: 58, height: 30, borderRadius: 16, padding: 2, justifyContent: "center", backgroundColor: paneoClick === -1 ? "#0EA5E9" : "#303640", borderWidth: 1, borderColor: paneoClick === -1 ? "#38BDF8" : "#4B5563" }}>
+                        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "#D1D5DB", alignSelf: paneoClick === -1 ? "flex-end" : "flex-start" }} />
+                      </View>
+                    </TouchableOpacity>
 
                     <Text style={{ color: "#64748B", fontSize: 10 }}>
                       La figura cambia la frecuencia del click sin modificar el BPM. En 6/8 se conserva la agrupación 3+3; la negra con puntillo marca cada grupo.
@@ -3604,10 +3599,17 @@ export default function App() {
                 <TouchableOpacity onPress={() => setMostrarGuiaVocal(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: mostrarGuiaVocal }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#111C33", borderRadius: 9, borderWidth: 1, borderColor: "#33466D", paddingHorizontal: 12, paddingVertical: 11, marginTop: 8, marginBottom: 5 }}><Text style={{ color: "#C4B5FD", fontSize: 11, fontWeight: "900" }}>06 · GUÍA VOCAL Y CONTEO DE ENTRADA · EXPERIMENTAL</Text><Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{mostrarGuiaVocal ? "−" : "+"}</Text></TouchableOpacity>
                 {mostrarGuiaVocal && <View style={{ backgroundColor: "#111C33", borderRadius: 10, borderWidth: 1, borderColor: "#3B4B72", padding: 11, marginTop: 4 }}>
                   <Text style={{ color: "#CBD5E1", fontSize: 10, marginBottom: 8 }}>Al elegir una sección, espera cuatro pulsos al BPM actual. Si hay una guía MP3/WAV, se reproduce durante el conteo; si no, el conteo es silencioso.</Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 7 }}>
-                    <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>Paneo de guía vocal</Text>
-                    <Text style={{ color: "#7DD3FC", fontSize: 10, fontWeight: "900" }}>{paneoGuiaVocal < 0 ? `L ${Math.abs(paneoGuiaVocal)}%` : paneoGuiaVocal > 0 ? `R ${paneoGuiaVocal}%` : "Centro"}</Text>
-                  </View>
+                  <TouchableOpacity
+                    onPress={() => setPaneoGuiaVocal(v => v === -100 ? 0 : -100)}
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: paneoGuiaVocal === -100 }}
+                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: "#334155", marginBottom: 8 }}
+                  >
+                    <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>PAN</Text>
+                    <View style={{ width: 58, height: 30, borderRadius: 16, padding: 2, justifyContent: "center", backgroundColor: paneoGuiaVocal === -100 ? "#0EA5E9" : "#303640", borderWidth: 1, borderColor: paneoGuiaVocal === -100 ? "#38BDF8" : "#4B5563" }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "#D1D5DB", alignSelf: paneoGuiaVocal === -100 ? "flex-end" : "flex-start" }} />
+                    </View>
+                  </TouchableOpacity>
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 9, marginBottom: 6 }}>
                     <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>Volumen de guía vocal</Text>
                     <Text style={{ color: "#7DD3FC", fontSize: 10, fontWeight: "900" }}>{volumenGuiaVocal}%</Text>
@@ -3627,12 +3629,7 @@ export default function App() {
                     <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.min(100, v + 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>+</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => setVolumenGuiaVocal(70)} style={{ backgroundColor: "#334155", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>70%</Text></TouchableOpacity>
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                    <TouchableOpacity onPress={() => setPaneoGuiaVocal(v => Math.max(-100, v - 10))} style={{ flex: 1, alignItems: "center", backgroundColor: "#26364F", borderRadius: 9, paddingVertical: 10 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>L −</Text></TouchableOpacity>
-                    <TouchableOpacity onPress={() => setPaneoGuiaVocal(0)} style={{ flex: 1, alignItems: "center", backgroundColor: paneoGuiaVocal === 0 ? "#075985" : "#334155", borderWidth: 1, borderColor: paneoGuiaVocal === 0 ? "#38BDF8" : "#475569", borderRadius: 9, paddingVertical: 10 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>C · Centro</Text></TouchableOpacity>
-                    <TouchableOpacity onPress={() => setPaneoGuiaVocal(v => Math.min(100, v + 10))} style={{ flex: 1, alignItems: "center", backgroundColor: "#26364F", borderRadius: 9, paddingVertical: 10 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>R +</Text></TouchableOpacity>
-                  </View>
-                  <Text style={{ color: "#94A3B8", fontSize: 9, textAlign: "center", marginBottom: 8 }}>Paneo independiente del metrónomo</Text>
+                  <Text style={{ color: "#94A3B8", fontSize: 9, textAlign: "center", marginBottom: 8 }}>Activado: izquierda · Desactivado: centro. Independiente del metrónomo.</Text>
                   {secciones.map((seccion, index) => {
                     const cancionGuia = setlistEnVivoActual[indiceCancionEnVivo] || {};
                     const claveGuia = obtenerClaveGuiaVocal(cancionGuia, seccion);

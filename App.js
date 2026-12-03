@@ -193,10 +193,13 @@ const transponerAcorde = (acorde, semitonos) => {
   }).join("/");
 };
 
+const esEtiquetaSeccionLetra = (texto) =>
+  /^(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ECO|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)$/i.test(String(texto || "").trim());
+
 const transponerLetra = (letra, semitonos) => {
   if (!letra || semitonos === 0) return letra || "";
   return letra.replace(/\[([^\]]+)\]/g, (completo, acorde) =>
-    `[${transponerAcorde(acorde, semitonos)}]`
+    esEtiquetaSeccionLetra(acorde) ? completo : `[${transponerAcorde(acorde, semitonos)}]`
   );
 };
 
@@ -230,7 +233,7 @@ const convertirANashville = (letra, tono) => {
   }).join("/");
 
   return letra.replace(/\[([^\]]+)\]/g, (completo, acorde) =>
-    `[${convertirAcorde(acorde)}]`
+    esEtiquetaSeccionLetra(acorde) ? completo : `[${convertirAcorde(acorde)}]`
   );
 };
 
@@ -1088,7 +1091,7 @@ export default function App() {
   const [filtroTipoRepertorio, setFiltroTipoRepertorio] = useState("todos");
 
   const obtenerSeccionesEnVivo = (letra) => {
-    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
+    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ECO|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
     const lineas = String(letra || "").replace(/\r/g, "").split("\n");
     const secciones = [];
     let actual = { titulo: "", lineas: [] };
@@ -3192,8 +3195,7 @@ export default function App() {
                   return <View style={[styles.teleprompterLyricsBox, { minHeight: 180, justifyContent: "center", padding: 18 }]}>
                     {seccionActual?.titulo && seccionActual.titulo.toUpperCase() !== "CANCIÓN COMPLETA" && <Text style={{ color: "#8B78FF", fontSize: 12, fontWeight: "900", marginBottom: 12, textAlign: "center" }}>{seccionActual.titulo}</Text>}
                     <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "800", marginBottom: 10, textAlign: "center" }}>DIAPOSITIVA {indiceDiapositivaEnVivo + 1} DE {diapositivas.length}</Text>
-                    <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
-                    <View style={{ flexDirection: "row", gap: 8, marginTop: 18 }}>
+                    <View style={{ flexDirection: "row", gap: 8, marginTop: 2, marginBottom: 16 }}>
                       <TouchableOpacity disabled={indiceDiapositivaEnVivo === 0} onPress={() => navegarDiapositivaEnVivo(-1)} style={{ flex: 1, padding: 12, borderRadius: 9, alignItems: "center", backgroundColor: "#334155", opacity: indiceDiapositivaEnVivo === 0 ? 0.35 : 1 }}>
                         <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>← Diapositiva anterior</Text>
                       </TouchableOpacity>
@@ -3201,6 +3203,7 @@ export default function App() {
                         <Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Diapositiva siguiente →</Text>
                       </TouchableOpacity>
                     </View>
+                    <Text style={[styles.teleprompterLyricsText, { fontSize: 21, lineHeight: 32, textAlign: "center" }]}>{slideActual}</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingTop: 12 }}>
                       {diapositivas.map((diapositiva, index) => <TouchableOpacity key={index} onPress={() => navegarDiapositivaEnVivo(0, index)} style={{ minWidth: 74, maxWidth: 150, padding: 9, borderRadius: 8, backgroundColor: index === indiceDiapositivaEnVivo ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: index === indiceDiapositivaEnVivo ? "#A99BFF" : "#334155" }}>
                         <Text numberOfLines={2} style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>{index + 1}. {diapositiva}</Text>

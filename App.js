@@ -681,9 +681,13 @@ export default function App() {
     catch (_) { return {}; }
   });
   const [paneoGuiaVocal, setPaneoGuiaVocal] = useState(0);
+  const [volumenGuiaVocal, setVolumenGuiaVocal] = useState(70);
   const [cuentaEntradaSeccion, setCuentaEntradaSeccion] = useState(null);
   const intervaloEntradaSeccionRef = useRef(null);
   const audioGuiaVocalRef = useRef(null);
+  useEffect(() => {
+    if (audioGuiaVocalRef.current) audioGuiaVocalRef.current.volume = Math.max(0, Math.min(1, volumenGuiaVocal / 100));
+  }, [volumenGuiaVocal]);
   const schedulerClickRef = useRef(null);
   const siguientePulsoRef = useRef(0);
   const numeroPulsoRef = useRef(0);
@@ -861,6 +865,7 @@ export default function App() {
           audioGuiaVocalRef.current = null;
         }
         const audio = new Audio(guia.dataUrl);
+        audio.volume = Math.max(0, Math.min(1, volumenGuiaVocal / 100));
         audioGuiaVocalRef.current = audio;
         const AudioContextWeb = window.AudioContext || window.webkitAudioContext;
         if (AudioContextWeb && audio.canPlayType) {
@@ -3588,6 +3593,16 @@ export default function App() {
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 7 }}>
                     <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>Paneo de guía vocal</Text>
                     <Text style={{ color: "#7DD3FC", fontSize: 10, fontWeight: "900" }}>{paneoGuiaVocal < 0 ? `L ${Math.abs(paneoGuiaVocal)}%` : paneoGuiaVocal > 0 ? `R ${paneoGuiaVocal}%` : "Centro"}</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 9, marginBottom: 6 }}>
+                    <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>Volumen de guía vocal</Text>
+                    <Text style={{ color: "#7DD3FC", fontSize: 10, fontWeight: "900" }}>{volumenGuiaVocal}%</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 }}>
+                    <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.max(0, v - 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>−</Text></TouchableOpacity>
+                    <View style={{ flex: 1, height: 7, borderRadius: 8, backgroundColor: "#26364F", overflow: "hidden" }}><View style={{ width: `${volumenGuiaVocal}%`, height: "100%", backgroundColor: "#38BDF8", borderRadius: 8 }} /></View>
+                    <TouchableOpacity onPress={() => setVolumenGuiaVocal(v => Math.min(100, v + 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>+</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => setVolumenGuiaVocal(70)} style={{ backgroundColor: "#334155", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>70%</Text></TouchableOpacity>
                   </View>
                   <View style={{ flexDirection: "row", gap: 7, marginBottom: 8 }}>
                     <TouchableOpacity onPress={() => setPaneoGuiaVocal(v => Math.max(-100, v - 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>L −</Text></TouchableOpacity>

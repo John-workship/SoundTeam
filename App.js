@@ -1298,7 +1298,7 @@ export default function App() {
   const [filtroTipoRepertorio, setFiltroTipoRepertorio] = useState("todos");
 
   const obtenerSeccionesEnVivo = (letra) => {
-    const encabezado = /^\s*\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ECO|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
+    const encabezado = /^\s*\[?(INTRO(?:DUCCI[ÓO]N)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ECO|ESTRIBILLO|PRE[\s-]?CORO|POST[\s-]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]?\s*:?\s*$/i;
     const lineas = String(letra || "").replace(/\r/g, "").split("\n");
     const secciones = [];
     let actual = { titulo: "", lineas: [] };
@@ -3647,13 +3647,17 @@ export default function App() {
                   <Text style={{ color: "#64748B", fontSize: 9, marginTop: 5 }}>Audios guardados en este navegador para pruebas de Propietario (máximo 1,5 MB por archivo).</Text>
                 </View>}
                 </>}
+                <View style={{ backgroundColor: "#0D1930", borderRadius: 10, borderWidth: 1, borderColor: "#33466D", padding: 10, marginTop: 14, marginBottom: 8 }}>
+                  <Text style={{ color: "#CBD5E1", fontSize: 10, fontWeight: "900", letterSpacing: 1, marginBottom: 8 }}>SECCIONES DE LA CANCIÓN</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+                    {secciones.map((seccion, index) => <TouchableOpacity key={`seccion-vivo-${index}`} onPress={() => seleccionarSeccionConEntrada(index, seccion)} accessibilityRole="button" accessibilityState={{ selected: index === indiceSeccionEnVivo }} style={{ paddingHorizontal: 13, paddingVertical: 10, borderRadius: 20, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
+                      <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 12 }}>{seccion.titulo || "LETRA COMPLETA"}</Text>
+                    </TouchableOpacity>)}
+                  </ScrollView>
+                </View>
                 <TouchableOpacity onPress={() => setMostrarSeccionesProyeccion(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: mostrarSeccionesProyeccion }} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#111C33", borderRadius: 9, borderWidth: 1, borderColor: "#33466D", paddingHorizontal: 12, paddingVertical: 11, marginTop: 14, marginBottom: 5 }}><Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>07 · SECCIONES Y PROYECCIÓN</Text><Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{mostrarSeccionesProyeccion ? "−" : "+"}</Text></TouchableOpacity>
                 {mostrarSeccionesProyeccion && <>
-                {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
-                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => seleccionarSeccionConEntrada(index, seccion)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
-                    <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>
-                  </TouchableOpacity>)}
-                </ScrollView>}
+                
                 <View style={{ flexDirection: "row", gap: 8, marginTop: 10, marginBottom: 8 }}>
                   <TouchableOpacity onPress={() => setModoPresentacionProyeccion("diapositivas")} style={{ flex: 1, padding: 10, borderRadius: 9, backgroundColor: modoPresentacionProyeccion === "diapositivas" ? "#6D5AE8" : "#1E293B", borderWidth: 1, borderColor: modoPresentacionProyeccion === "diapositivas" ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", textAlign: "center", fontWeight: "900", fontSize: 11 }}>▣ Diapositivas</Text>

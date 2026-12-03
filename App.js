@@ -1436,10 +1436,10 @@ export default function App() {
         id: c.id,
         titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
-        tono: c.tono || "C",
-        bpm: c.bpm || "120",
-        compas: c.compas || "4/4",
-        tipoSet: (c.tipo_set || (parseInt(c.bpm || "120", 10) < 110 ? "lenta" : "rapida")).toLowerCase(),
+        tono: c.tono || "",
+        bpm: c.bpm || "",
+        compas: c.compas || "",
+        tipoSet: (c.tipo_set || "").toLowerCase(),
         letra: c.letra || "",
         sedeId: c.sede_id,
       })));
@@ -1458,10 +1458,10 @@ export default function App() {
   const [idCancionEditando, setIdCancionEditando] = useState(null);
   const [nuevoTituloCancion, setNuevoTituloCancion] = useState("");
   const [nuevoArtistaCancion, setNuevoArtistaCancion] = useState("");
-  const [nuevoTonoCancion, setNuevoTonoCancion] = useState("C");
-  const [nuevoBpmCancion, setNuevoBpmCancion] = useState("120");
-  const [nuevoCompasCancion, setNuevoCompasCancion] = useState("4/4");
-  const [nuevoTipoSetCancion, setNuevoTipoSetCancion] = useState("lenta");
+  const [nuevoTonoCancion, setNuevoTonoCancion] = useState("");
+  const [nuevoBpmCancion, setNuevoBpmCancion] = useState("");
+  const [nuevoCompasCancion, setNuevoCompasCancion] = useState("");
+  const [nuevoTipoSetCancion, setNuevoTipoSetCancion] = useState("");
   const [nuevaLetraCancion, setNuevaLetraCancion] = useState("");
   const [etiquetasActuales, setEtiquetasActuales] = useState([]);
   const [mostrarFormularioCancion, setMostrarFormularioCancion] = useState(false);
@@ -1496,10 +1496,10 @@ export default function App() {
     setMostrarFormularioCancion(false);
     setNuevoTituloCancion("");
     setNuevoArtistaCancion("");
-    setNuevoTonoCancion("C");
-    setNuevoBpmCancion("120");
-    setNuevoCompasCancion("4/4");
-    setNuevoTipoSetCancion("lenta");
+    setNuevoTonoCancion("");
+    setNuevoBpmCancion("");
+    setNuevoCompasCancion("");
+    setNuevoTipoSetCancion("");
     setNuevaLetraCancion("");
     setEtiquetasActuales([]);
     setSeccionesEditorCancion([{ id: siguienteIdSeccion.current++, titulo: "ESTROFA 1", letra: "" }]);
@@ -2153,9 +2153,9 @@ export default function App() {
       const pendientes = CANCIONES_CONGREGACIONALES_INICIALES.map(c => ({
         titulo: normalizarTituloCancion(c.titulo),
         artista: c.artista || "Sin artista",
-        tono: c.tono || "C",
+        tono: c.tono || "",
         bpm: String(c.bpm || "120"),
-        compas: c.compas || "4/4",
+        compas: c.compas || "",
         tipo_set: c.tipo_set || c.tipoSet || "lenta",
         etiquetas: ["Congregacional", "Tono y BPM sugeridos"],
         letra: "",
@@ -2243,10 +2243,10 @@ export default function App() {
     const cancion = {
       titulo: normalizarTituloCancion(nuevoTituloCancion),
       artista: nuevoArtistaCancion.trim() || "Sin artista",
-      tono: nuevoTonoCancion.trim() || "C",
-      bpm: nuevoBpmCancion.trim() || "120",
-      compas: nuevoCompasCancion,
-      tipo_set: nuevoTipoSetCancion,
+      tono: nuevoTonoCancion.trim() || null,
+      bpm: nuevoBpmCancion.trim() || null,
+      compas: nuevoCompasCancion || null,
+      tipo_set: nuevoTipoSetCancion || null,
       etiquetas: etiquetasActuales,
       letra: seccionesEditorCancion.map(s => `[${s.titulo.trim().toUpperCase() || "SECCIÓN"}]\n${s.letra || ""}`).join("\n\n"),
       sede_id: sedeIdSeleccionada,
@@ -2288,10 +2288,10 @@ export default function App() {
     setCancionSeleccionadaDetalle(null);
     setNuevoTituloCancion("");
     setNuevoArtistaCancion("");
-    setNuevoTonoCancion("C");
-    setNuevoBpmCancion("120");
-    setNuevoCompasCancion("4/4");
-    setNuevoTipoSetCancion("lenta");
+    setNuevoTonoCancion("");
+    setNuevoBpmCancion("");
+    setNuevoCompasCancion("");
+    setNuevoTipoSetCancion("");
     setNuevaLetraCancion("");
     setSeccionesEditorCancion([{ id: siguienteIdSeccion.current++, titulo: "ESTROFA 1", letra: "" }]);
     setEtiquetasActuales([]);
@@ -4614,10 +4614,10 @@ export default function App() {
                             const c = cancionSeleccionadaDetalle;
                             setNuevoTituloCancion(c.titulo || "");
                             setNuevoArtistaCancion(c.artista || "");
-                            setNuevoTonoCancion(c.tono || "C");
-                            setNuevoBpmCancion(String(c.bpm || "120"));
-                            setNuevoCompasCancion(c.compas || "4/4");
-                            setNuevoTipoSetCancion(c.tipoSet || c.tipo_set || "lenta");
+                            setNuevoTonoCancion(c.tono || "");
+                            setNuevoBpmCancion(String(c.bpm || ""));
+                            setNuevoCompasCancion(c.compas || "");
+                            setNuevoTipoSetCancion(c.tipoSet || c.tipo_set || "");
                             const partes = [];
                             const patron = /^\[(INTRO(?:DUCCIÓN)?|V\s*\d+|ESTROFA(?:\s*\d+)?|VERSO(?:\s*\d+)?|CORO(?:\s*\d+)?|ESTRIBILLO|PRE[- ]?CORO|POST[- ]?CORO|PUENTE(?:\s*\d+)?|INTERLUDIO|INSTRUMENTAL|FINAL|OUTRO|CODA|VUELTA|VAMP|BREAKDOWN|TAG)\]\s*$/i;
                             const lineasLetra = (c.letra || "").split("\n");
@@ -4811,7 +4811,7 @@ export default function App() {
                          const cancionesNota = repertorio.filter((c) => {
                            const textoBusqueda = busquedaRepertorio.trim().toLowerCase();
                            const coincideTexto = !textoBusqueda || String(c.titulo || "").toLowerCase().includes(textoBusqueda) || String(c.artista || "").toLowerCase().includes(textoBusqueda);
-                           const tipo = String(c.tipoSet || c.tipo_set || "lenta").toLowerCase();
+                           const tipo = String(c.tipoSet || c.tipo_set || "").toLowerCase();
                            const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
                            if (!coincideTexto || !coincideTipo) return false;
                            return normalizarTonalidad(c.tono) === nota;
@@ -4839,7 +4839,7 @@ export default function App() {
                             <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "bold", marginBottom: 4 }}>{c.titulo}</Text>
                             <Text style={{ color: t.textSub, fontSize: 12 }}>{c.artista || "Sin artista"}</Text>
                             <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>
-                              {c.bpm || "120"} BPM · Compás {c.compas || "4/4"} · {(c.tipoSet || c.tipo_set || "lenta").toLowerCase() === "rapida" ? "Rápida" : "Lenta"}
+                              {c.bpm ? `${c.bpm} BPM` : "Sin BPM"} · Compás {c.compas || "Sin definir"} · {(c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : "Sin clasificar"}
                             </Text>
                           </View>
                           <View style={{ alignItems: "center", gap: 4 }}>
@@ -4859,7 +4859,7 @@ export default function App() {
                         const cancionesSinTono = repertorio.filter(c => {
                           const textoBusqueda = busquedaRepertorio.trim().toLowerCase();
                           const coincideTexto = !textoBusqueda || String(c.titulo || "").toLowerCase().includes(textoBusqueda) || String(c.artista || "").toLowerCase().includes(textoBusqueda);
-                          const tipo = String(c.tipoSet || c.tipo_set || "lenta").toLowerCase();
+                          const tipo = String(c.tipoSet || c.tipo_set || "").toLowerCase();
                           const coincideTipo = filtroTipoRepertorio === "todos" || tipo === filtroTipoRepertorio;
                           return !normalizarTonalidad(c.tono) && coincideTexto && coincideTipo;
                         });
@@ -4875,7 +4875,7 @@ export default function App() {
                               <View style={{ flex: 1, paddingVertical: 6, paddingRight: 10 }}>
                                 <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "bold", marginBottom: 4 }}>{c.titulo}</Text>
                                 <Text style={{ color: t.textSub, fontSize: 12 }}>{c.artista || "Sin artista"}</Text>
-                                <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>{c.bpm || "120"} BPM · Compás {c.compas || "4/4"} · {(c.tipoSet || c.tipo_set || "lenta").toLowerCase() === "rapida" ? "Rápida" : "Lenta"}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 10, marginTop: 5 }}>{c.bpm ? `${c.bpm} BPM` : "Sin BPM"} · Compás {c.compas || "Sin definir"} · {(c.tipoSet || c.tipo_set) ? ((c.tipoSet || c.tipo_set).toLowerCase() === "rapida" ? "Rápida" : "Lenta") : "Sin clasificar"}</Text>
                               </View>
                               <View style={{ alignItems: "center", gap: 4 }}>
                                 <View style={{ backgroundColor: t.bg, width: 40, height: 40, borderRadius: 11, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: t.border }}>

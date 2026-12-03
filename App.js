@@ -662,6 +662,7 @@ export default function App() {
   const [pulsoActivo, setPulsoActivo] = useState(false);
   const [bpmClick, setBpmClick] = useState(120);
   const [compasClick, setCompasClick] = useState("4/4");
+  const [figuraClick, setFiguraClick] = useState("negra");
   const [controlesClickAbiertos, setControlesClickAbiertos] = useState(true);
   const [volumenClick, setVolumenClick] = useState(70);
   const [paneoClick, setPaneoClick] = useState(0);
@@ -707,6 +708,7 @@ export default function App() {
     const parametrosClickRef = useRef({
       bpm: 120,
       compas: "4/4",
+      figura: "negra",
       volumen: 70,
       paneo: 0
     });
@@ -715,6 +717,7 @@ export default function App() {
     parametrosClickRef.current = {
       bpm: bpmClick,
       compas: compasClick,
+      figura: figuraClick,
       volumen: volumenClick,
       paneo: paneoClick
     };
@@ -1053,11 +1056,21 @@ export default function App() {
         while (siguientePulsoRef.current < contexto.currentTime + 0.12) {
           const parametros = parametrosClickRef.current;
           const pulsosPorCompas = obtenerPulsosPorCompas(parametros.compas);
+          // La figura determina cuánto avanza cada click respecto al pulso base.
+          // En 6/8, la negra con puntillo cubre los dos grupos de tres corcheas.
+          const pasoFigura = parametros.figura === "redonda" ? 4
+            : parametros.figura === "blanca" ? 2
+              : parametros.figura === "negraPuntillo"
+                ? (parametros.compas === "6/8" ? 3 : 1.5)
+                : parametros.figura === "corchea" ? 0.5
+                  : parametros.figura === "semicorchea" ? 0.25
+                    : 1;
+          const posicionPulso = ((numeroPulsoRef.current % pulsosPorCompas) + pulsosPorCompas) % pulsosPorCompas;
           // En 6/8 se agrupan los seis pulsos en dos tiempos compuestos (3+3).
           // El primer pulso lleva acento fuerte y el cuarto uno secundario.
-          const tipoAcento = numeroPulsoRef.current === 0
+          const tipoAcento = posicionPulso === 0
             ? "fuerte"
-            : parametros.compas === "6/8" && numeroPulsoRef.current === 3
+            : parametros.compas === "6/8" && Math.abs(posicionPulso - 3) < 0.001
               ? "secundario"
               : "normal";
 
@@ -1067,7 +1080,7 @@ export default function App() {
           if (transicion) {
             const numeroCuenta = transicion.total - transicion.restantes + 1;
             setCuentaEntrada({ actual: numeroCuenta, total: transicion.total });
-            transicion.restantes -= 1;
+            transicion.restantes -= Math.max(1, Math.round(pasoFigura));
 
             if (transicion.restantes <= 0) {
               const destinoIndice = transicion.destinoIndice;
@@ -1086,14 +1099,14 @@ export default function App() {
               }, demoraInicio);
             } else {
               numeroPulsoRef.current =
-                (numeroPulsoRef.current + 1) % pulsosPorCompas;
+                (numeroPulsoRef.current + pasoFigura) % pulsosPorCompas;
             }
           } else {
             numeroPulsoRef.current =
-              (numeroPulsoRef.current + 1) % pulsosPorCompas;
+              (numeroPulsoRef.current + pasoFigura) % pulsosPorCompas;
           }
 
-          siguientePulsoRef.current += 60 / parametros.bpm;
+          siguientePulsoRef.current += (60 / parametros.bpm) * pasoFigura;
         }
       };
 
@@ -3260,6 +3273,29 @@ export default function App() {
                       ))}
                     </View>
 
+                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold", marginRight: 4 }}>FIGURA</Text>
+                      {[
+                        { value: "redonda", symbol: "𝅝", label: "Redonda", detail: "4 pulsos" },
+                        { value: "blanca", symbol: "𝅗𝅥", label: "Blanca", detail: "2 pulsos" },
+                        { value: "negra", symbol: "♩", label: "Negra", detail: "1 pulso" },
+                        { value: "negraPuntillo", symbol: "♩.", label: "Negra con puntillo", detail: "1½ pulsos" },
+                        { value: "corchea", symbol: "♪", label: "Corchea", detail: "½ pulso" },
+                        { value: "semicorchea", symbol: "𝅘𝅥𝅯", label: "Semicorchea", detail: "¼ pulso" }
+                      ].map(figura => (
+                        <TouchableOpacity
+                          key={figura.value}
+                          onPress={() => setFiguraClick(figura.value)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${figura.label}, ${figura.detail}`}
+                          style={{ paddingVertical: 7, paddingHorizontal: 9, borderRadius: 7, minWidth: 64, alignItems: "center", backgroundColor: figuraClick === figura.value ? "#0369A1" : "#334155", borderWidth: 1, borderColor: figuraClick === figura.value ? "#38BDF8" : "#475569" }}
+                        >
+                          <Text style={{ color: "#FFF", fontSize: 19, fontWeight: "bold" }}>{figura.symbol}</Text>
+                          <Text style={{ color: "#FFF", fontSize: 9, fontWeight: "700" }}>{figura.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
                     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 7 }}>
                       <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>VOLUMEN</Text>
                       <TouchableOpacity style={styles.teleprompterActionBtn} onPress={() => setVolumenClick(v => Math.max(0, v - 10))}>
@@ -3289,7 +3325,7 @@ export default function App() {
                     </View>
 
                     <Text style={{ color: "#64748B", fontSize: 10 }}>
-                      El primer pulso de cada compás lleva acento. En 6/8 se cuentan seis pulsos por compás.
+                      La figura cambia la frecuencia del click sin modificar el BPM. En 6/8 se conserva la agrupación 3+3; la negra con puntillo marca cada grupo.
                     </Text>
                     {!!errorClick && <Text style={{ color: "#FCA5A5", fontSize: 11 }}>{errorClick}</Text>}
                     </>}

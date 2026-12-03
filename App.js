@@ -4744,7 +4744,6 @@ export default function App() {
                               <Text style={{ color: nuevoTipoSetCancion === op.key ? "#FFF" : t.textMain, textAlign: "center", fontWeight: "bold" }}>{op.label}</Text>
                             </TouchableOpacity>
                           ))}
-                          <TouchableOpacity onPress={() => setNuevoTipoSetCancion("")} style={{ flex: 1, padding: 12, borderRadius: 10, minHeight: 44, borderWidth: 1, borderColor: !nuevoTipoSetCancion ? t.primary : t.border, backgroundColor: !nuevoTipoSetCancion ? t.primary : t.bg }}><Text style={{ color: !nuevoTipoSetCancion ? "#FFF" : t.textMain, textAlign: "center", fontWeight: "bold" }}>Sin clasificar</Text></TouchableOpacity>
                         </View>
                         <View style={{ marginTop: 8, marginBottom: 12 }}>
                           <Text style={[styles.inputLabel, { color: t.textMain, marginBottom: 8 }]}>Estructura de la canción · agrega y ordena sus secciones</Text>

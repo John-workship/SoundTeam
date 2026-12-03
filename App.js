@@ -674,6 +674,15 @@ export default function App() {
   const [cuentaEntrada, setCuentaEntrada] = useState(null);
 
   const audioContextRef = useRef(null);
+  const [guiasVocalesSecciones, setGuiasVocalesSecciones] = useState(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return {};
+    try { return JSON.parse(window.localStorage.getItem("soundteam_guias_vocales_v1") || "{}"); }
+    catch (_) { return {}; }
+  });
+  const [paneoGuiaVocal, setPaneoGuiaVocal] = useState(0);
+  const [cuentaEntradaSeccion, setCuentaEntradaSeccion] = useState(null);
+  const intervaloEntradaSeccionRef = useRef(null);
+  const audioGuiaVocalRef = useRef(null);
   const schedulerClickRef = useRef(null);
   const siguientePulsoRef = useRef(0);
   const numeroPulsoRef = useRef(0);
@@ -840,15 +849,122 @@ export default function App() {
       setIndiceDiapositivaEnVivo(slideDestino.indiceDiapositiva);
     };
 
+    const obtenerClaveGuiaVocal = (cancion, seccion) =>
+      `${normalizarTituloCancion(cancion?.titulo || "cancion").toLowerCase()}::${String(seccion?.abreviatura || seccion?.titulo || "seccion").toLowerCase()}`;
+
+    const reproducirGuiaVocal = async (guia) => {
+      if (!guia?.dataUrl || Platform.OS !== "web" || typeof window === "undefined") return;
+      try {
+        if (audioGuiaVocalRef.current) {
+          audioGuiaVocalRef.current.pause();
+          audioGuiaVocalRef.current = null;
+        }
+        const audio = new Audio(guia.dataUrl);
+        audioGuiaVocalRef.current = audio;
+        const AudioContextWeb = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextWeb && audio.canPlayType) {
+          const contexto = new AudioContextWeb();
+          const fuente = contexto.createMediaElementSource(audio);
+          if (contexto.createStereoPanner) {
+            const paneador = contexto.createStereoPanner();
+            paneador.pan.value = Math.max(-1, Math.min(1, paneoGuiaVocal / 100));
+            fuente.connect(paneador);
+            paneador.connect(contexto.destination);
+          } else {
+            fuente.connect(contexto.destination);
+          }
+          audio.onended = () => { contexto.close().catch(() => {}); };
+          await contexto.resume();
+        }
+        await audio.play();
+      } catch (error) {
+        console.warn("No se pudo reproducir la guía vocal:", error);
+      }
+    };
+
+    const seleccionarSeccionConEntrada = (indice, seccion) => {
+      if (rolUsuario !== "propietario") {
+        setIndiceSeccionEnVivo(indice);
+        setIndiceDiapositivaEnVivo(0);
+        return;
+      }
+      if (intervaloEntradaSeccionRef.current) clearInterval(intervaloEntradaSeccionRef.current);
+      setCuentaEntradaSeccion({ restantes: 4, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const guia = guiasVocalesSecciones[obtenerClaveGuiaVocal(cancion, seccion)];
+      if (guia?.dataUrl) reproducirGuiaVocal(guia);
+      let restantes = 4;
+      const duracionPulso = 60000 / Math.max(30, Number(bpmClick) || 120);
+      intervaloEntradaSeccionRef.current = setInterval(() => {
+        restantes -= 1;
+        if (restantes <= 0) {
+          clearInterval(intervaloEntradaSeccionRef.current);
+          intervaloEntradaSeccionRef.current = null;
+          setIndiceSeccionEnVivo(indice);
+          setIndiceDiapositivaEnVivo(0);
+          setCuentaEntradaSeccion(null);
+        } else {
+          setCuentaEntradaSeccion({ restantes, etiqueta: seccion?.titulo || seccion?.abreviatura || "Sección" });
+        }
+      }, duracionPulso);
+    };
+
+    const guardarGuiaVocalSeccion = (clave, dataUrl, nombre) => {
+      setGuiasVocalesSecciones(actual => {
+        const siguiente = { ...actual, [clave]: { dataUrl, nombre, actualizada: new Date().toISOString() } };
+        try { window.localStorage.setItem("soundteam_guias_vocales_v1", JSON.stringify(siguiente)); }
+        catch (_) { setMensajeProyeccion("No hay espacio local suficiente para guardar este audio. Usa una grabación más corta."); }
+        return siguiente;
+      });
+    };
+
+    const cargarGuiaVocalSeccion = (seccion) => {
+      if (Platform.OS !== "web" || typeof document === "undefined") return;
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const clave = obtenerClaveGuiaVocal(cancion, seccion);
+      const selector = document.createElement("input");
+      selector.type = "file";
+      selector.accept = "audio/mpeg,audio/wav,audio/mp3,.mp3,.wav";
+      selector.onchange = () => {
+        const archivo = selector.files?.[0];
+        if (!archivo) return;
+        if (!/^audio\/(mpeg|wav|x-wav)$/.test(archivo.type) && !/\.(mp3|wav)$/i.test(archivo.name)) {
+          setMensajeProyeccion("Formato no válido. Selecciona un archivo MP3 o WAV.");
+          return;
+        }
+        if (archivo.size > 1500000) {
+          setMensajeProyeccion("La guía vocal debe pesar máximo 1,5 MB. Usa un audio corto y optimizado.");
+          return;
+        }
+        const lector = new FileReader();
+        lector.onload = () => guardarGuiaVocalSeccion(clave, String(lector.result), archivo.name);
+        lector.onerror = () => setMensajeProyeccion("No se pudo leer el archivo de audio.");
+        lector.readAsDataURL(archivo);
+      };
+      selector.click();
+    };
+
+    const eliminarGuiaVocalSeccion = (seccion) => {
+      const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
+      const clave = obtenerClaveGuiaVocal(cancion, seccion);
+      setGuiasVocalesSecciones(actual => {
+        const siguiente = { ...actual };
+        delete siguiente[clave];
+        try { window.localStorage.setItem("soundteam_guias_vocales_v1", JSON.stringify(siguiente)); } catch (_) {}
+        return siguiente;
+      });
+    };
+
     const navegarSeccionEnVivo = (direccion) => {
       const cancion = setlistEnVivoActual[indiceCancionEnVivo] || {};
       const objetoRepo = repertorio.find(r =>
         r.titulo && cancion.titulo && r.titulo.toLowerCase() === cancion.titulo.toLowerCase()
       ) || {};
       const letra = objetoRepo.letra || cancion.letra || "";
-      const total = obtenerSeccionesEnVivo(letra).length;
-      setIndiceSeccionEnVivo(actual => Math.max(0, Math.min(Math.max(0, total - 1), actual + direccion)));
-      setIndiceDiapositivaEnVivo(0);
+      const secciones = obtenerSeccionesEnVivo(letra);
+      const destino = Math.max(0, Math.min(Math.max(0, secciones.length - 1), indiceSeccionEnVivo + direccion));
+      const seccion = secciones[destino];
+      if (seccion) seleccionarSeccionConEntrada(destino, seccion);
     };
 
     const ejecutarAccionControl = (accion) => {
@@ -3448,8 +3564,36 @@ export default function App() {
               const slideActual = diapositivas[indiceDiapositivaGlobal]?.contenido || "";
               return <>
                 <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 14, marginBottom: 5 }}>06 · SECCIONES Y PROYECCIÓN</Text>
+                {rolUsuario === "propietario" && <View style={{ backgroundColor: "#111C33", borderRadius: 10, borderWidth: 1, borderColor: "#3B4B72", padding: 11, marginTop: 8 }}>
+                  <Text style={{ color: "#C4B5FD", fontSize: 11, fontWeight: "900", marginBottom: 5 }}>07 · GUÍA VOCAL Y CONTEO DE ENTRADA · EXPERIMENTAL</Text>
+                  <Text style={{ color: "#CBD5E1", fontSize: 10, marginBottom: 8 }}>Al elegir una sección, espera cuatro pulsos al BPM actual. Si hay una guía MP3/WAV, se reproduce durante el conteo; si no, el conteo es silencioso.</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 7 }}>
+                    <Text style={{ color: "#E2E8F0", fontSize: 10, fontWeight: "800" }}>Paneo de guía vocal</Text>
+                    <Text style={{ color: "#7DD3FC", fontSize: 10, fontWeight: "900" }}>{paneoGuiaVocal < 0 ? `L ${Math.abs(paneoGuiaVocal)}%` : paneoGuiaVocal > 0 ? `R ${paneoGuiaVocal}%` : "Centro"}</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", gap: 7, marginBottom: 8 }}>
+                    <TouchableOpacity onPress={() => setPaneoGuiaVocal(v => Math.max(-100, v - 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>L −</Text></TouchableOpacity>
+                    <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}><Text style={{ color: "#94A3B8", fontSize: 9 }}>Paneo independiente del metrónomo</Text></View>
+                    <TouchableOpacity onPress={() => setPaneoGuiaVocal(v => Math.min(100, v + 10))} style={{ backgroundColor: "#26364F", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>R +</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => setPaneoGuiaVocal(0)} style={{ backgroundColor: "#334155", borderRadius: 7, padding: 8 }}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>C</Text></TouchableOpacity>
+                  </View>
+                  {secciones.map((seccion, index) => {
+                    const cancionGuia = setlistEnVivoActual[indiceCancionEnVivo] || {};
+                    const claveGuia = obtenerClaveGuiaVocal(cancionGuia, seccion);
+                    const guia = guiasVocalesSecciones[claveGuia];
+                    return <View key={`guia-${index}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 5, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: "#26364F" }}>
+                      <Text style={{ color: "#F8FAFC", fontSize: 10, fontWeight: "900", width: 38 }}>{seccion.abreviatura}</Text>
+                      <Text numberOfLines={1} style={{ color: guia ? "#86EFAC" : "#94A3B8", fontSize: 9, flex: 1 }}>{guia?.nombre || "Sin grabación · conteo silencioso"}</Text>
+                      <TouchableOpacity onPress={() => cargarGuiaVocalSeccion(seccion)} style={{ backgroundColor: "#4C1D95", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>{guia ? "Reemplazar" : "＋ Audio"}</Text></TouchableOpacity>
+                      {!!guia && <TouchableOpacity onPress={() => reproducirGuiaVocal(guia)} style={{ backgroundColor: "#0E7490", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>▶</Text></TouchableOpacity>}
+                      {!!guia && <TouchableOpacity onPress={() => eliminarGuiaVocalSeccion(seccion)} style={{ backgroundColor: "#7F1D1D", borderRadius: 6, paddingVertical: 6, paddingHorizontal: 8 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>×</Text></TouchableOpacity>}
+                    </View>;
+                  })}
+                  {!!cuentaEntradaSeccion && <Text style={{ color: "#67E8F9", fontSize: 12, fontWeight: "900", textAlign: "center", marginTop: 7 }}>ENTRADA: {cuentaEntradaSeccion.etiqueta.toUpperCase()} · {cuentaEntradaSeccion.restantes}</Text>}
+                  <Text style={{ color: "#64748B", fontSize: 9, marginTop: 5 }}>Audios guardados en este navegador para pruebas de Propietario (máximo 1,5 MB por archivo).</Text>
+                </View>}
                 {secciones.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8, paddingHorizontal: 2 }}>
-                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => { setIndiceSeccionEnVivo(index); setIndiceDiapositivaEnVivo(0); }} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
+                  {secciones.map((seccion, index) => <TouchableOpacity key={index} onPress={() => seleccionarSeccionConEntrada(index, seccion)} style={{ paddingHorizontal: 15, paddingVertical: 10, borderRadius: 22, backgroundColor: index === indiceSeccionEnVivo ? "#8B78FF" : "#1E293B", borderWidth: 1, borderColor: index === indiceSeccionEnVivo ? "#A99BFF" : "#334155" }}>
                     <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{seccion.abreviatura}</Text>
                   </TouchableOpacity>)}
                 </ScrollView>}

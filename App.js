@@ -3712,7 +3712,8 @@ export default function App() {
                              alert("Esa canción ya está en el setlist.");
                              return;
                            }
-                           const claveTitulo = normalizarTituloCancion(titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();\n                            const existente = repertorio.find(c => c.titulo && normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === claveTitulo);
+                           const claveTitulo = normalizarTituloCancion(titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                            const existente = repertorio.find(c => c.titulo && normalizarTituloCancion(c.titulo).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === claveTitulo);
                            setSetlistActivo(actual => [...actual, {
                              id: existente ? existente.id : undefined,
                              titulo: existente ? existente.titulo : titulo.trim(),

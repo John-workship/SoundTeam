@@ -3280,7 +3280,6 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>Original</Text>
                 </TouchableOpacity>
               </View>
-              </View>
               <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginTop: 12, marginBottom: 7 }}>CLICK Y TEMPO</Text>
               <View style={styles.teleprompterControlsRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -3307,7 +3306,6 @@ export default function App() {
 
                 </View>
               </View>
-            </View>
 
 
                   <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginTop: 10, gap: 10 }}>

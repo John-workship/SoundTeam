@@ -981,16 +981,22 @@ export default function App() {
 
       const contexto = audioContextRef.current;
 
-      const programarSonido = (tiempo, esAcento, parametros) => {
+      const programarSonido = (tiempo, tipoAcento, parametros) => {
         const oscilador = contexto.createOscillator();
         const ganancia = contexto.createGain();
+        const acentoFuerte = tipoAcento === "fuerte";
+        const acentoSecundario = tipoAcento === "secundario";
 
         oscilador.type = "sine";
-        oscilador.frequency.setValueAtTime(esAcento ? 1250 : 850, tiempo);
+        oscilador.frequency.setValueAtTime(
+          acentoFuerte ? 1250 : acentoSecundario ? 1050 : 850,
+          tiempo
+        );
 
         const nivel = Math.max(
           0.0001,
-          (parametros.volumen / 100) * (esAcento ? 0.9 : 0.65)
+          (parametros.volumen / 100) *
+            (acentoFuerte ? 0.9 : acentoSecundario ? 0.78 : 0.55)
         );
         ganancia.gain.setValueAtTime(0.0001, tiempo);
         ganancia.gain.linearRampToValueAtTime(nivel, tiempo + 0.005);
@@ -1047,9 +1053,15 @@ export default function App() {
         while (siguientePulsoRef.current < contexto.currentTime + 0.12) {
           const parametros = parametrosClickRef.current;
           const pulsosPorCompas = obtenerPulsosPorCompas(parametros.compas);
-          const esAcento = numeroPulsoRef.current === 0;
+          // En 6/8 se agrupan los seis pulsos en dos tiempos compuestos (3+3).
+          // El primer pulso lleva acento fuerte y el cuarto uno secundario.
+          const tipoAcento = numeroPulsoRef.current === 0
+            ? "fuerte"
+            : parametros.compas === "6/8" && numeroPulsoRef.current === 3
+              ? "secundario"
+              : "normal";
 
-          programarSonido(siguientePulsoRef.current, esAcento, parametros);
+          programarSonido(siguientePulsoRef.current, tipoAcento, parametros);
 
           const transicion = transicionClickRef.current;
           if (transicion) {

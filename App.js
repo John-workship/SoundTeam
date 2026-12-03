@@ -644,6 +644,7 @@ export default function App() {
   const [pantallasSalida, setPantallasSalida] = useState([]);
   const [salidaCongregacion, setSalidaCongregacion] = useState(0);
   const [salidaMusicos, setSalidaMusicos] = useState(0);
+  const [salidaCongregacionActiva, setSalidaCongregacionActiva] = useState(true);
   const [estadoDeteccionPantallas, setEstadoDeteccionPantallas] = useState("No se han detectado pantallas.");
   const [fondoPresetPublico, setFondoPresetPublico] = useState("negro");
   const [fondoImagenPublico, setFondoImagenPublico] = useState("");
@@ -2611,7 +2612,9 @@ export default function App() {
     idProyeccionRef.current = id;
     setEnlaceProyeccion(url.toString());
 
-    const ventana = abrirVentanaEnPantalla(url.toString(), `soundteam-proyeccion-${id}`, salidaCongregacion);
+    const ventana = salidaCongregacionActiva
+      ? abrirVentanaEnPantalla(url.toString(), `soundteam-proyeccion-${id}`, salidaCongregacion)
+      : null;
     ventanaProyeccionRef.current = ventana || null;
 
     const canal = supabase.channel(`soundteam-proyeccion-${id}`);
@@ -2627,8 +2630,10 @@ export default function App() {
         publicarEstadoProyeccion(canal);
         setMensajeProyeccion(
           ventana
-            ? "Proyección conectada. Mueve la ventana a la pantalla externa y pulsa «Entrar a pantalla completa» dentro de ella."
-            : "Sesión creada. Si el navegador bloqueó la ventana, copia el enlace para abrirlo en la pantalla externa."
+            ? "Sesión conectada. Mueve la ventana de congregación a su pantalla y activa pantalla completa. La pantalla de músicos se abre por separado."
+            : salidaCongregacionActiva
+              ? "Sesión creada, pero el navegador bloqueó la ventana de congregación. Puedes abrirla desde el enlace. La pantalla de músicos está disponible por separado."
+              : "Sesión de proyección iniciada sin enviar contenido al videobeam. Ya puedes abrir únicamente la pantalla de músicos para el ensayo."
         );
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         setProyeccionAbierta(false);
@@ -3059,6 +3064,20 @@ export default function App() {
                 <TouchableOpacity onPress={detectarPantallasSalida} style={{ backgroundColor: "#1D4ED8", paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, alignSelf: "flex-start", marginBottom: 8 }}>
                   <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>↻ Detectar pantallas conectadas</Text>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setSalidaCongregacionActiva(v => !v)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: salidaCongregacionActiva }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: salidaCongregacionActiva ? "#0E7490" : "#475569", backgroundColor: salidaCongregacionActiva ? "rgba(14,116,144,0.16)" : "rgba(51,65,85,0.35)", marginBottom: 9 }}
+                >
+                  <View style={{ width: 19, height: 19, borderRadius: 5, borderWidth: 1.5, borderColor: salidaCongregacionActiva ? "#67E8F9" : "#94A3B8", backgroundColor: salidaCongregacionActiva ? "#0E7490" : "transparent", alignItems: "center", justifyContent: "center" }}>
+                    {salidaCongregacionActiva && <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "900", lineHeight: 16 }}>✓</Text>}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: "#F8FAFC", fontSize: 10, fontWeight: "900" }}>Enviar letras al videobeam / congregación</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 2 }}>{salidaCongregacionActiva ? "Activado · se abrirá la salida de letras." : "Desactivado · podrás proyectar solo la pantalla de músicos."}</Text>
+                  </View>
+                </TouchableOpacity>
                 {[
                   { titulo: "Videobeam / congregación", seleccionado: salidaCongregacion, cambiar: setSalidaCongregacion },
                   { titulo: "Monitor de músicos", seleccionado: salidaMusicos, cambiar: setSalidaMusicos },
@@ -3129,7 +3148,7 @@ export default function App() {
                   style={{ backgroundColor: proyeccionAbierta ? "#166534" : "#0E7490", paddingVertical: 9, paddingHorizontal: 13, borderRadius: 8 }}
                 >
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold", fontSize: 11 }}>
-                    {proyeccionAbierta ? "✓ Proyección activa" : "↗ Abrir pantalla de proyección"}
+                    {proyeccionAbierta ? "✓ Sesión de proyección activa" : "↗ Iniciar sesión de proyección"}
                   </Text>
                 </TouchableOpacity>
                 {!!enlaceProyeccion && (

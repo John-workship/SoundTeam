@@ -683,6 +683,7 @@ export default function App() {
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
   const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(true);
+  const [panelControlMusicalAbierto, setPanelControlMusicalAbierto] = useState(true);
   const [panelFondoAbierto, setPanelFondoAbierto] = useState(false);
   const [panelMidiAbierto, setPanelMidiAbierto] = useState(false);
   const [modoVisualizacionProyeccion, setModoVisualizacionProyeccion] = useState("letras");
@@ -3256,7 +3257,15 @@ export default function App() {
               )}
 
               <View style={{ backgroundColor: "#0B1730", borderWidth: 1, borderColor: "#334155", borderRadius: 10, padding: 11, marginBottom: 10 }}>
-                <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginBottom: 9 }}>04 · CONTROL MUSICAL</Text>
+                <TouchableOpacity onPress={() => setPanelControlMusicalAbierto(v => !v)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: panelControlMusicalAbierto ? 10 : 0 }}>
+                  <View>
+                    <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900" }}>04 · CONTROL MUSICAL, CLICK Y TEMPO</Text>
+                    <Text style={{ color: "#94A3B8", fontSize: 9, marginTop: 3 }}>Tono, Nashville, metrónomo, velocidad, compás, figura y acentos</Text>
+                  </View>
+                  <Text style={{ color: "#7DD3FC", fontSize: 18, fontWeight: "900" }}>{panelControlMusicalAbierto ? "−" : "+"}</Text>
+                </TouchableOpacity>
+                {panelControlMusicalAbierto && <View>
+                <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginBottom: 9 }}>CONTROL MUSICAL</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>
                 <TouchableOpacity onPress={() => setSemitonosEnVivo(v => v - 1)} style={{ backgroundColor: "#1E293B", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>− Tono</Text>
@@ -3272,7 +3281,7 @@ export default function App() {
                 </TouchableOpacity>
               </View>
               </View>
-              <Text style={{ color: "#F8FAFC", fontSize: 12, fontWeight: "900", marginTop: 10, marginBottom: 7 }}>05 · CLICK Y TEMPO</Text>
+              <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginTop: 12, marginBottom: 7 }}>CLICK Y TEMPO</Text>
               <View style={styles.teleprompterControlsRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pulsoActivo ? "#22C55E" : "#64748B" }} />
@@ -3302,19 +3311,8 @@ export default function App() {
 
 
                   <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginTop: 10, gap: 10 }}>
-                    <TouchableOpacity
-                      onPress={() => setControlesClickAbiertos(actual => !actual)}
-                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 30 }}
-                      accessibilityRole="button"
-                      accessibilityLabel={controlesClickAbiertos ? "Plegar controles de velocidad" : "Desplegar controles de velocidad"}
-                    >
-                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>VELOCIDAD</Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "700" }}>{bpmClick} BPM · {compasClick}</Text>
-                        <Text style={{ color: "#38BDF8", fontSize: 13, fontWeight: "900" }}>{controlesClickAbiertos ? "▲" : "▼"}</Text>
-                      </View>
-                    </TouchableOpacity>
-                    {controlesClickAbiertos && <>
+                    <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "900", marginBottom: 2 }}>VELOCIDAD Y PATRÓN DEL CLICK</Text>
+                    <>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                       <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>BPM</Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -3427,8 +3425,10 @@ export default function App() {
                       La figura cambia la frecuencia del click sin modificar el BPM. En 6/8 se conserva la agrupación 3+3; la negra con puntillo marca cada grupo.
                     </Text>
                     {!!errorClick && <Text style={{ color: "#FCA5A5", fontSize: 11 }}>{errorClick}</Text>}
-                    </>}
+                    </>
                   </View>
+                </View>}
+              </View>
 
             {(() => {
               const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};

@@ -681,7 +681,6 @@ export default function App() {
   const sonidosProgramadosRef = useRef(new Set());
   const [avanceAutomaticoActivo, setAvanceAutomaticoActivo] = useState(false);
   const [semitonosEnVivo, setSemitonosEnVivo] = useState(0);
-  const [semitonosServicioEnVivo, setSemitonosServicioEnVivo] = useState(0);
   const [modoNashvilleEnVivo, setModoNashvilleEnVivo] = useState(false);
   const [panelSalidasAbierto, setPanelSalidasAbierto] = useState(false);
   const [panelAparienciaAbierto, setPanelAparienciaAbierto] = useState(false);
@@ -1330,8 +1329,8 @@ export default function App() {
     const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
     const tonoBaseEvento = cancionActual.tono || tonoOriginal;
     const semitonosEvento = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento);
-    const semitonosTotales = semitonosEvento + semitonosServicioEnVivo + semitonosEnVivo;
-    const tonoTranspuesto = transponerTono(tonoBaseEvento, semitonosServicioEnVivo + semitonosEnVivo);
+    const semitonosTotales = semitonosEvento + semitonosEnVivo;
+    const tonoTranspuesto = transponerTono(tonoBaseEvento, semitonosEnVivo);
     const letraConAcordesOriginal = seccionConAcordes?.letra || letraOriginal;
     const letraConAcordesTranspuesta = transponerLetra(letraConAcordesOriginal, semitonosTotales);
     const letraConAcordesMusicos = modoNashvilleEnVivo
@@ -1354,7 +1353,7 @@ export default function App() {
       letraConAcordes: letraConAcordesMusicos,
       tonoOriginal,
       tonoTranspuesto,
-      semitonos: semitonosServicioEnVivo + semitonosEnVivo,
+      semitonos: semitonosEnVivo,
       modoNashville: modoNashvilleEnVivo,
       diapositivasSoloTexto,
       diapositivasConAcordes,
@@ -3275,7 +3274,7 @@ export default function App() {
                 </TouchableOpacity>
                 <View style={{ backgroundColor: "#0E7490", borderWidth: 1, borderColor: "#67E8F9", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, margin: 3, minWidth: 112, alignItems: "center", justifyContent: "center" }}>
                   <Text style={{ color: "#CFFAFE", fontSize: 9, fontWeight: "900", letterSpacing: 0.6 }}>TONO ACTUAL</Text>
-                  <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "900", marginTop: 1 }}>{(() => { const actual = setlistEnVivoActual[indiceCancionEnVivo] || {}; const base = actual.tono || (repertorio.find(r => r.titulo && actual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(actual.titulo)) || {}).tono; return base ? transponerTono(base, semitonosServicioEnVivo + semitonosEnVivo) : "—"; })()}</Text>
+                  <Text style={{ color: "#FFFFFF", fontSize: 19, fontWeight: "900", marginTop: 1 }}>{(() => { const actual = setlistEnVivoActual[indiceCancionEnVivo] || {}; const base = actual.tono || (repertorio.find(r => r.titulo && actual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(actual.titulo)) || {}).tono; return base ? transponerTono(base, semitonosEnVivo) : "—"; })()}</Text>
                 </View>
                 <TouchableOpacity onPress={() => setModoNashvilleEnVivo(v => !v)} style={{ backgroundColor: "#1D4ED8", padding: 10, borderRadius: 7, margin: 3 }}>
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>{modoNashvilleEnVivo ? "Ver acordes" : "Nashville"}</Text>
@@ -3284,16 +3283,6 @@ export default function App() {
                   <Text style={{ color: "#FFFFFF", fontWeight: "bold" }}>Original</Text>
                 </TouchableOpacity>
               </View>
-              {["propietario","admin","admin_sede"].includes(rolUsuario) && <View style={{ backgroundColor: "#172554", borderWidth: 1, borderColor: "#3B82F6", borderRadius: 10, padding: 10, marginTop: 12 }}>
-                <Text style={{ color: "#DBEAFE", fontSize: 11, fontWeight: "900" }}>TRANSPOSICIÓN GENERAL DEL SERVICIO</Text>
-                <Text style={{ color: "#BFDBFE", fontSize: 10, marginTop: 3, marginBottom: 8 }}>Mueve todas las canciones conservando sus intervalos y su carácter mayor o menor. No modifica los tonos originales de la biblioteca.</Text>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-                  <TouchableOpacity onPress={() => setSemitonosServicioEnVivo(v => v - 1)} style={{ backgroundColor: "#1E40AF", paddingHorizontal: 13, paddingVertical: 9, borderRadius: 7 }}><Text style={{ color: "#FFF", fontWeight: "900" }}>− Semitono</Text></TouchableOpacity>
-                  <View style={{ alignItems: "center", minWidth: 90 }}><Text style={{ color: "#93C5FD", fontSize: 9, fontWeight: "900" }}>TONO DE REFERENCIA</Text><Text style={{ color: "#FFF", fontSize: 21, fontWeight: "900" }}>{(() => { const actual = setlistEnVivoActual[indiceCancionEnVivo] || {}; const base = actual.tono || (repertorio.find(r => r.titulo && actual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(actual.titulo)) || {}).tono; return base ? transponerTono(base, semitonosServicioEnVivo) : "—"; })()}</Text></View>
-                  <TouchableOpacity onPress={() => setSemitonosServicioEnVivo(v => v + 1)} style={{ backgroundColor: "#1E40AF", paddingHorizontal: 13, paddingVertical: 9, borderRadius: 7 }}><Text style={{ color: "#FFF", fontWeight: "900" }}>+ Semitono</Text></TouchableOpacity>
-                  <TouchableOpacity onPress={() => setSemitonosServicioEnVivo(0)} style={{ backgroundColor: "#475569", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 7 }}><Text style={{ color: "#FFF", fontWeight: "900" }}>Restablecer</Text></TouchableOpacity>
-                </View>
-              </View>}
               <Text style={{ color: "#F8FAFC", fontSize: 11, fontWeight: "900", marginTop: 12, marginBottom: 7 }}>CLICK Y TEMPO</Text>
               <View style={styles.teleprompterControlsRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -3448,8 +3437,8 @@ export default function App() {
               const letraBase = objetoRepo.letra || cancionActual.letra || "[INTRO]\\nLetra no disponible en biblioteca.";
               const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
               const tonoBaseEvento = cancionActual.tono || tonoOriginal;
-              const semitonosTotales = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento) + semitonosServicioEnVivo + semitonosEnVivo;
-              const tonoActual = transponerTono(tonoBaseEvento, semitonosServicioEnVivo + semitonosEnVivo);
+              const semitonosTotales = calcularSemitonosEntreTonos(tonoOriginal, tonoBaseEvento) + semitonosEnVivo;
+              const tonoActual = transponerTono(tonoBaseEvento, semitonosEnVivo);
               const letraTranspuesta = transponerLetra(letraBase, semitonosTotales);
               const letraVista = modoNashvilleEnVivo ? convertirANashville(letraTranspuesta, tonoActual) : letraTranspuesta;
               const secciones = obtenerSeccionesEnVivo(letraVista);

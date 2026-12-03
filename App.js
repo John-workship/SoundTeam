@@ -30,6 +30,9 @@ const normalizarTituloCancion = (valor) => {
   }).join(" ");
 };
 
+const obtenerClaveTituloCancion = (valor) =>
+  normalizarTituloCancion(valor).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+
 const TEMAS = {
   azul: {
     bg: "#070B19",
@@ -1245,7 +1248,7 @@ export default function App() {
     const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
     const objetoRepo = repertorio.find(r =>
       r.titulo && cancionActual.titulo &&
-      r.titulo.toLowerCase() === cancionActual.titulo.toLowerCase()
+      obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(cancionActual.titulo)
     ) || {};
     const letraOriginal = objetoRepo.letra || cancionActual.letra || "[INTRO]\nLetra no disponible en biblioteca.";
     // La proyección siempre conserva la tonalidad original: la transposición/Nashville
@@ -3213,7 +3216,7 @@ export default function App() {
 
             {(() => {
               const cancionActual = setlistEnVivoActual[indiceCancionEnVivo] || {};
-              const objetoRepo = repertorio.find(r => r.titulo && cancionActual.titulo && r.titulo.toLowerCase() === cancionActual.titulo.toLowerCase()) || {};
+              const objetoRepo = repertorio.find(r => r.titulo && cancionActual.titulo && obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(cancionActual.titulo)) || {};
               const letraBase = objetoRepo.letra || cancionActual.letra || "[INTRO]\\nLetra no disponible en biblioteca.";
               const tonoOriginal = objetoRepo.tono || cancionActual.tono || "C";
               const tonoBaseEvento = cancionActual.tono || tonoOriginal;

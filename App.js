@@ -662,6 +662,7 @@ export default function App() {
   const [pulsoActivo, setPulsoActivo] = useState(false);
   const [bpmClick, setBpmClick] = useState(120);
   const [compasClick, setCompasClick] = useState("4/4");
+  const [controlesClickAbiertos, setControlesClickAbiertos] = useState(true);
   const [volumenClick, setVolumenClick] = useState(70);
   const [paneoClick, setPaneoClick] = useState(0);
   const [errorClick, setErrorClick] = useState("");
@@ -724,9 +725,14 @@ export default function App() {
       compas === "6/8" ? 6 : 4;
 
     const obtenerParametrosCancion = (cancion = {}) => {
-      const bpmLeido = parseInt(cancion.bpm, 10);
-      const compasLeido = ["2/4", "3/4", "4/4", "6/8"].includes(cancion.compas)
-        ? cancion.compas
+      const cancionRepositorio = repertorio.find(r =>
+        r.titulo && cancion.titulo &&
+        obtenerClaveTituloCancion(r.titulo) === obtenerClaveTituloCancion(cancion.titulo)
+      ) || {};
+      const bpmLeido = parseInt(cancionRepositorio.bpm ?? cancion.bpm, 10);
+      const compasFuente = cancionRepositorio.compas || cancion.compas;
+      const compasLeido = ["2/4", "3/4", "4/4", "6/8"].includes(compasFuente)
+        ? compasFuente
         : "4/4";
 
       return {
@@ -922,7 +928,7 @@ export default function App() {
 
       setBpmClick(parametros.bpm);
       setCompasClick(parametros.compas);
-    }, [indiceCancionEnVivo, setlistEnVivoActual]);
+    }, [indiceCancionEnVivo, setlistEnVivoActual, repertorio]);
 
     // El audio se crea al pulsar Iniciar, respetando las restricciones del navegador.
     const alternarMetronomo = async () => {
@@ -3187,8 +3193,21 @@ export default function App() {
 
 
                   <View style={{ backgroundColor: "#0F172A", borderRadius: 10, padding: 10, marginTop: 10, gap: 10 }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => setControlesClickAbiertos(actual => !actual)}
+                      style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 30 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={controlesClickAbiertos ? "Plegar controles de velocidad" : "Desplegar controles de velocidad"}
+                    >
                       <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>VELOCIDAD</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                        <Text style={{ color: "#94A3B8", fontSize: 10, fontWeight: "700" }}>{bpmClick} BPM · {compasClick}</Text>
+                        <Text style={{ color: "#38BDF8", fontSize: 13, fontWeight: "900" }}>{controlesClickAbiertos ? "▲" : "▼"}</Text>
+                      </View>
+                    </TouchableOpacity>
+                    {controlesClickAbiertos && <>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                      <Text style={{ color: "#CBD5E1", fontSize: 11, fontWeight: "bold" }}>BPM</Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                         <TouchableOpacity
                           style={styles.teleprompterActionBtn}
@@ -3261,6 +3280,7 @@ export default function App() {
                       El primer pulso de cada compás lleva acento. En 6/8 se cuentan seis pulsos por compás.
                     </Text>
                     {!!errorClick && <Text style={{ color: "#FCA5A5", fontSize: 11 }}>{errorClick}</Text>}
+                    </>}
                   </View>
 
             {(() => {

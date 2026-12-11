@@ -54,6 +54,18 @@ create policy notificaciones_solo_destinatario
     )
   );
 
+do $
+begin
+  if exists (select 1 from pg_publication where pubname='supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname='supabase_realtime' and schemaname='public' and tablename='notificaciones'
+     ) then
+    alter publication supabase_realtime add table public.notificaciones;
+  end if;
+end;
+$;
+
 create or replace function public.soundteam_notificar_asignacion_insertada()
 returns trigger
 language plpgsql
@@ -139,7 +151,7 @@ begin
     v_titulo := 'Servicio cancelado';
     v_mensaje := 'Se canceló ' || coalesce(old.titulo,'el servicio') ||
       ' programado para ' || coalesce(old.fecha,'fecha por confirmar') || '.';
-  elsif old.fecha is distinct from new.fecha or old.titulo is distinct from new.titulo then
+  elsif old.fecha is distinct from new.fecha or old.titulo is distinct from new.titulo or old.observaciones is distinct from new.observaciones then
     v_tipo := 'servicio_actualizado';
     v_titulo := 'Servicio actualizado';
     v_mensaje := 'La programación cambió. Nuevo servicio: ' ||
@@ -166,7 +178,7 @@ $$;
 
 drop trigger if exists servicios_notificar_cambios on public.servicios;
 create trigger servicios_notificar_cambios
-after update of fecha,titulo,archivado_at on public.servicios
+after update of fecha,titulo,observaciones,archivado_at on public.servicios
 for each row execute function public.soundteam_notificar_cambios_servicio();
 
 create or replace function public.soundteam_asignar_integrante_servicio_v1(

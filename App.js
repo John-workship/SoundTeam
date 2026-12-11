@@ -671,6 +671,24 @@ export default function App() {
     if (sesionIniciada && organizacionId && actorIntegranteId) cargarNotificaciones();
     else setNotificaciones([]);
   }, [sesionIniciada, organizacionId, actorIntegranteId]);
+  
+  useEffect(() => {
+    if (!sesionIniciada || !actorIntegranteId || !servicios.length) {
+      setAsignacionesPorServicio({});
+      return;
+    }
+    let vigente = true;
+    Promise.all(servicios.map(async servicio => {
+      const { data, error } = await supabase.rpc("soundteam_listar_asignaciones_servicio_v2", {
+        p_servicio_id: Number(servicio.id),
+        p_integrante_id: actorIntegranteId,
+      });
+      return [String(servicio.id), error ? [] : (data || [])];
+    })).then(resultados => {
+      if (vigente) setAsignacionesPorServicio(Object.fromEntries(resultados));
+    });
+    return () => { vigente = false; };
+  }, [servicios, sesionIniciada, actorIntegranteId]);
 
   useEffect(() => {
     if (sesionIniciada) cargarServiciosSupabase();
@@ -4546,7 +4564,10 @@ export default function App() {
                                   <Text style={{ color: t.textSub, fontSize: 11, fontWeight: "bold", marginBottom: 3 }}>{puesto.label} ({puesto.personas.length}/{puesto.key === "coros" ? Number(serv.cuposCoros ?? 3) : 1})</Text>
                                   {puesto.personas.length > 0 ? puesto.personas.map((persona, index) => (
                                     <View key={`${puesto.key}-${index}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 3, marginBottom: 3 }}>
-                                      <Text style={{ color: t.textMain, fontSize: 11, flex: 1 }}>• {persona}</Text>
+                                      <View style={{ flex: 1 }}>
+                                        <Text style={{ color: t.textMain, fontSize: 11 }}>• {persona}</Text>
+                                        {(() => { const a = (asignacionesPorServicio[String(serv.id)] || []).find(x => x.nombre === persona && x.rol === puesto.key); return a ? <Text style={{ color: a.respuesta === "aceptado" ? "#22C55E" : a.respuesta === "no_puede_asistir" ? "#F87171" : t.textSub, fontSize: 9, fontWeight: "800" }}>{a.respuesta === "aceptado" ? "✓ Aceptado" : a.respuesta === "no_puede_asistir" ? "✕ No puede asistir" : "◷ Pendiente"}</Text> : null; })()}
+                                      </View>
                                       {esAdminOLider && (
                                         <TouchableOpacity onPress={() => retirarPostulacion(serv.id, puesto.key, persona)} style={{ backgroundColor: "#DC2626", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 }}>
                                           <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "bold" }}>Retirar</Text>
@@ -4584,7 +4605,10 @@ export default function App() {
                                     <Text style={{ color: t.textSub, fontSize: 11, fontWeight: "bold", marginBottom: 3 }}>{puesto.label}</Text>
                                     {ocupado ? (
                                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 3 }}>
-                                        <Text style={{ color: t.textMain, fontSize: 11, flex: 1 }}>• {persona}</Text>
+                                        <View style={{ flex: 1 }}>
+                                          <Text style={{ color: t.textMain, fontSize: 11 }}>• {persona}</Text>
+                                          {(() => { const a = (asignacionesPorServicio[String(serv.id)] || []).find(x => x.nombre === persona && x.rol === puesto.key); return a ? <Text style={{ color: a.respuesta === "aceptado" ? "#22C55E" : a.respuesta === "no_puede_asistir" ? "#F87171" : t.textSub, fontSize: 9, fontWeight: "800" }}>{a.respuesta === "aceptado" ? "✓ Aceptado" : a.respuesta === "no_puede_asistir" ? "✕ No puede asistir" : "◷ Pendiente"}</Text> : null; })()}
+                                        </View>
                                         {esAdminOLider && (
                                           <TouchableOpacity onPress={() => retirarPostulacion(serv.id, puesto.key, persona)} style={{ backgroundColor: "#DC2626", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 }}>
                                             <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "bold" }}>Retirar</Text>

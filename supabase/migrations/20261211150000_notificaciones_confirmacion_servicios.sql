@@ -64,7 +64,6 @@ declare
   v_nombre text;
   v_user_id uuid;
   v_servicio public.servicios%rowtype;
-  v_sede_nombre text;
 begin
   select i.nombre,i.user_id into v_nombre,v_user_id
   from public.integrantes i
@@ -80,11 +79,6 @@ begin
   from public.servicios s
   where s.id = new.servicio_id
     and s.organizacion_id = new.organizacion_id;
-
-  select sd.nombre into v_sede_nombre
-  from public.sedes sd
-  where sd.organizacion_id = new.organizacion_id
-    and sd.clave = new.sede_id;
 
   insert into public.notificaciones(
     organizacion_id,sede_id,destinatario_integrante_id,servicio_id,asignacion_id,

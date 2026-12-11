@@ -4578,13 +4578,13 @@ export default function App() {
                                   )) : (
                                     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 5 }}>
                                       <Text style={{ color: "#16A34A", fontSize: 11 }}>✓ Disponible</Text>
-                                      {esAdminOLider && <TouchableOpacity onPress={() => abrirAsignacionServicio(serv.id, puesto.key)} style={{ backgroundColor: t.primary, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>+ Asignar</Text></TouchableOpacity>}
+                                      {esAdminOLider && puesto.key !== "coros" && <TouchableOpacity onPress={() => abrirAsignacionServicio(serv.id, puesto.key)} style={{ backgroundColor: t.primary, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>+ Asignar</Text></TouchableOpacity>}
                                     </View>
                                   )}
                                 </View>
                               ))}
                               </View>
-                              {esAdminOLider && (
+                              {esAdminOLider && (serv.voces?.coros || "").split(",").filter(x => x.trim() && x.trim() !== "Sin asignar").length < Number(serv.cuposCoros ?? 3) && (
                                 <TouchableOpacity onPress={() => abrirAsignacionServicio(serv.id, "coros")} style={{ alignSelf: "flex-start", backgroundColor: t.primary, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, marginTop: 2 }}>
                                   <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>+ Asignar a coros</Text>
                                 </TouchableOpacity>

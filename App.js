@@ -3191,7 +3191,7 @@ export default function App() {
       {sesionIniciada && !esModoProyeccion && (
         <>
           <TouchableOpacity
-            onPress={async () => { const abrir = !mostrarNotificaciones; setMostrarNotificaciones(abrir); if (abrir) { await cargarNotificaciones(); if (actorIntegranteId && organizacionId) await supabase.rpc("soundteam_marcar_notificaciones_leidas_v1", { p_organizacion_id: organizacionId, p_actor_integrante_id: actorIntegranteId }); } }}
+            onPress={async () => { const abrir = !mostrarNotificaciones; setMostrarNotificaciones(abrir); if (abrir) { await cargarNotificaciones(); if (actorIntegranteId && organizacionId) { await supabase.rpc("soundteam_marcar_notificaciones_leidas_v1", { p_organizacion_id: organizacionId, p_actor_integrante_id: actorIntegranteId }); setNotificaciones(prev => prev.map(n => ({ ...n, leida_en: n.leida_en || new Date().toISOString() }))); } } }}
             style={{ position: "absolute", top: esMovil ? 8 : 12, right: 12, zIndex: 10020, backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 5 }}
             accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
           >
@@ -3230,6 +3230,7 @@ export default function App() {
                 <Text style={{ color: t.textMain, fontSize: 16, fontWeight: "900", marginBottom: 5 }}>Programar integrante</Text>
                 <Text style={{ color: t.textSub, fontSize: 11, marginBottom: 12 }}>Puesto: {rolAsignarObjetivo}</Text>
                 <ScrollView style={{ maxHeight: 350 }}>
+                  {integrantes.filter(m => m.estadoMembresia === "activo" && String(m.sedeId || "general") === String(servicios.find(s => String(s.id) === String(servicioAsignarObjetivo))?.sedeId || "") && Array.isArray(m.rolesMusicales) && m.rolesMusicales.includes(rolAsignarObjetivo)).length === 0 && <Text style={{ color: t.textSub, fontSize: 12, padding: 12, textAlign: "center" }}>No hay integrantes activos de esta sede con ese rol musical.</Text>}
                   {integrantes.filter(m => m.estadoMembresia === "activo" && String(m.sedeId || "general") === String(servicios.find(s => String(s.id) === String(servicioAsignarObjetivo))?.sedeId || "") && Array.isArray(m.rolesMusicales) && m.rolesMusicales.includes(rolAsignarObjetivo)).map(m => (
                     <TouchableOpacity key={m.id} onPress={() => setIntegranteAsignarId(String(m.id))} style={{ padding: 11, borderRadius: 9, borderWidth: 1, borderColor: String(m.id) === integranteAsignarId ? t.primary : t.border, backgroundColor: String(m.id) === integranteAsignarId ? t.primary + "22" : t.bg, marginBottom: 6 }}>
                       <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>{m.nombre}</Text>

@@ -2777,20 +2777,23 @@ export default function App() {
 
     if (!confirm(`¿Retirar a ${integrante} de este puesto?`)) return;
 
-    const servicio = servicios.find(s => String(s.id) === String(servicioId));
-    const candidatos = integrantes.filter(m =>
-      m.estadoMembresia === "activo" &&
-      String(m.sedeId || "") === String(servicio?.sedeId || "") &&
-      String(m.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase()
+    const asignaciones = asignacionesPorServicio[String(servicioId)] || [];
+    const coincidencias = asignaciones.filter(a =>
+      String(a.rol || "") === String(rol || "") &&
+      String(a.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase() &&
+      a.integrante_id !== null && a.integrante_id !== undefined
     );
-    if (!actorIntegranteId || candidatos.length !== 1) {
-      alert("No se pudo identificar de forma única el perfil asignado. Actualiza el equipo y vuelve a intentarlo.");
+    if (!actorIntegranteId || coincidencias.length !== 1) {
+      await cargarAsignacionesServicio(servicioId);
+      alert(coincidencias.length > 1
+        ? "Hay más de una asignación con ese nombre y puesto. Actualiza el servicio e inténtalo de nuevo."
+        : "No se encontró la asignación exacta. Actualiza el servicio e inténtalo de nuevo.");
       return;
     }
     const { error } = await supabase.rpc("soundteam_retirar_asignacion_servicio_v2", {
       p_servicio_id: servicioId,
       p_actor_integrante_id: actorIntegranteId,
-      p_objetivo_integrante_id: candidatos[0].id,
+      p_objetivo_integrante_id: coincidencias[0].integrante_id,
       p_rol: rol,
     });
 

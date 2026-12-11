@@ -70,6 +70,30 @@ begin
   where i.id = new.integrante_id
     and i.organizacion_id = new.organizacion_id;
 
+  -- Mantener los campos visibles del servicio sincronizados con las asignaciones normalizadas.
+  if new.rol = 'vozPrincipal' then
+    update public.servicios
+    set voces = jsonb_set(
+      jsonb_set(coalesce(voces,'{}'::jsonb),'{principal}',to_jsonb(v_nombre),true),
+      '{principal_user_id}',to_jsonb(coalesce(v_user_id::text,'')),true
+    )
+    where id=new.servicio_id and organizacion_id=new.organizacion_id;
+  elsif new.rol = 'coros' then
+    update public.servicios
+    set voces = jsonb_set(
+      coalesce(voces,'{}'::jsonb),'{coros}',
+      to_jsonb(case
+        when coalesce(voces->>'coros','Sin asignar') in ('','Sin asignar') then v_nombre
+        else (voces->>'coros') || ', ' || v_nombre
+      end),true
+    )
+    where id=new.servicio_id and organizacion_id=new.organizacion_id;
+  else
+    update public.servicios
+    set instrumentos=jsonb_set(coalesce(instrumentos,'{}'::jsonb),array[new.rol],to_jsonb(v_nombre),true)
+    where id=new.servicio_id and organizacion_id=new.organizacion_id;
+  end if;
+
   -- Una postulación hecha por el propio integrante no debe notificarse a sí mismo.
   if v_user_id is null or v_user_id = new.creado_por then
     return new;
@@ -218,6 +242,49 @@ exception when unique_violation then
   raise exception 'El integrante ya está programado para ese puesto.';
 end;
 $$;
+
+create or replace function public.soundteam_sincronizar_retiro_asignacion()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare v_nombre text;
+begin
+  select i.nombre into v_nombre
+  from public.integrantes i
+  where i.organizacion_id=old.organizacion_id and i.id=old.integrante_id;
+
+  if old.rol='vozPrincipal' then
+    update public.servicios
+    set voces=jsonb_set(
+      jsonb_set(coalesce(voces,'{}'::jsonb),'{principal}',to_jsonb('Sin asignar'::text),true),
+      '{principal_user_id}', 'null'::jsonb, true
+    )
+    where organizacion_id=old.organizacion_id and id=old.servicio_id
+      and voces->>'principal'=v_nombre;
+  elsif old.rol='coros' then
+    update public.servicios
+    set voces=jsonb_set(coalesce(voces,'{}'::jsonb),'{coros}',
+      to_jsonb(coalesce(nullif(array_to_string(array_remove(
+        regexp_split_to_array(coalesce(voces->>'coros',''),'\\s*,\\s*'),v_nombre
+      ),', '),''),'Sin asignar')),true)
+    where organizacion_id=old.organizacion_id and id=old.servicio_id;
+  else
+    update public.servicios
+    set instrumentos=jsonb_set(coalesce(instrumentos,'{}'::jsonb),array[old.rol],
+      to_jsonb('Sin asignar'::text),true)
+    where organizacion_id=old.organizacion_id and id=old.servicio_id
+      and instrumentos->>old.rol=v_nombre;
+  end if;
+  return old;
+end;
+$;
+
+drop trigger if exists servicio_asignaciones_sincronizar_retiro on public.servicio_asignaciones;
+create trigger servicio_asignaciones_sincronizar_retiro
+after delete on public.servicio_asignaciones
+for each row execute function public.soundteam_sincronizar_retiro_asignacion();
 
 create or replace function public.soundteam_responder_notificacion_servicio_v1(
   p_notificacion_id uuid,

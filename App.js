@@ -2777,20 +2777,34 @@ export default function App() {
 
     if (!confirm(`¿Retirar a ${integrante} de este puesto?`)) return;
 
-    const servicio = servicios.find(s => String(s.id) === String(servicioId));
-    const candidatos = integrantes.filter(m =>
-      m.estadoMembresia === "activo" &&
-      String(m.sedeId || "") === String(servicio?.sedeId || "") &&
-      String(m.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase()
+    if (!actorIntegranteId) {
+      alert("No se pudo validar tu perfil de administrador. Vuelve a ingresar e inténtalo de nuevo.");
+      return;
+    }
+    const { data: asignacionesActuales, error: errorAsignaciones } = await supabase.rpc("soundteam_listar_asignaciones_servicio_v2", {
+      p_servicio_id: Number(servicioId),
+      p_integrante_id: actorIntegranteId,
+    });
+    if (errorAsignaciones) {
+      alert(`No se pudo consultar la asignación: ${errorAsignaciones.message}`);
+      return;
+    }
+    const coincidencias = (asignacionesActuales || []).filter(a =>
+      String(a.rol || "") === String(rol || "") &&
+      String(a.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase() &&
+      a.integrante_id !== null && a.integrante_id !== undefined
     );
-    if (!actorIntegranteId || candidatos.length !== 1) {
-      alert("No se pudo identificar de forma única el perfil asignado. Actualiza el equipo y vuelve a intentarlo.");
+    if (coincidencias.length !== 1) {
+      await cargarAsignacionesServicio(servicioId);
+      alert(coincidencias.length > 1
+        ? "Hay más de una asignación con ese nombre y puesto. No se retiró a nadie para evitar afectar a la persona equivocada."
+        : "No se encontró la asignación exacta. Actualiza el servicio e inténtalo de nuevo.");
       return;
     }
     const { error } = await supabase.rpc("soundteam_retirar_asignacion_servicio_v2", {
       p_servicio_id: servicioId,
       p_actor_integrante_id: actorIntegranteId,
-      p_objetivo_integrante_id: candidatos[0].id,
+      p_objetivo_integrante_id: coincidencias[0].integrante_id,
       p_rol: rol,
     });
 

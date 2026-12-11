@@ -54,7 +54,7 @@ create policy notificaciones_solo_destinatario
     )
   );
 
-do $
+do $$
 begin
   if exists (select 1 from pg_publication where pubname='supabase_realtime')
      and not exists (
@@ -64,7 +64,7 @@ begin
     alter publication supabase_realtime add table public.notificaciones;
   end if;
 end;
-$;
+$$;
 
 create or replace function public.soundteam_notificar_asignacion_insertada()
 returns trigger
@@ -260,7 +260,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare v_nombre text;
 begin
   select i.nombre into v_nombre
@@ -291,7 +291,7 @@ begin
   end if;
   return old;
 end;
-$;
+$$;
 
 drop trigger if exists servicio_asignaciones_sincronizar_retiro on public.servicio_asignaciones;
 create trigger servicio_asignaciones_sincronizar_retiro
@@ -404,6 +404,8 @@ begin
 end;
 $$;
 
+drop function if exists public.soundteam_listar_asignaciones_servicio_v2(bigint,bigint);
+
 create or replace function public.soundteam_listar_asignaciones_servicio_v2(
   p_servicio_id bigint,
   p_integrante_id bigint
@@ -443,6 +445,9 @@ begin
     i.nombre,sa.integrante_id;
 end;
 $$;
+
+revoke all on function public.soundteam_listar_asignaciones_servicio_v2(bigint,bigint) from public,anon;
+grant execute on function public.soundteam_listar_asignaciones_servicio_v2(bigint,bigint) to authenticated;
 
 revoke all on function public.soundteam_asignar_integrante_servicio_v1(bigint,bigint,bigint,text) from public,anon;
 revoke all on function public.soundteam_responder_notificacion_servicio_v1(uuid,bigint,text) from public,anon;

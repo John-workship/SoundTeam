@@ -671,6 +671,23 @@ export default function App() {
     if (sesionIniciada && organizacionId && actorIntegranteId) cargarNotificaciones();
     else setNotificaciones([]);
   }, [sesionIniciada, organizacionId, actorIntegranteId]);
+
+  useEffect(() => {
+    if (!sesionIniciada || !organizacionId || !actorIntegranteId) return;
+    const canal = supabase
+      .channel(`soundteam-notificaciones-${organizacionId}-${actorIntegranteId}`)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "notificaciones",
+        filter: `destinatario_integrante_id=eq.${actorIntegranteId}`,
+      }, payload => {
+        if (payload.new?.organizacion_id !== organizacionId) return;
+        setNotificaciones(prev => [payload.new, ...prev.filter(n => n.id !== payload.new.id)].slice(0, 100));
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(canal); };
+  }, [sesionIniciada, organizacionId, actorIntegranteId]);
   
   useEffect(() => {
     if (!sesionIniciada || !actorIntegranteId || !servicios.length) {

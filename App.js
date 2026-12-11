@@ -600,6 +600,78 @@ export default function App() {
     })));
   };
 
+  const cargarNotificaciones = async () => {
+    if (!sesionIniciada || !organizacionId || !actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_notificaciones_v1", {
+      p_organizacion_id: organizacionId,
+      p_actor_integrante_id: actorIntegranteId,
+    });
+    if (error) {
+      console.warn("No se pudieron cargar las notificaciones:", error.message);
+      return;
+    }
+    setNotificaciones(data || []);
+  };
+
+  const responderNotificacion = async (notificacionId, respuesta) => {
+    if (!actorIntegranteId) return;
+    const { error } = await supabase.rpc("soundteam_responder_notificacion_servicio_v1", {
+      p_notificacion_id: notificacionId,
+      p_actor_integrante_id: actorIntegranteId,
+      p_respuesta: respuesta,
+    });
+    if (error) {
+      alert(`No se pudo guardar tu respuesta: ${error.message}`);
+      return;
+    }
+    await cargarNotificaciones();
+    await cargarServiciosSupabase();
+    alert(respuesta === "aceptado" ? "Participación confirmada." : "Se informó que no puedes asistir.");
+  };
+
+  const abrirAsignacionServicio = (servicioId, rol) => {
+    setServicioAsignarObjetivo(servicioId);
+    setRolAsignarObjetivo(rol);
+    setIntegranteAsignarId("");
+    setModalAsignarServicioVisible(true);
+  };
+
+  const confirmarAsignacionServicio = async () => {
+    if (!servicioAsignarObjetivo || !integranteAsignarId || !actorIntegranteId) {
+      alert("Selecciona un integrante.");
+      return;
+    }
+    setAsignandoIntegrante(true);
+    const { error } = await supabase.rpc("soundteam_asignar_integrante_servicio_v1", {
+      p_servicio_id: Number(servicioAsignarObjetivo),
+      p_actor_integrante_id: actorIntegranteId,
+      p_objetivo_integrante_id: Number(integranteAsignarId),
+      p_rol: rolAsignarObjetivo,
+    });
+    setAsignandoIntegrante(false);
+    if (error) {
+      alert(`No se pudo programar al integrante: ${error.message}`);
+      return;
+    }
+    setModalAsignarServicioVisible(false);
+    await cargarServiciosSupabase();
+    alert("Integrante programado. Se generó su notificación de confirmación.");
+  };
+
+  const cargarAsignacionesServicio = async (servicioId) => {
+    if (!actorIntegranteId) return;
+    const { data, error } = await supabase.rpc("soundteam_listar_asignaciones_servicio_v2", {
+      p_servicio_id: Number(servicioId),
+      p_integrante_id: actorIntegranteId,
+    });
+    if (!error) setAsignacionesPorServicio(prev => ({ ...prev, [String(servicioId)]: data || [] }));
+  };
+
+  useEffect(() => {
+    if (sesionIniciada && organizacionId && actorIntegranteId) cargarNotificaciones();
+    else setNotificaciones([]);
+  }, [sesionIniciada, organizacionId, actorIntegranteId]);
+
   useEffect(() => {
     if (sesionIniciada) cargarServiciosSupabase();
   }, [sedeIdSeleccionada, sesionIniciada, organizacionId, actorIntegranteId]);
@@ -611,6 +683,14 @@ export default function App() {
 
   const [modalProgramarVisible, setModalProgramarVisible] = useState(false);
   const [modalPostularVisible, setModalPostularVisible] = useState(false);
+  const [notificaciones, setNotificaciones] = useState([]);
+  const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false);
+  const [modalAsignarServicioVisible, setModalAsignarServicioVisible] = useState(false);
+  const [servicioAsignarObjetivo, setServicioAsignarObjetivo] = useState(null);
+  const [rolAsignarObjetivo, setRolAsignarObjetivo] = useState("");
+  const [integranteAsignarId, setIntegranteAsignarId] = useState("");
+  const [asignandoIntegrante, setAsignandoIntegrante] = useState(false);
+  const [asignacionesPorServicio, setAsignacionesPorServicio] = useState({});
   const [idServicioEditando, setIdServicioEditando] = useState(null);
   const [idServicioPostulando, setIdServicioPostulando] = useState(null);
   const [nombreEvento, setNombreEvento] = useState("");
@@ -2642,6 +2722,7 @@ export default function App() {
       return;
     }
     await cargarServiciosSupabase();
+    await cargarAsignacionesServicio(idServicioPostulando);
     setModalPostularVisible(false);
     alert("Postulación realizada correctamente.");
   };
@@ -2678,6 +2759,7 @@ export default function App() {
     }
 
     await cargarServiciosSupabase();
+    await cargarAsignacionesServicio(servicioId);
     alert(`${integrante} fue retirado del puesto.`);
   };
 
@@ -3088,6 +3170,63 @@ export default function App() {
 
   return (
     <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg, ...(esModoProyeccion ? { position: "relative" } : {}) }]}>
+      {sesionIniciada && !esModoProyeccion && (
+        <>
+          <TouchableOpacity
+            onPress={async () => { const abrir = !mostrarNotificaciones; setMostrarNotificaciones(abrir); if (abrir) { await cargarNotificaciones(); if (actorIntegranteId && organizacionId) await supabase.rpc("soundteam_marcar_notificaciones_leidas_v1", { p_organizacion_id: organizacionId, p_actor_integrante_id: actorIntegranteId }); } }}
+            style={{ position: "absolute", top: esMovil ? 8 : 12, right: 12, zIndex: 10020, backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 5 }}
+            accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
+          >
+            <Text style={{ color: t.textMain, fontSize: 17 }}>🔔</Text>
+            {notificaciones.filter(n => !n.leida_en).length > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{notificaciones.filter(n => !n.leida_en).length}</Text>}
+          </TouchableOpacity>
+          {mostrarNotificaciones && (
+            <View style={{ position: "absolute", top: 58, right: 10, zIndex: 10030, width: Math.min(anchoVentana - 20, 370), maxHeight: "72%", backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Notificaciones</Text>
+                <TouchableOpacity onPress={() => setMostrarNotificaciones(false)}><Text style={{ color: t.primary, fontWeight: "900", fontSize: 18 }}>×</Text></TouchableOpacity>
+              </View>
+              <ScrollView>
+                {notificaciones.length === 0 ? <Text style={{ color: t.textSub, fontSize: 12, paddingVertical: 18, textAlign: "center" }}>No tienes notificaciones.</Text> : notificaciones.map(n => (
+                  <View key={n.id} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingVertical: 10 }}>
+                    <Text style={{ color: t.textMain, fontWeight: "800", fontSize: 12 }}>{n.titulo}</Text>
+                    <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 17, marginTop: 3 }}>{n.mensaje}</Text>
+                    {n.tipo === "nueva_asignacion" && n.respuesta === "pendiente" ? (
+                      <View style={{ flexDirection: "row", gap: 7, marginTop: 8 }}>
+                        <TouchableOpacity onPress={() => responderNotificacion(n.id, "aceptado")} style={{ backgroundColor: "#15803D", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Aceptar</Text></TouchableOpacity>
+                        <TouchableOpacity onPress={() => responderNotificacion(n.id, "no_puede_asistir")} style={{ backgroundColor: "#B91C1C", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>No puedo asistir</Text></TouchableOpacity>
+                      </View>
+                    ) : (
+                      <Text style={{ color: n.respuesta === "aceptado" ? "#22C55E" : n.respuesta === "no_puede_asistir" ? "#F87171" : t.textSub, fontSize: 10, fontWeight: "800", marginTop: 5 }}>
+                        {n.respuesta === "aceptado" ? "✓ Aceptado" : n.respuesta === "no_puede_asistir" ? "No puede asistir" : "Aviso informativo"}
+                      </Text>
+                    )}
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+          {modalAsignarServicioVisible && (
+            <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 10040, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "center", alignItems: "center", padding: 18 }}>
+              <View style={{ width: "100%", maxWidth: 430, maxHeight: "82%", backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 16, padding: 16 }}>
+                <Text style={{ color: t.textMain, fontSize: 16, fontWeight: "900", marginBottom: 5 }}>Programar integrante</Text>
+                <Text style={{ color: t.textSub, fontSize: 11, marginBottom: 12 }}>Puesto: {rolAsignarObjetivo}</Text>
+                <ScrollView style={{ maxHeight: 350 }}>
+                  {integrantes.filter(m => m.estadoMembresia === "activo" && String(m.sedeId || "general") === String(servicios.find(s => String(s.id) === String(servicioAsignarObjetivo))?.sedeId || "") && Array.isArray(m.rolesMusicales) && m.rolesMusicales.includes(rolAsignarObjetivo)).map(m => (
+                    <TouchableOpacity key={m.id} onPress={() => setIntegranteAsignarId(String(m.id))} style={{ padding: 11, borderRadius: 9, borderWidth: 1, borderColor: String(m.id) === integranteAsignarId ? t.primary : t.border, backgroundColor: String(m.id) === integranteAsignarId ? t.primary + "22" : t.bg, marginBottom: 6 }}>
+                      <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>{m.nombre}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+                  <TouchableOpacity disabled={asignandoIntegrante} onPress={confirmarAsignacionServicio} style={{ flex: 1, backgroundColor: t.primary, borderRadius: 9, padding: 11, alignItems: "center", opacity: asignandoIntegrante ? 0.6 : 1 }}><Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 11 }}>{asignandoIntegrante ? "Guardando..." : "Programar"}</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => setModalAsignarServicioVisible(false)} style={{ flex: 1, backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 9, padding: 11, alignItems: "center" }}><Text style={{ color: t.textMain, fontWeight: "800", fontSize: 11 }}>Cancelar</Text></TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          )}
+        </>
+      )}
       {esModoProyeccion && !proyeccionEnPantallaCompleta && (
         <View pointerEvents="box-none" style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 9999, alignItems: "center", paddingTop: 18 }}>
           <TouchableOpacity
@@ -4415,11 +4554,19 @@ export default function App() {
                                       )}
                                     </View>
                                   )) : (
-                                    <Text style={{ color: "#16A34A", fontSize: 11 }}>✓ Disponible</Text>
+                                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 5 }}>
+                                      <Text style={{ color: "#16A34A", fontSize: 11 }}>✓ Disponible</Text>
+                                      {esAdminOLider && <TouchableOpacity onPress={() => abrirAsignacionServicio(serv.id, puesto.key)} style={{ backgroundColor: t.primary, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>+ Asignar</Text></TouchableOpacity>}
+                                    </View>
                                   )}
                                 </View>
                               ))}
                               </View>
+                              {esAdminOLider && (
+                                <TouchableOpacity onPress={() => abrirAsignacionServicio(serv.id, "coros")} style={{ alignSelf: "flex-start", backgroundColor: t.primary, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, marginTop: 2 }}>
+                                  <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>+ Asignar a coros</Text>
+                                </TouchableOpacity>
+                              )}
                             </View>
                             <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 1, borderLeftColor: t.border, paddingLeft: anchoVentana < 600 ? 6 : 9 }}>
                               <View style={{ backgroundColor: t.cardBg, borderRadius: 13, padding: 11, borderWidth: 1, borderColor: t.border }}>
@@ -4445,7 +4592,10 @@ export default function App() {
                                         )}
                                       </View>
                                     ) : (
-                                      <Text style={{ color: "#16A34A", fontSize: 11 }}>✓ Disponible</Text>
+                                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 5 }}>
+                                        <Text style={{ color: "#16A34A", fontSize: 11 }}>✓ Disponible</Text>
+                                        {esAdminOLider && <TouchableOpacity onPress={() => abrirAsignacionServicio(serv.id, puesto.key)} style={{ backgroundColor: t.primary, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 }}><Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>+ Asignar</Text></TouchableOpacity>}
+                                      </View>
                                     )}
                                   </View>
                                 );

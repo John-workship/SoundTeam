@@ -75,7 +75,7 @@ begin
     update public.servicios
     set voces = jsonb_set(
       jsonb_set(coalesce(voces,'{}'::jsonb),'{principal}',to_jsonb(v_nombre),true),
-      '{principal_user_id}',to_jsonb(coalesce(v_user_id::text,'')),true
+      '{principal_user_id}',coalesce(to_jsonb(v_user_id::text),'null'::jsonb),true
     )
     where id=new.servicio_id and organizacion_id=new.organizacion_id;
   elsif new.rol = 'coros' then

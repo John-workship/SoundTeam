@@ -326,8 +326,13 @@ export default function App() {
   const [nombreNuevaOrganizacion, setNombreNuevaOrganizacion] = useState("");
   const [creandoOrganizacion, setCreandoOrganizacion] = useState(false);
 
-  const sincronizarDatosApp = async () => {
+  const sincronizarDatosApp = async (rolAcceso = rolUsuario) => {
     if (!organizacionId || !actorIntegranteId) return false;
+    const puedeGestionarEquipo = ["propietario", "admin", "admin_sede", "lider"].includes(String(rolAcceso || "").toLowerCase());
+    if (!puedeGestionarEquipo) {
+      setIntegrantes([]);
+      return true;
+    }
     const { data: dataInt, error } = await supabase.rpc("soundteam_listar_integrantes_gestion_v2", {
       p_organizacion_id: organizacionId,
       p_actor_integrante_id: actorIntegranteId,
@@ -351,8 +356,9 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (sesionIniciada && organizacionId && actorIntegranteId) sincronizarDatosApp();
-  }, [sesionIniciada, organizacionId, actorIntegranteId]);
+    if (sesionIniciada && organizacionId && actorIntegranteId) sincronizarDatosApp(rolUsuario);
+    else setIntegrantes([]);
+  }, [sesionIniciada, organizacionId, actorIntegranteId, rolUsuario]);
 
   const verificarSesionActiva = async (sessionRecibida = undefined) => {
     if (!isSupabaseConfigured) {
@@ -2176,7 +2182,7 @@ export default function App() {
     setRepertorio([]);
     setMensajesChat([]);
     setIdServicioChatActivo(null);
-    await sincronizarDatosApp();
+    await sincronizarDatosApp(String(perfil.rol_organizacion || "miembro").toLowerCase());
   };
 
   const volverASeleccionPerfiles = async () => {

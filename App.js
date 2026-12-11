@@ -2777,16 +2777,27 @@ export default function App() {
 
     if (!confirm(`¿Retirar a ${integrante} de este puesto?`)) return;
 
-    const asignaciones = asignacionesPorServicio[String(servicioId)] || [];
-    const coincidencias = asignaciones.filter(a =>
+    if (!actorIntegranteId) {
+      alert("No se pudo validar tu perfil de administrador. Vuelve a ingresar e inténtalo de nuevo.");
+      return;
+    }
+    const { data: asignacionesActuales, error: errorAsignaciones } = await supabase.rpc("soundteam_listar_asignaciones_servicio_v2", {
+      p_servicio_id: Number(servicioId),
+      p_integrante_id: actorIntegranteId,
+    });
+    if (errorAsignaciones) {
+      alert(`No se pudo consultar la asignación: ${errorAsignaciones.message}`);
+      return;
+    }
+    const coincidencias = (asignacionesActuales || []).filter(a =>
       String(a.rol || "") === String(rol || "") &&
       String(a.nombre || "").trim().toLowerCase() === String(integrante || "").trim().toLowerCase() &&
       a.integrante_id !== null && a.integrante_id !== undefined
     );
-    if (!actorIntegranteId || coincidencias.length !== 1) {
+    if (coincidencias.length !== 1) {
       await cargarAsignacionesServicio(servicioId);
       alert(coincidencias.length > 1
-        ? "Hay más de una asignación con ese nombre y puesto. Actualiza el servicio e inténtalo de nuevo."
+        ? "Hay más de una asignación con ese nombre y puesto. No se retiró a nadie para evitar afectar a la persona equivocada."
         : "No se encontró la asignación exacta. Actualiza el servicio e inténtalo de nuevo.");
       return;
     }

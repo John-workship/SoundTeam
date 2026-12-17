@@ -3918,7 +3918,7 @@ export default function App() {
                     {notificaciones.filter(n => !n.leida_en).length > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{notificaciones.filter(n => !n.leida_en).length}</Text>}
                   </TouchableOpacity>
                   {mostrarNotificaciones && (
-                    <View style={{ position: "absolute", top: 42, right: 0, zIndex: 10030, width: Math.min(anchoVentana - 32, 370), height: Math.min(520, anchoVentana < 600 ? 420 : 480), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
+                    <View style={{ position: "absolute", top: 78, right: 0, zIndex: 10030, width: Math.min(anchoVentana - 32, 370), height: Math.min(520, anchoVentana < 600 ? 420 : 480), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                         <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Notificaciones</Text>
                         <TouchableOpacity onPress={() => setMostrarNotificaciones(false)}><Text style={{ color: t.primary, fontWeight: "900", fontSize: 18 }}>×</Text></TouchableOpacity>

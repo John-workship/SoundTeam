@@ -3227,8 +3227,8 @@ export default function App() {
   const programacionesPendientes = notificaciones.filter(n => n.tipo === "nueva_asignacion" && n.respuesta === "pendiente");
   const avisosInformativos = notificaciones.filter(n => n.tipo !== "nueva_asignacion" && !n.leida_en);
   const programacionesPorMes = programacionesPendientes.reduce((grupos, n) => {
-    const fechaServicio = String(n.mensaje || "").match(/\\((\\d{4}-\\d{2}-\\d{2})\\)/)?.[1] || String(n.creado_en || "").slice(0, 10);
-    const claveMes = /^\\d{4}-\\d{2}/.test(fechaServicio) ? fechaServicio.slice(0, 7) : "sin-fecha";
+    const fechaServicio = String(n.mensaje || "").match(/\((\d{4}-\d{2}-\d{2})\)/)?.[1] || String(n.creado_en || "").slice(0, 10);
+    const claveMes = /^\d{4}-\d{2}/.test(fechaServicio) ? fechaServicio.slice(0, 7) : "sin-fecha";
     if (!grupos[claveMes]) grupos[claveMes] = [];
     grupos[claveMes].push(n);
     return grupos;

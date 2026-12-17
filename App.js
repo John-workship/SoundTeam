@@ -545,6 +545,7 @@ export default function App() {
   const [mesSeleccionadoObj, setMesSeleccionadoObj] = useState(listaMesesDinamicos[0]);
   const [diaSeleccionado, setDiaSeleccionado] = useState(fechaActualObj.getDate());
   const [mostrarCalendarioEventos, setMostrarCalendarioEventos] = useState(false);
+  const [serviciosExpandidos, setServiciosExpandidos] = useState({});
   const esDomingoSeleccionado = new Date(mesSeleccionadoObj.year, mesSeleccionadoObj.mesIndex, diaSeleccionado).getDay() === 0;
 
   const [servicios, setServicios] = useState([]);
@@ -2304,15 +2305,18 @@ export default function App() {
     alert(data ? "Invitación revocada." : "Este perfil no tiene una invitación pendiente.");
   };
 
-  const archivarServicio = async (servicio) => {
-    if (!organizacionId || !actorIntegranteId || !servicio?.id) return;
-    if (!confirm(`¿Archivar "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Se conservarán el setlist, las asignaciones y el historial.`)) return;
-    const { error } = await supabase.rpc("soundteam_archivar_servicio_v2", {
-      p_servicio_id: servicio.id,
+  const eliminarServicio = async (servicio) => {
+    if (!organizacionId || !actorIntegranteId || !servicio?.id || !esAdminOLider) return;
+    const confirmado = confirm(
+      `¿Eliminar definitivamente "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Se borrarán también sus asignaciones, notificaciones y mensajes del chat. Esta acción no se puede deshacer.`
+    );
+    if (!confirmado) return;
+    const { error } = await supabase.rpc("soundteam_eliminar_servicio_v1", {
+      p_servicio_id: Number(servicio.id),
       p_actor_integrante_id: actorIntegranteId,
     });
     if (error) {
-      alert(`No se pudo archivar el servicio: ${error.message}`);
+      alert(`No se pudo eliminar el evento: ${error.message}`);
       return;
     }
     if (String(idServicioChatActivo) === String(servicio.id)) {
@@ -2320,7 +2324,7 @@ export default function App() {
       setMensajesChat([]);
     }
     await Promise.all([cargarServiciosSupabase(), cargarServiciosChatSupabase()]);
-    alert("Servicio archivado. Su historial se conservó.");
+    alert("Evento eliminado definitivamente.");
   };
 
   const cargarAuditoria = async (sedeFiltro = filtroAuditoriaSede) => {
@@ -4552,11 +4556,19 @@ export default function App() {
                     serviciosDelDia.map((serv) => (
                       <View key={serv.id} style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, marginBottom: 18, padding: anchoVentana < 600 ? 12 : 18, borderRadius: 22, borderWidth: 1, shadowColor: "#26345D", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 }]}>
                         <View style={[styles.eventCardHeaderRow, { alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 10 }]}>
-                          <View style={{ flex: 1, minWidth: anchoVentana < 600 ? "100%" : 180, backgroundColor: t.primary + "12", borderRadius: 14, padding: 12, borderLeftWidth: 4, borderLeftColor: t.primary }}>
-                            <Text style={{ color: t.primary, fontSize: 9, fontWeight: "800", letterSpacing: 1.1, marginBottom: 4 }}>SERVICIO PROGRAMADO</Text>
+                          <TouchableOpacity
+                            activeOpacity={0.82}
+                            onPress={() => setServiciosExpandidos(actual => ({ ...actual, [String(serv.id)]: !actual[String(serv.id)] }))}
+                            style={{ flex: 1, minWidth: anchoVentana < 600 ? "100%" : 180, backgroundColor: t.primary + "12", borderRadius: 14, padding: 12, borderLeftWidth: 4, borderLeftColor: t.primary }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                              <Text style={{ color: t.primary, fontSize: 9, fontWeight: "800", letterSpacing: 1.1, marginBottom: 4 }}>SERVICIO PROGRAMADO</Text>
+                              <Text style={{ color: t.primary, fontSize: 19, fontWeight: "900" }}>{serviciosExpandidos[String(serv.id)] ? "⌃" : "⌄"}</Text>
+                            </View>
                             <Text style={[styles.eventMainTitle, { color: t.textMain, fontSize: anchoVentana < 600 ? 17 : 19, lineHeight: 24 }]}>{serv.titulo}</Text>
                             <Text style={{ color: t.textSub, fontSize: 10, marginTop: 4 }}>📅 {fechaActualClave}</Text>
-                          </View>
+                            {!serviciosExpandidos[String(serv.id)] && <Text style={{ color: t.textSub, fontSize: 10, marginTop: 7 }}>Toca para ver ocupación, disponibilidad y repertorio</Text>}
+                          </TouchableOpacity>
                           {(puedeEditarServicioMusical(serv)) && (
                             <View style={{ flexDirection: "row", gap: 4 }}>
                               <TouchableOpacity
@@ -4574,16 +4586,20 @@ export default function App() {
                                 <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>✏️ Modificar</Text>
                               </TouchableOpacity>
                               {esAdminOLider && (
-                                <TouchableOpacity
-                                  style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B45309" }]}
-                                  onPress={() => archivarServicio(serv)}
-                                >
-                                  <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>Archivar</Text>
-                                </TouchableOpacity>
+                                <>
+                                  <TouchableOpacity
+                                    style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B91C1C" }]}
+                                    onPress={() => eliminarServicio(serv)}
+                                  >
+                                    <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>🗑 Eliminar</Text>
+                                  </TouchableOpacity>
+                                </>
                               )}
                             </View>
                           )}
                         </View>
+                        {serviciosExpandidos[String(serv.id)] ? (
+                        <>
                         {serv.observaciones && serv.observaciones !== "Sin observaciones" && (
                           <View style={{ backgroundColor: t.bg, borderRadius: 10, padding: 10, marginBottom: 8 }}><Text style={{ color: t.textSub, fontSize: 11, lineHeight: 17 }}>📝 {serv.observaciones}</Text></View>
                         )}
@@ -4740,6 +4756,8 @@ export default function App() {
                             <Text style={[styles.actionBtnText, { fontSize: 12 }]}>Postularme (Confirmar asistencia)</Text>
                           </TouchableOpacity>
                         </View>
+                        </>
+                        ) : null}
                       </View>
                     ))
                   ) : (

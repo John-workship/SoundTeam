@@ -3899,7 +3899,7 @@ export default function App() {
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0, width: esEscritorio ? undefined : "100%", height: esEscritorio ? "100%" : undefined, position: "relative" }}>
-          <View style={[styles.header, esMovil && styles.headerMobile, esTablet && styles.headerTablet, { backgroundColor: t.cardBg, borderBottomColor: t.border }]}>
+          <View style={[styles.header, esMovil && styles.headerMobile, esTablet && styles.headerTablet, { backgroundColor: t.cardBg, borderBottomColor: t.border, position: "relative", zIndex: 10040, elevation: 10040 }]}>
             <View style={[styles.headerTopRow, anchoVentana < 900 && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
               <View style={anchoVentana < 900 ? { width: "100%", minWidth: 0, flexShrink: 1, alignSelf: "stretch" } : { flex: 1, minWidth: 0 }}>
                 <Text style={[styles.headerTitle, { color: t.textMain }]}>SoundTeam • {sedeActual.nombre}</Text>

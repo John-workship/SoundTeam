@@ -3227,40 +3227,6 @@ export default function App() {
     <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg, ...(esModoProyeccion ? { position: "relative" } : {}) }]}>
       {sesionIniciada && !esModoProyeccion && (
         <>
-          <TouchableOpacity
-            onPress={async () => { const abrir = !mostrarNotificaciones; setMostrarNotificaciones(abrir); if (abrir) { await cargarNotificaciones(); if (actorIntegranteId && organizacionId) { await supabase.rpc("soundteam_marcar_notificaciones_leidas_v1", { p_organizacion_id: organizacionId, p_actor_integrante_id: actorIntegranteId }); setNotificaciones(prev => prev.map(n => ({ ...n, leida_en: n.leida_en || new Date().toISOString() }))); } } }}
-            style={{ position: "absolute", top: esMovil ? 8 : 12, right: 12, zIndex: 10020, backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 5 }}
-            accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
-          >
-            <Text style={{ color: t.textMain, fontSize: 17 }}>🔔</Text>
-            {notificaciones.filter(n => !n.leida_en).length > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{notificaciones.filter(n => !n.leida_en).length}</Text>}
-          </TouchableOpacity>
-          {mostrarNotificaciones && (
-            <View style={{ position: "absolute", top: 58, right: 10, zIndex: 10030, width: Math.min(anchoVentana - 20, 370), maxHeight: "72%", backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Notificaciones</Text>
-                <TouchableOpacity onPress={() => setMostrarNotificaciones(false)}><Text style={{ color: t.primary, fontWeight: "900", fontSize: 18 }}>×</Text></TouchableOpacity>
-              </View>
-              <ScrollView>
-                {notificaciones.length === 0 ? <Text style={{ color: t.textSub, fontSize: 12, paddingVertical: 18, textAlign: "center" }}>No tienes notificaciones.</Text> : notificaciones.map(n => (
-                  <View key={n.id} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingVertical: 10 }}>
-                    <Text style={{ color: t.textMain, fontWeight: "800", fontSize: 12 }}>{n.titulo}</Text>
-                    <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 17, marginTop: 3 }}>{n.mensaje}</Text>
-                    {n.tipo === "nueva_asignacion" && n.respuesta === "pendiente" ? (
-                      <View style={{ flexDirection: "row", gap: 7, marginTop: 8 }}>
-                        <TouchableOpacity onPress={() => responderNotificacion(n.id, "aceptado")} style={{ backgroundColor: "#15803D", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Aceptar</Text></TouchableOpacity>
-                        <TouchableOpacity onPress={() => responderNotificacion(n.id, "no_puede_asistir")} style={{ backgroundColor: "#B91C1C", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>No puedo asistir</Text></TouchableOpacity>
-                      </View>
-                    ) : (
-                      <Text style={{ color: n.respuesta === "aceptado" ? "#22C55E" : n.respuesta === "no_puede_asistir" ? "#F87171" : t.textSub, fontSize: 10, fontWeight: "800", marginTop: 5 }}>
-                        {n.respuesta === "aceptado" ? "✓ Aceptado" : n.respuesta === "no_puede_asistir" ? "No puede asistir" : "Aviso informativo"}
-                      </Text>
-                    )}
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          )}
           {modalAsignarServicioVisible && (
             <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 10040, backgroundColor: "rgba(0,0,0,0.72)", justifyContent: "center", alignItems: "center", padding: 18 }}>
               <View style={{ width: "100%", maxWidth: 430, maxHeight: "82%", backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 16, padding: 16 }}>
@@ -3942,6 +3908,42 @@ export default function App() {
                 </Text>
               </View>
               <View style={[styles.headerActions, anchoVentana < 900 && { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", alignItems: "center", gap: 8 }]}>
+                <View style={{ position: "relative", zIndex: 10030 }}>
+                  <TouchableOpacity
+                    onPress={async () => { const abrir = !mostrarNotificaciones; setMostrarNotificaciones(abrir); if (abrir) { await cargarNotificaciones(); if (actorIntegranteId && organizacionId) { await supabase.rpc("soundteam_marcar_notificaciones_leidas_v1", { p_organizacion_id: organizacionId, p_actor_integrante_id: actorIntegranteId }); setNotificaciones(prev => prev.map(n => ({ ...n, leida_en: n.leida_en || new Date().toISOString() }))); } } }}
+                    style={{ backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 22, paddingHorizontal: 12, paddingVertical: 8, minHeight: 34, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 }}
+                    accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
+                  >
+                    <Text style={{ color: t.textMain, fontSize: 17 }}>🔔</Text>
+                    {notificaciones.filter(n => !n.leida_en).length > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{notificaciones.filter(n => !n.leida_en).length}</Text>}
+                  </TouchableOpacity>
+                  {mostrarNotificaciones && (
+                    <View style={{ position: "absolute", top: 42, right: 0, zIndex: 10030, width: Math.min(anchoVentana - 32, 370), maxHeight: Math.min(520, anchoVentana < 600 ? 420 : 520), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                        <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Notificaciones</Text>
+                        <TouchableOpacity onPress={() => setMostrarNotificaciones(false)}><Text style={{ color: t.primary, fontWeight: "900", fontSize: 18 }}>×</Text></TouchableOpacity>
+                      </View>
+                      <ScrollView>
+                        {notificaciones.length === 0 ? <Text style={{ color: t.textSub, fontSize: 12, paddingVertical: 18, textAlign: "center" }}>No tienes notificaciones.</Text> : notificaciones.map(n => (
+                          <View key={n.id} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingVertical: 10 }}>
+                            <Text style={{ color: t.textMain, fontWeight: "800", fontSize: 12 }}>{n.titulo}</Text>
+                            <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 17, marginTop: 3 }}>{n.mensaje}</Text>
+                            {n.tipo === "nueva_asignacion" && n.respuesta === "pendiente" ? (
+                              <View style={{ flexDirection: "row", gap: 7, marginTop: 8 }}>
+                                <TouchableOpacity onPress={() => responderNotificacion(n.id, "aceptado")} style={{ backgroundColor: "#15803D", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Aceptar</Text></TouchableOpacity>
+                                <TouchableOpacity onPress={() => responderNotificacion(n.id, "no_puede_asistir")} style={{ backgroundColor: "#B91C1C", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>No puedo asistir</Text></TouchableOpacity>
+                              </View>
+                            ) : (
+                              <Text style={{ color: n.respuesta === "aceptado" ? "#22C55E" : n.respuesta === "no_puede_asistir" ? "#F87171" : t.textSub, fontSize: 10, fontWeight: "800", marginTop: 5 }}>
+                                {n.respuesta === "aceptado" ? "✓ Aceptado" : n.respuesta === "no_puede_asistir" ? "No puede asistir" : "Aviso informativo"}
+                              </Text>
+                            )}
+                          </View>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  )}
+                </View>
                 <TouchableOpacity style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={volverASeleccionPerfiles}>
                   <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>Cambiar perfil</Text>
                 </TouchableOpacity>

@@ -2304,6 +2304,28 @@ export default function App() {
     alert(data ? "Invitación revocada." : "Este perfil no tiene una invitación pendiente.");
   };
 
+  const eliminarServicio = async (servicio) => {
+    if (!organizacionId || !actorIntegranteId || !servicio?.id || !esAdminOLider) return;
+    const confirmado = confirm(
+      `¿Eliminar definitivamente "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Se borrarán también sus asignaciones, notificaciones y mensajes del chat. Esta acción no se puede deshacer.`
+    );
+    if (!confirmado) return;
+    const { error } = await supabase.rpc("soundteam_eliminar_servicio_v1", {
+      p_servicio_id: Number(servicio.id),
+      p_actor_integrante_id: actorIntegranteId,
+    });
+    if (error) {
+      alert(`No se pudo eliminar el evento: ${error.message}`);
+      return;
+    }
+    if (String(idServicioChatActivo) === String(servicio.id)) {
+      setIdServicioChatActivo(null);
+      setMensajesChat([]);
+    }
+    await Promise.all([cargarServiciosSupabase(), cargarServiciosChatSupabase()]);
+    alert("Evento eliminado definitivamente.");
+  };
+
   const archivarServicio = async (servicio) => {
     if (!organizacionId || !actorIntegranteId || !servicio?.id) return;
     if (!confirm(`¿Archivar "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Se conservarán el setlist, las asignaciones y el historial.`)) return;
@@ -4574,12 +4596,20 @@ export default function App() {
                                 <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>✏️ Modificar</Text>
                               </TouchableOpacity>
                               {esAdminOLider && (
-                                <TouchableOpacity
-                                  style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B45309" }]}
-                                  onPress={() => archivarServicio(serv)}
-                                >
-                                  <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>Archivar</Text>
-                                </TouchableOpacity>
+                                <>
+                                  <TouchableOpacity
+                                    style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B45309" }]}
+                                    onPress={() => archivarServicio(serv)}
+                                  >
+                                    <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>Archivar</Text>
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B91C1C" }]}
+                                    onPress={() => eliminarServicio(serv)}
+                                  >
+                                    <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>🗑 Eliminar</Text>
+                                  </TouchableOpacity>
+                                </>
                               )}
                             </View>
                           )}

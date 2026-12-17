@@ -3899,7 +3899,7 @@ export default function App() {
             </View>
           )}
           <View style={{ flex: 1, minWidth: 0, width: esEscritorio ? undefined : "100%", height: esEscritorio ? "100%" : undefined, position: "relative" }}>
-          <View style={[styles.header, esMovil && styles.headerMobile, esTablet && styles.headerTablet, { backgroundColor: t.cardBg, borderBottomColor: t.border }]}>
+          <View style={[styles.header, esMovil && styles.headerMobile, esTablet && styles.headerTablet, { backgroundColor: t.cardBg, borderBottomColor: t.border, position: "relative", zIndex: 10040, elevation: 10040 }]}>
             <View style={[styles.headerTopRow, anchoVentana < 900 && { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
               <View style={anchoVentana < 900 ? { width: "100%", minWidth: 0, flexShrink: 1, alignSelf: "stretch" } : { flex: 1, minWidth: 0 }}>
                 <Text style={[styles.headerTitle, { color: t.textMain }]}>SoundTeam • {sedeActual.nombre}</Text>
@@ -3918,12 +3918,12 @@ export default function App() {
                     {notificaciones.filter(n => !n.leida_en).length > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{notificaciones.filter(n => !n.leida_en).length}</Text>}
                   </TouchableOpacity>
                   {mostrarNotificaciones && (
-                    <View style={{ position: "absolute", top: 42, right: 0, zIndex: 10030, width: Math.min(anchoVentana - 32, 370), maxHeight: Math.min(520, anchoVentana < 600 ? 420 : 520), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
+                    <View style={{ position: "absolute", top: 78, right: 0, zIndex: 10030, width: Math.min(anchoVentana - 32, 370), height: Math.min(520, anchoVentana < 600 ? 420 : 480), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                         <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Notificaciones</Text>
                         <TouchableOpacity onPress={() => setMostrarNotificaciones(false)}><Text style={{ color: t.primary, fontWeight: "900", fontSize: 18 }}>×</Text></TouchableOpacity>
                       </View>
-                      <ScrollView>
+                      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 4 }}>
                         {notificaciones.length === 0 ? <Text style={{ color: t.textSub, fontSize: 12, paddingVertical: 18, textAlign: "center" }}>No tienes notificaciones.</Text> : notificaciones.map(n => (
                           <View key={n.id} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingVertical: 10 }}>
                             <Text style={{ color: t.textMain, fontWeight: "800", fontSize: 12 }}>{n.titulo}</Text>

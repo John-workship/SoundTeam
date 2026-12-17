@@ -2326,25 +2326,6 @@ export default function App() {
     alert("Evento eliminado definitivamente.");
   };
 
-  const archivarServicio = async (servicio) => {
-    if (!organizacionId || !actorIntegranteId || !servicio?.id) return;
-    if (!confirm(`¿Archivar "${servicio.titulo || "Servicio"}" del ${servicio.fecha}? Se conservarán el setlist, las asignaciones y el historial.`)) return;
-    const { error } = await supabase.rpc("soundteam_archivar_servicio_v2", {
-      p_servicio_id: servicio.id,
-      p_actor_integrante_id: actorIntegranteId,
-    });
-    if (error) {
-      alert(`No se pudo archivar el servicio: ${error.message}`);
-      return;
-    }
-    if (String(idServicioChatActivo) === String(servicio.id)) {
-      setIdServicioChatActivo(null);
-      setMensajesChat([]);
-    }
-    await Promise.all([cargarServiciosSupabase(), cargarServiciosChatSupabase()]);
-    alert("Servicio archivado. Su historial se conservó.");
-  };
-
   const cargarAuditoria = async (sedeFiltro = filtroAuditoriaSede) => {
     if (!organizacionId || !actorIntegranteId) return;
     setCargandoAuditoria(true);
@@ -4597,12 +4578,6 @@ export default function App() {
                               </TouchableOpacity>
                               {esAdminOLider && (
                                 <>
-                                  <TouchableOpacity
-                                    style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B45309" }]}
-                                    onPress={() => archivarServicio(serv)}
-                                  >
-                                    <Text style={{ fontSize: 10, color: "#FFFFFF", fontWeight: "bold" }}>Archivar</Text>
-                                  </TouchableOpacity>
                                   <TouchableOpacity
                                     style={[styles.deleteServiceBtn, { paddingVertical: 2, paddingHorizontal: 5, backgroundColor: "#B91C1C" }]}
                                     onPress={() => eliminarServicio(serv)}

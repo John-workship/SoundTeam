@@ -545,6 +545,7 @@ export default function App() {
   const [mesSeleccionadoObj, setMesSeleccionadoObj] = useState(listaMesesDinamicos[0]);
   const [diaSeleccionado, setDiaSeleccionado] = useState(fechaActualObj.getDate());
   const [mostrarCalendarioEventos, setMostrarCalendarioEventos] = useState(false);
+  const [serviciosExpandidos, setServiciosExpandidos] = useState({});
   const esDomingoSeleccionado = new Date(mesSeleccionadoObj.year, mesSeleccionadoObj.mesIndex, diaSeleccionado).getDay() === 0;
 
   const [servicios, setServicios] = useState([]);
@@ -4555,11 +4556,19 @@ export default function App() {
                     serviciosDelDia.map((serv) => (
                       <View key={serv.id} style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.border, marginBottom: 18, padding: anchoVentana < 600 ? 12 : 18, borderRadius: 22, borderWidth: 1, shadowColor: "#26345D", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 }]}>
                         <View style={[styles.eventCardHeaderRow, { alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 10 }]}>
-                          <View style={{ flex: 1, minWidth: anchoVentana < 600 ? "100%" : 180, backgroundColor: t.primary + "12", borderRadius: 14, padding: 12, borderLeftWidth: 4, borderLeftColor: t.primary }}>
-                            <Text style={{ color: t.primary, fontSize: 9, fontWeight: "800", letterSpacing: 1.1, marginBottom: 4 }}>SERVICIO PROGRAMADO</Text>
+                          <TouchableOpacity
+                            activeOpacity={0.82}
+                            onPress={() => setServiciosExpandidos(actual => ({ ...actual, [String(serv.id)]: !actual[String(serv.id)] }))}
+                            style={{ flex: 1, minWidth: anchoVentana < 600 ? "100%" : 180, backgroundColor: t.primary + "12", borderRadius: 14, padding: 12, borderLeftWidth: 4, borderLeftColor: t.primary }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                              <Text style={{ color: t.primary, fontSize: 9, fontWeight: "800", letterSpacing: 1.1, marginBottom: 4 }}>SERVICIO PROGRAMADO</Text>
+                              <Text style={{ color: t.primary, fontSize: 19, fontWeight: "900" }}>{serviciosExpandidos[String(serv.id)] ? "⌃" : "⌄"}</Text>
+                            </View>
                             <Text style={[styles.eventMainTitle, { color: t.textMain, fontSize: anchoVentana < 600 ? 17 : 19, lineHeight: 24 }]}>{serv.titulo}</Text>
                             <Text style={{ color: t.textSub, fontSize: 10, marginTop: 4 }}>📅 {fechaActualClave}</Text>
-                          </View>
+                            {!serviciosExpandidos[String(serv.id)] && <Text style={{ color: t.textSub, fontSize: 10, marginTop: 7 }}>Toca para ver ocupación, disponibilidad y repertorio</Text>}
+                          </TouchableOpacity>
                           {(puedeEditarServicioMusical(serv)) && (
                             <View style={{ flexDirection: "row", gap: 4 }}>
                               <TouchableOpacity
@@ -4589,6 +4598,8 @@ export default function App() {
                             </View>
                           )}
                         </View>
+                        {serviciosExpandidos[String(serv.id)] ? (
+                        <>
                         {serv.observaciones && serv.observaciones !== "Sin observaciones" && (
                           <View style={{ backgroundColor: t.bg, borderRadius: 10, padding: 10, marginBottom: 8 }}><Text style={{ color: t.textSub, fontSize: 11, lineHeight: 17 }}>📝 {serv.observaciones}</Text></View>
                         )}
@@ -4745,6 +4756,8 @@ export default function App() {
                             <Text style={[styles.actionBtnText, { fontSize: 12 }]}>Postularme (Confirmar asistencia)</Text>
                           </TouchableOpacity>
                         </View>
+                        </>
+                        ) : null}
                       </View>
                     ))
                   ) : (

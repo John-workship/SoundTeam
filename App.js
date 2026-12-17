@@ -726,6 +726,7 @@ export default function App() {
   const [modalPostularVisible, setModalPostularVisible] = useState(false);
   const [notificaciones, setNotificaciones] = useState([]);
   const [mostrarNotificaciones, setMostrarNotificaciones] = useState(false);
+  const [mesesNotificacionesExpandidos, setMesesNotificacionesExpandidos] = useState({});
   const [modalAsignarServicioVisible, setModalAsignarServicioVisible] = useState(false);
   const [servicioAsignarObjetivo, setServicioAsignarObjetivo] = useState(null);
   const [rolAsignarObjetivo, setRolAsignarObjetivo] = useState("");
@@ -3223,6 +3224,18 @@ export default function App() {
     );
   }
 
+  const programacionesPendientes = notificaciones.filter(n => n.tipo === "nueva_asignacion" && n.respuesta === "pendiente");
+  const avisosInformativos = notificaciones.filter(n => n.tipo !== "nueva_asignacion" && !n.leida_en);
+  const programacionesPorMes = programacionesPendientes.reduce((grupos, n) => {
+    const fechaServicio = String(n.mensaje || "").match(/\((\d{4}-\d{2}-\d{2})\)/)?.[1] || String(n.creado_en || "").slice(0, 10);
+    const claveMes = /^\d{4}-\d{2}/.test(fechaServicio) ? fechaServicio.slice(0, 7) : "sin-fecha";
+    if (!grupos[claveMes]) grupos[claveMes] = [];
+    grupos[claveMes].push(n);
+    return grupos;
+  }, {});
+  const mesesProgramados = Object.keys(programacionesPorMes).sort((a, b) => b.localeCompare(a));
+  const totalAvisosCampana = programacionesPendientes.length + avisosInformativos.length;
+
   return (
     <View style={[styles.container, { backgroundColor: esModoProyeccion ? "#000000" : t.bg, ...(esModoProyeccion ? { position: "relative" } : {}) }]}>
       {sesionIniciada && !esModoProyeccion && (
@@ -3915,7 +3928,7 @@ export default function App() {
                     accessibilityRole="button" accessibilityLabel="Abrir notificaciones"
                   >
                     <Text style={{ color: t.textMain, fontSize: 17 }}>🔔</Text>
-                    {notificaciones.filter(n => !n.leida_en).length > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{notificaciones.filter(n => !n.leida_en).length}</Text>}
+                    {totalAvisosCampana > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{totalAvisosCampana}</Text>}
                   </TouchableOpacity>
                   {mostrarNotificaciones && (
                     <View style={{ position: "absolute", top: 78, right: 0, zIndex: 10030, width: Math.min(anchoVentana - 32, 370), height: Math.min(520, anchoVentana < 600 ? 420 : 480), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
@@ -3924,22 +3937,43 @@ export default function App() {
                         <TouchableOpacity onPress={() => setMostrarNotificaciones(false)}><Text style={{ color: t.primary, fontWeight: "900", fontSize: 18 }}>×</Text></TouchableOpacity>
                       </View>
                       <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 4 }}>
-                        {notificaciones.length === 0 ? <Text style={{ color: t.textSub, fontSize: 12, paddingVertical: 18, textAlign: "center" }}>No tienes notificaciones.</Text> : notificaciones.map(n => (
-                          <View key={n.id} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingVertical: 10 }}>
-                            <Text style={{ color: t.textMain, fontWeight: "800", fontSize: 12 }}>{n.titulo}</Text>
-                            <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 17, marginTop: 3 }}>{n.mensaje}</Text>
-                            {n.tipo === "nueva_asignacion" && n.respuesta === "pendiente" ? (
-                              <View style={{ flexDirection: "row", gap: 7, marginTop: 8 }}>
-                                <TouchableOpacity onPress={() => responderNotificacion(n.id, "aceptado")} style={{ backgroundColor: "#15803D", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Aceptar</Text></TouchableOpacity>
-                                <TouchableOpacity onPress={() => responderNotificacion(n.id, "no_puede_asistir")} style={{ backgroundColor: "#B91C1C", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>No puedo asistir</Text></TouchableOpacity>
+                        {totalAvisosCampana === 0 ? <Text style={{ color: t.textSub, fontSize: 12, paddingVertical: 18, textAlign: "center" }}>No tienes notificaciones pendientes.</Text> : (
+                          <>
+                            {mesesProgramados.map(claveMes => {
+                              const [anio, mes] = claveMes.split("-").map(Number);
+                              const etiquetaMes = claveMes === "sin-fecha" ? "Programaciones sin fecha" : new Date(anio, mes - 1, 1).toLocaleDateString("es-CO", { month: "long", year: "numeric" });
+                              const abiertas = !!mesesNotificacionesExpandidos[claveMes];
+                              const itemsMes = programacionesPorMes[claveMes] || [];
+                              return (
+                                <View key={claveMes} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingVertical: 9 }}>
+                                  <TouchableOpacity onPress={() => setMesesNotificacionesExpandidos(actual => ({ ...actual, [claveMes]: !actual[claveMes] }))} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 5 }}>
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={{ color: t.textMain, fontWeight: "900", fontSize: 12, textTransform: "capitalize" }}>Tus programaciones · {etiquetaMes}</Text>
+                                      <Text style={{ color: t.textSub, fontSize: 10, marginTop: 3 }}>{itemsMes.length} {itemsMes.length === 1 ? "servicio por confirmar" : "servicios por confirmar"}</Text>
+                                    </View>
+                                    <Text style={{ color: t.primary, fontSize: 17, fontWeight: "900" }}>{abiertas ? "−" : "+"}</Text>
+                                  </TouchableOpacity>
+                                  {abiertas && itemsMes.map(n => (
+                                    <View key={n.id} style={{ backgroundColor: t.bg, borderRadius: 9, padding: 9, marginTop: 7, borderWidth: 1, borderColor: t.border }}>
+                                      <Text style={{ color: t.textMain, fontWeight: "800", fontSize: 11 }}>{n.mensaje}</Text>
+                                      <View style={{ flexDirection: "row", gap: 7, marginTop: 8, flexWrap: "wrap" }}>
+                                        <TouchableOpacity onPress={() => responderNotificacion(n.id, "aceptado")} style={{ backgroundColor: "#15803D", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>Aceptar</Text></TouchableOpacity>
+                                        <TouchableOpacity onPress={() => responderNotificacion(n.id, "no_puede_asistir")} style={{ backgroundColor: "#B91C1C", borderRadius: 7, paddingHorizontal: 10, paddingVertical: 7 }}><Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>No puedo asistir</Text></TouchableOpacity>
+                                      </View>
+                                    </View>
+                                  ))}
+                                </View>
+                              );
+                            })}
+                            {avisosInformativos.map(n => (
+                              <View key={n.id} style={{ borderTopWidth: 1, borderTopColor: t.border, paddingVertical: 10 }}>
+                                <Text style={{ color: t.textMain, fontWeight: "800", fontSize: 12 }}>{n.titulo}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 17, marginTop: 3 }}>{n.mensaje}</Text>
+                                <Text style={{ color: t.textSub, fontSize: 10, fontWeight: "800", marginTop: 5 }}>Aviso informativo</Text>
                               </View>
-                            ) : (
-                              <Text style={{ color: n.respuesta === "aceptado" ? "#22C55E" : n.respuesta === "no_puede_asistir" ? "#F87171" : t.textSub, fontSize: 10, fontWeight: "800", marginTop: 5 }}>
-                                {n.respuesta === "aceptado" ? "✓ Aceptado" : n.respuesta === "no_puede_asistir" ? "No puede asistir" : "Aviso informativo"}
-                              </Text>
-                            )}
-                          </View>
-                        ))}
+                            ))}
+                          </>
+                        )}
                       </ScrollView>
                     </View>
                   )}

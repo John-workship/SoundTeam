@@ -1,4 +1,5 @@
 name: SoundTeam Desktop Installers
+run-name: Build desktop installers
 
 on:
   push:

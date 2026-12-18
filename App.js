@@ -2025,6 +2025,35 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    let activo = true;
+    const procesarRetornoGoogle = async (url) => {
+      if (!url || !activo) return;
+      try {
+        const recibido = new URL(url);
+        const errorOAuth = recibido.searchParams.get("error_description") || recibido.searchParams.get("error");
+        if (errorOAuth) {
+          setErrorAuth(`Google no autorizó el acceso: ${errorOAuth}`);
+          return;
+        }
+        const code = recibido.searchParams.get("code");
+        if (code) {
+          setCargandoAuth(true);
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) setErrorAuth(`No se pudo completar el inicio de sesión: ${error.message}`);
+        }
+      } catch (error) {
+        setErrorAuth(`No se pudo procesar el retorno de Google: ${error.message}`);
+      } finally {
+        if (activo) setCargandoAuth(false);
+      }
+    };
+    const subscription = Linking.addEventListener("url", ({ url }) => procesarRetornoGoogle(url));
+    Linking.getInitialURL().then(procesarRetornoGoogle).catch(() => {});
+    return () => { activo = false; subscription.remove(); };
+  }, []);
+
   const handleGoogleLogin = async () => {
     if (!isSupabaseConfigured) {
       setErrorAuth("Supabase no está configurado.");
@@ -2035,12 +2064,19 @@ export default function App() {
     setCargandoAuth(true);
     setErrorAuth("");
     try {
-      const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
-      const { error } = await supabase.auth.signInWithOAuth({
+      const esWeb = Platform.OS === "web";
+      const redirectTo = esWeb
+        ? (typeof window !== "undefined" && window.location ? `${window.location.origin}/` : undefined)
+        : "soundteam://auth/callback";
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo }
+        options: { redirectTo, skipBrowserRedirect: !esWeb }
       });
-      if (error) setErrorAuth(`No se pudo iniciar sesión con Google: ${error.message}`);
+      if (error) throw error;
+      if (!esWeb) {
+        if (!data?.url) throw new Error("Supabase no devolvió la dirección de autenticación.");
+        await Linking.openURL(data.url);
+      }
     } catch (error) {
       setErrorAuth(`Error al conectar con Google: ${error.message}`);
     } finally {

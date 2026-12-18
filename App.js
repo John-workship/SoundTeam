@@ -2027,6 +2027,7 @@ export default function App() {
 
   useEffect(() => {
     const tauri = typeof window !== "undefined" ? window.__TAURI__ : null;
+    // Desktop OAuth uses the registered soundteam:// callback through Tauri deep links.
     const esTauri = Boolean(tauri?.deepLink);
     if (Platform.OS === "web" && !esTauri) return;
     let activo = true;

@@ -1,0 +1,54 @@
+name: SoundTeam installable web validation
+
+on:
+  pull_request:
+    branches: [soundteam-2.0]
+    paths:
+      - "App.js"
+      - "index.js"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "public/**"
+      - ".github/workflows/installable-web-check.yml"
+  push:
+    branches: [feat/instalables-multiplataforma]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Export web build
+        run: npm run build:web
+
+      - name: Verify PWA assets in export
+        run: |
+          test -f dist/manifest.json
+          test -f dist/sw.js
+          test -f dist/icon.svg
+          grep -q 'rel="manifest"' dist/index.html
+
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundteam-web-installable-preview
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

@@ -39,11 +39,24 @@ jobs:
         run: npm run build:web
 
       - name: Verify PWA assets in export
+        shell: bash
         run: |
+          echo "Exported files:"
+          find dist -maxdepth 2 -type f | sort | head -100
+          echo "Checking PWA assets:"
+          for file in manifest.json sw.js icon.svg index.html; do
+            if [ -f "dist/$file" ]; then
+              echo "OK: dist/$file"
+            else
+              echo "MISSING: dist/$file"
+            fi
+          done
+          echo "Manifest reference in index.html:"
+          grep -n -i 'manifest' dist/index.html || true
           test -f dist/manifest.json
           test -f dist/sw.js
           test -f dist/icon.svg
-          grep -q 'rel="manifest"' dist/index.html
+          grep -qi 'rel=["\\047]manifest["\\047]' dist/index.html
 
       - name: Upload preview artifact
         uses: actions/upload-artifact@v4

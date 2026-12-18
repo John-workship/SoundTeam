@@ -2070,7 +2070,11 @@ export default function App() {
         : "soundteam://auth/callback";
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo, skipBrowserRedirect: !esWeb }
+        options: {
+          redirectTo,
+          skipBrowserRedirect: !esWeb,
+          queryParams: { prompt: "select_account" }
+        }
       });
       if (error) throw error;
       if (!esWeb) {

@@ -2026,12 +2026,16 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (Platform.OS === "web") return;
+    const tauri = typeof window !== "undefined" ? window.__TAURI__ : null;
+    const esTauri = Boolean(tauri?.deepLink);
+    if (Platform.OS === "web" && !esTauri) return;
     let activo = true;
+    let liberarDeepLink = null;
     const procesarRetornoGoogle = async (url) => {
       if (!url || !activo) return;
       try {
         const recibido = new URL(url);
+        if (recibido.protocol !== "soundteam:") return;
         const errorOAuth = recibido.searchParams.get("error_description") || recibido.searchParams.get("error");
         if (errorOAuth) {
           setErrorAuth(`Google no autorizó el acceso: ${errorOAuth}`);
@@ -2049,6 +2053,23 @@ export default function App() {
         if (activo) setCargandoAuth(false);
       }
     };
+    if (esTauri) {
+      tauri.deepLink.getCurrent().then((urls) => {
+        if (Array.isArray(urls)) urls.forEach(procesarRetornoGoogle);
+      }).catch(() => {});
+      tauri.deepLink.onOpenUrl((urls) => {
+        if (Array.isArray(urls)) urls.forEach(procesarRetornoGoogle);
+      }).then((unlisten) => {
+        if (activo) liberarDeepLink = unlisten;
+        else unlisten();
+      }).catch((error) => {
+        if (activo) setErrorAuth(`No se pudo activar el retorno de Google: ${error.message}`);
+      });
+      return () => {
+        activo = false;
+        if (liberarDeepLink) liberarDeepLink();
+      };
+    }
     const subscription = Linking.addEventListener("url", ({ url }) => procesarRetornoGoogle(url));
     Linking.getInitialURL().then(procesarRetornoGoogle).catch(() => {});
     return () => { activo = false; subscription.remove(); };
@@ -2065,19 +2086,24 @@ export default function App() {
     setErrorAuth("");
     try {
       const esWeb = Platform.OS === "web";
-      const redirectTo = esWeb
+      const tauri = esWeb && typeof window !== "undefined" ? window.__TAURI__ : null;
+      const esTauri = Boolean(tauri?.opener && tauri?.deepLink);
+      const redirectTo = esWeb && !esTauri
         ? (typeof window !== "undefined" && window.location ? `${window.location.origin}/` : undefined)
         : "soundteam://auth/callback";
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo,
-          skipBrowserRedirect: !esWeb,
+          skipBrowserRedirect: !esWeb || esTauri,
           queryParams: { prompt: "select_account" }
         }
       });
       if (error) throw error;
-      if (!esWeb) {
+      if (esTauri) {
+        if (!data?.url) throw new Error("Supabase no devolvió la dirección de autenticación.");
+        await tauri.opener.openUrl(data.url);
+      } else if (!esWeb) {
         if (!data?.url) throw new Error("Supabase no devolvió la dirección de autenticación.");
         await Linking.openURL(data.url);
       }

@@ -1,50 +1,15 @@
-const CACHE_NAME = "soundteam-pwa-v1";
-const APP_SHELL = ["/", "/manifest.json"];
+// SoundTeam PWA: installability only, online-first behavior.
+// Do not cache authenticated HTML, Supabase responses, API data, or user files.
+// The application continues to load fresh content from the existing production
+// deployment and Supabase backend whenever the device is online.
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
-  );
+self.addEventListener("install", () => {
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("soundteam-pwa-") && key !== CACHE_NAME).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin) return;
-
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put("/", copy));
-        return response;
-      }).catch(() => caches.match("/"))
-    );
-    return;
-  }
-
-  if (url.pathname === "/manifest.json" || url.pathname.startsWith("/_expo/")) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        const network = fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        });
-        return network.catch(() => cached);
-      })
-    );
-  }
-});
+// Intentionally no fetch handler: requests use the normal browser network
+// path. This avoids stale authenticated screens and cached private data.

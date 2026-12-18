@@ -18,7 +18,8 @@
     "@expo/vector-icons": "^15.0.3",
     "react-native-paper": "^4.9.2",
     "@supabase/supabase-js": "^2.57.4",
-    "expo-image-picker": "~17.0.10"
+    "expo-image-picker": "~17.0.10",
+    "expo-font": "~14.0.12"
   },
   "private": true,
   "overrides": {

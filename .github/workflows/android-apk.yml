@@ -12,6 +12,7 @@ on:
       - "app.json"
       - "assets/**"
       - ".github/workflows/android-apk.yml"
+      - ".github/scripts/**"
   workflow_dispatch:
 
 permissions:

@@ -2025,6 +2025,57 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    const tauri = typeof window !== "undefined" ? window.__TAURI__ : null;
+    // Desktop OAuth uses the registered soundteam:// callback through Tauri deep links.
+    const esTauri = Boolean(tauri?.deepLink);
+    if (Platform.OS === "web" && !esTauri) return;
+    let activo = true;
+    let liberarDeepLink = null;
+    const procesarRetornoGoogle = async (url) => {
+      if (!url || !activo) return;
+      try {
+        const recibido = new URL(url);
+        if (recibido.protocol !== "soundteam:") return;
+        const errorOAuth = recibido.searchParams.get("error_description") || recibido.searchParams.get("error");
+        if (errorOAuth) {
+          setErrorAuth(`Google no autorizó el acceso: ${errorOAuth}`);
+          return;
+        }
+        const code = recibido.searchParams.get("code");
+        if (code) {
+          setCargandoAuth(true);
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) setErrorAuth(`No se pudo completar el inicio de sesión: ${error.message}`);
+        }
+      } catch (error) {
+        setErrorAuth(`No se pudo procesar el retorno de Google: ${error.message}`);
+      } finally {
+        if (activo) setCargandoAuth(false);
+      }
+    };
+    if (esTauri) {
+      tauri.deepLink.getCurrent().then((urls) => {
+        if (Array.isArray(urls)) urls.forEach(procesarRetornoGoogle);
+      }).catch(() => {});
+      tauri.deepLink.onOpenUrl((urls) => {
+        if (Array.isArray(urls)) urls.forEach(procesarRetornoGoogle);
+      }).then((unlisten) => {
+        if (activo) liberarDeepLink = unlisten;
+        else unlisten();
+      }).catch((error) => {
+        if (activo) setErrorAuth(`No se pudo activar el retorno de Google: ${error.message}`);
+      });
+      return () => {
+        activo = false;
+        if (liberarDeepLink) liberarDeepLink();
+      };
+    }
+    const subscription = Linking.addEventListener("url", ({ url }) => procesarRetornoGoogle(url));
+    Linking.getInitialURL().then(procesarRetornoGoogle).catch(() => {});
+    return () => { activo = false; subscription.remove(); };
+  }, []);
+
   const handleGoogleLogin = async () => {
     if (!isSupabaseConfigured) {
       setErrorAuth("Supabase no está configurado.");
@@ -2035,12 +2086,30 @@ export default function App() {
     setCargandoAuth(true);
     setErrorAuth("");
     try {
-      const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/` : undefined;
-      const { error } = await supabase.auth.signInWithOAuth({
+      const esWeb = Platform.OS === "web";
+      const tauri = esWeb && typeof window !== "undefined" ? window.__TAURI__ : null;
+      const esTauri = Boolean(tauri?.opener && tauri?.deepLink);
+      const redirectTo = esTauri
+        ? "https://soundteam-git-feat-instalables-multiplataforma-sound-team.vercel.app/auth-callback.html"
+        : esWeb
+          ? (typeof window !== "undefined" && window.location ? `${window.location.origin}/` : undefined)
+          : "soundteam://auth/callback";
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo }
+        options: {
+          redirectTo,
+          skipBrowserRedirect: !esWeb || esTauri,
+          queryParams: { prompt: "select_account" }
+        }
       });
-      if (error) setErrorAuth(`No se pudo iniciar sesión con Google: ${error.message}`);
+      if (error) throw error;
+      if (esTauri) {
+        if (!data?.url) throw new Error("Supabase no devolvió la dirección de autenticación.");
+        await tauri.opener.openUrl(data.url);
+      } else if (!esWeb) {
+        if (!data?.url) throw new Error("Supabase no devolvió la dirección de autenticación.");
+        await Linking.openURL(data.url);
+      }
     } catch (error) {
       setErrorAuth(`Error al conectar con Google: ${error.message}`);
     } finally {
@@ -5562,7 +5631,7 @@ const styles = StyleSheet.create({
   loginInput: { borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 14, marginBottom: 14, fontSize: 15, minHeight: 54, shadowColor: "#4F6BFF", shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   loginButton: { paddingVertical: 16, paddingHorizontal: 22, borderRadius: 15, alignItems: "center", minHeight: 54, justifyContent: "center", shadowColor: "#7567FF", shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 6 },
   loginButtonText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 16 },
-  header: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 18, borderBottomWidth: 1, width: "100%" },
+  header: { position: "relative", zIndex: 10030, elevation: 10030, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 18, borderBottomWidth: 1, width: "100%" },
   headerMobile: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 },
   headerTablet: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 13 },
   headerTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 },

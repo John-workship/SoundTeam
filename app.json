@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "soundteam",
+    "name": "SoundTeam",
     "slug": "snack-10b20533-5ae5-4fb9-b6a0-40bc0e5e9027",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,10 +20,13 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.soundteam.mobile",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "scheme": "soundteam"
   }
 }

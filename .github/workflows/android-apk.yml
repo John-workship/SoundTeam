@@ -1,0 +1,102 @@
+name: SoundTeam Android APK
+# Re-run the Android build against the regenerated, audited lockfile.
+on:
+  push:
+    branches: [feat/instalables-multiplataforma]
+    paths:
+      - "App.js"
+      - "index.js"
+      - "supabase.js"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "assets/**"
+      - ".github/workflows/android-apk.yml"
+      - ".github/scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soundteam-android-apk
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build installable Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Check Supabase build configuration
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$EXPO_PUBLIC_SUPABASE_URL" || (echo "::error::Missing GitHub Actions secret EXPO_PUBLIC_SUPABASE_URL" && exit 1)
+          test -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" || (echo "::error::Missing GitHub Actions secret EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" && exit 1)
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify Expo SDK native module versions
+        run: npm ls expo-font expo-modules-autolinking expo-modules-core
+      - name: Diagnose Expo tar extractor source
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const p = 'node_modules/expo/node_modules/@expo/cli/build/src/utils/npm.js';
+          const s = fs.readFileSync(p, 'utf8');
+          const terms = ['fileList', 'tarExtract', 'tar_1.extract', 'pipeline('];
+          const shown = new Set();
+          for (const term of terms) {
+            let from = 0;
+            while ((from = s.indexOf(term, from)) !== -1) {
+              const start = Math.max(0, from - 500);
+              const end = Math.min(s.length, from + 900);
+              const excerpt = s.slice(start, end);
+              if (!shown.has(excerpt)) {
+                console.log('\n--- ' + term + ' ---\n' + excerpt);
+                shown.add(excerpt);
+              }
+              from += term.length;
+              if (shown.size >= 8) break;
+            }
+            if (shown.size >= 8) break;
+          }
+          NODE
+      - name: Adapt Expo SDK 54 extractor for secure tar 8 API
+        run: node .github/scripts/patch-expo-tar8.cjs
+      - name: Verify React Native stays on Expo SDK version
+        run: |
+          npm ls react-native --all
+          node -e "const p=require('./package-lock.json'); const bad=Object.entries(p.packages).filter(([k,v])=>k.endsWith('/node_modules/react-native') && v.version !== '0.81.5'); if (bad.length) { console.error(bad); process.exit(1); }"
+      - name: Generate native Android project
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: CI=1 npx expo prebuild --platform android
+      - name: Build APK
+        working-directory: android
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Verify APK
+        run: test -s android/app/build/outputs/apk/release/app-release.apk
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundteam-android-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

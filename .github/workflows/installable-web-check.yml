@@ -1,0 +1,67 @@
+name: SoundTeam installable web validation
+
+on:
+  pull_request:
+    branches: [soundteam-2.0]
+    paths:
+      - "App.js"
+      - "index.js"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "app.json"
+      - "public/**"
+      - ".github/workflows/installable-web-check.yml"
+  push:
+    branches: [feat/instalables-multiplataforma]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Export web build
+        run: npm run build:web
+
+      - name: Verify PWA assets in export
+        shell: bash
+        run: |
+          echo "Exported files:"
+          find dist -maxdepth 2 -type f | sort | head -100
+          echo "Checking PWA assets:"
+          for file in manifest.json sw.js icon.svg index.html; do
+            if [ -f "dist/$file" ]; then
+              echo "OK: dist/$file"
+            else
+              echo "MISSING: dist/$file"
+            fi
+          done
+          echo "Manifest reference in index.html:"
+          grep -n -i 'manifest' dist/index.html || true
+          test -f dist/manifest.json
+          test -f dist/sw.js
+          test -f dist/icon.svg
+          grep -qi 'rel=["\\047]manifest["\\047]' dist/index.html
+
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soundteam-web-installable-preview
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

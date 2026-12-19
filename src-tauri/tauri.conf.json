@@ -36,11 +36,6 @@
       "desktop": {
         "schemes": ["soundteam"]
       }
-    },
-    "opener": {
-      "open": {
-        "allow": ["https://**"]
-      }
     }
   }
 }

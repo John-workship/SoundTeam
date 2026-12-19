@@ -7,7 +7,7 @@ const target = path.join(
 );
 
 if (!fs.existsSync(target)) {
-  throw new Error(\`Expo CLI tarball extractor not found: \${target}\`);
+  throw new Error('Expo CLI tarball extractor not found: ' + target);
 }
 
 let source = fs.readFileSync(target, 'utf8');
@@ -21,14 +21,14 @@ source = source.replace(legacyCall, (_match, ...args) => {
   const groups = args.at(-1);
   const extract = groups.extract;
   const options = groups.options;
-  return \`const tar8Extraction = \${extract}({
-        input: require('node:stream').Readable.toWeb(transformStream),
-        \${options}
-        filter: fileList.length
-          ? (entryPath, entry) => fileList.includes(entryPath) && (!filter || filter(entryPath, entry))
-          : filter,
-      });
-      await Promise.all([pipeline(stream, transformStream), tar8Extraction]);\`;
+  return 'const tar8Extraction = ' + extract + '({\n' +
+    '        input: require("node:stream").Readable.toWeb(transformStream),\n' +
+    '        ' + options + '\n' +
+    '        filter: fileList.length\n' +
+    '          ? (entryPath, entry) => fileList.includes(entryPath) && (!filter || filter(entryPath, entry))\n' +
+    '          : filter,\n' +
+    '      });\n' +
+    '      await Promise.all([pipeline(stream, transformStream), tar8Extraction]);';
 });
 
 fs.writeFileSync(target, source);

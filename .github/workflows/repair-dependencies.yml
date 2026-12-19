@@ -1,0 +1,46 @@
+name: Repair vulnerable dependencies
+
+on:
+  push:
+    branches: [feat/instalables-multiplataforma]
+    paths:
+      - ".github/workflows/repair-dependencies.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-repair
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: feat/instalables-multiplataforma
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install current lockfile
+        run: npm install --ignore-scripts
+      - name: Apply non-breaking security fixes only
+        run: npm audit fix --ignore-scripts
+      - name: Verify audit and preserve report
+        run: |
+          npm audit --json > dependency-audit-after.json || true
+          node -e "const a=require('./dependency-audit-after.json'); console.log(JSON.stringify(a.metadata?.vulnerabilities || {}, null, 2))"
+      - name: Commit lockfile if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Fix compatible dependency vulnerabilities"
+            git push origin HEAD:feat/instalables-multiplataforma
+          else
+            echo "No lockfile changes to commit"
+          fi

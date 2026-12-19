@@ -5,6 +5,8 @@ on:
     branches: [feat/instalables-multiplataforma]
     paths:
       - ".github/workflows/repair-dependencies.yml"
+      - "package.json"
+      - "package-lock.json"
   workflow_dispatch:
 
 permissions:

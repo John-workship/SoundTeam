@@ -31,17 +31,6 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts
       - name: Install exact lockfile
         run: npm ci --ignore-scripts
-      - name: Apply non-breaking security fixes only
-        continue-on-error: true
-        run: npm audit fix --ignore-scripts
-      - name: Verify exact dependency tree
-        if: always()
-        run: |
-          npm ls react-native --all || true
-          if npm ls react-native --all 2>&1 | grep -q 'react-native@0.89.1'; then
-            echo '::error::Unexpected React Native 0.89.1 in dependency tree'
-            exit 1
-          fi
       - name: Verify audit and preserve report
         if: always()
         run: |

@@ -1,4 +1,5 @@
 name: SoundTeam Desktop Installers
+# Re-run macOS and Windows packaging after dependency lockfile repair.
 run-name: Build desktop installers
 
 on:
@@ -44,19 +45,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
-
       - name: Install frontend dependencies
         run: npm ci
-
       - name: Validate Supabase build configuration
         shell: bash
         env:
@@ -65,10 +62,8 @@ jobs:
         run: |
           test -n "$EXPO_PUBLIC_SUPABASE_URL" || (echo "::error::Missing EXPO_PUBLIC_SUPABASE_URL" && exit 1)
           test -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" || (echo "::error::Missing EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" && exit 1)
-
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
-
       - name: Prepare Tauri application icons
         shell: bash
         run: |
@@ -77,19 +72,13 @@ jobs:
           from PIL import Image
           from pathlib import Path
           import os
-
           source = Path("assets/icon.png")
           image = Image.open(source).convert("RGBA")
           image.save(source, format="PNG")
           icons = Path("src-tauri/icons")
           icons.mkdir(parents=True, exist_ok=True)
-
           if os.name == "nt":
-              image.save(
-                  icons / "icon.ico",
-                  format="ICO",
-                  sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)]
-              )
+              image.save(icons / "icon.ico", format="ICO", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
           PY
           if [[ "$RUNNER_OS" == "macOS" ]]; then
             mkdir -p src-tauri/icons/SoundTeam.iconset
@@ -100,13 +89,11 @@ jobs:
             done
             iconutil -c icns src-tauri/icons/SoundTeam.iconset -o src-tauri/icons/icon.icns
           fi
-
       - name: Build desktop installer
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: cargo tauri build --bundles ${{ matrix.bundle }}
-
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:

@@ -3990,7 +3990,7 @@ export default function App() {
             </View>
           </View>
 
-          <ScrollView style={[styles.content, { flex: 1 }, esMovil && styles.contentMobile, esTablet && styles.contentTablet]} contentContainerStyle={{ paddingBottom: (esMovil || esTablet) ? 110 : 40, alignItems: "center" }}>
+          <ScrollView style={[styles.content, { flex: 1, position: "relative", zIndex: 0, elevation: 0 }, esMovil && styles.contentMobile, esTablet && styles.contentTablet]} contentContainerStyle={{ paddingBottom: (esMovil || esTablet) ? 110 : 40, alignItems: "center" }}>
             <View style={[styles.mainWrapper, esMovil && styles.mainWrapperMobile, esTablet && styles.mainWrapperTablet]}>
               {pestana === "inicio" && (
                 <View style={{ width: "100%" }}>

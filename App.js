@@ -5631,7 +5631,7 @@ const styles = StyleSheet.create({
   loginInput: { borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 14, marginBottom: 14, fontSize: 15, minHeight: 54, shadowColor: "#4F6BFF", shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   loginButton: { paddingVertical: 16, paddingHorizontal: 22, borderRadius: 15, alignItems: "center", minHeight: 54, justifyContent: "center", shadowColor: "#7567FF", shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 6 },
   loginButtonText: { color: "#FFFFFF", fontWeight: "bold", fontSize: 16 },
-  header: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 18, borderBottomWidth: 1, width: "100%" },
+  header: { position: "relative", zIndex: 10030, elevation: 10030, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 18, borderBottomWidth: 1, width: "100%" },
   headerMobile: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 },
   headerTablet: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 13 },
   headerTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 },

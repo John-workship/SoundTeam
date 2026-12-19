@@ -58,10 +58,7 @@ jobs:
       - name: Verify React Native stays on Expo SDK version
         run: |
           npm ls react-native --all
-          if npm ls react-native --all 2>&1 | grep -q 'react-native@0.89.1'; then
-            echo '::error::Unexpected React Native 0.89.1 in dependency tree'
-            exit 1
-          fi
+          node -e "const p=require('./package-lock.json'); const bad=Object.entries(p.packages).filter(([k,v])=>k.endsWith('/node_modules/react-native') && v.version !== '0.81.5'); if (bad.length) { console.error(bad); process.exit(1); }"
 
       - name: Generate native Android project
         env:

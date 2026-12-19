@@ -2089,9 +2089,11 @@ export default function App() {
       const esWeb = Platform.OS === "web";
       const tauri = esWeb && typeof window !== "undefined" ? window.__TAURI__ : null;
       const esTauri = Boolean(tauri?.opener && tauri?.deepLink);
-      const redirectTo = esWeb && !esTauri
-        ? (typeof window !== "undefined" && window.location ? `${window.location.origin}/` : undefined)
-        : "soundteam://auth/callback";
+      const redirectTo = esTauri
+        ? "https://soundteam-git-feat-instalables-multiplataforma-sound-team.vercel.app/auth-callback.html"
+        : esWeb
+          ? (typeof window !== "undefined" && window.location ? `${window.location.origin}/` : undefined)
+          : "soundteam://auth/callback";
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {

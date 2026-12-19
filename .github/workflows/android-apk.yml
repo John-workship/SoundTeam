@@ -49,6 +49,8 @@ jobs:
         run: npm ci
       - name: Verify Expo SDK native module versions
         run: npm ls expo-font expo-modules-autolinking expo-modules-core
+      - name: Adapt Expo SDK 54 extractor for secure tar 8 API
+        run: node .github/scripts/patch-expo-tar8.cjs
       - name: Verify React Native stays on Expo SDK version
         run: |
           npm ls react-native --all

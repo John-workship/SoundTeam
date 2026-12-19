@@ -55,6 +55,14 @@ jobs:
       - name: Verify Expo SDK native module versions
         run: npm ls expo-font expo-modules-autolinking expo-modules-core
 
+      - name: Verify React Native stays on Expo SDK version
+        run: |
+          npm ls react-native --all
+          if npm ls react-native --all 2>&1 | grep -q 'react-native@0.89.1'; then
+            echo '::error::Unexpected React Native 0.89.1 in dependency tree'
+            exit 1
+          fi
+
       - name: Generate native Android project
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}

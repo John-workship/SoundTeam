@@ -11,30 +11,25 @@ if (!fs.existsSync(target)) {
 }
 
 let source = fs.readFileSync(target, 'utf8');
-const legacyCall = /await pipeline\(\s*stream,\s*transformStream,\s*(?<extract>(?:\(0,\s*)?[\w$]+(?:\.[\w$]+)*\.extract(?:\))?)\(\s*\{(?<options>[\s\S]*?)\},\s*fileList\s*\)\s*\);/m;
+
+// Expo SDK 54 still uses the tar v7 Node-stream pipeline signature.
+// tar v8 instead accepts the input stream in options and returns a Promise.
+const legacyCall = /await pipeline\(stream, transformStream, \(0, _tar\(\)\.extract\)\(\{([\s\S]*?)\}, fileList\)\);/m;
 
 if (!legacyCall.test(source)) {
-  const hits = [...source.matchAll(/.{0,500}(?:fileList|tarExtract|\.extract\().{0,900}/gs)]
-    .slice(0, 5)
-    .map((m) => m[0]);
-  console.error('Expo CLI extractor source did not match expected form. Relevant source follows:');
-  for (const hit of hits) console.error('\n--- EXCERPT ---\n' + hit);
-  throw new Error('Expo CLI tar extraction call did not match; inspect excerpts above before modifying code.');
+  const start = source.indexOf('async function extractNpmTarballAsync');
+  const excerpt = start === -1 ? source.slice(0, 2500) : source.slice(start, start + 1800);
+  console.error('Unexpected Expo CLI extractor implementation:\n' + excerpt);
+  throw new Error('Expo CLI tar v7 extraction call did not match; refusing to modify unknown code.');
 }
 
-source = source.replace(legacyCall, (_match, ...args) => {
-  const groups = args.at(-1);
-  const extract = groups.extract;
-  const options = groups.options;
-  return 'const tar8Extraction = ' + extract + '({\n' +
-    '        input: require("node:stream").Readable.toWeb(transformStream),\n' +
-    '        ' + options + '\n' +
-    '        filter: fileList.length\n' +
-    '          ? (entryPath, entry) => fileList.includes(entryPath) && (!filter || filter(entryPath, entry))\n' +
-    '          : filter,\n' +
-    '      });\n' +
+source = source.replace(legacyCall, (_match, options) => {
+  return 'const tar8Extraction = (0, _tar().extract)({\n' +
+    '        input: transformStream,\n' +
+    options +
+    '      }, fileList);\n' +
     '      await Promise.all([pipeline(stream, transformStream), tar8Extraction]);';
 });
 
 fs.writeFileSync(target, source);
-console.log('Patched Expo SDK 54 tar extraction to use tar 8 Web Streams API.');
+console.log('Patched Expo SDK 54 extractor: tar v8 input stream API with preserved fileList and options.');

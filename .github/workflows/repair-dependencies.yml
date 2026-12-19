@@ -7,6 +7,7 @@ on:
       - ".github/workflows/repair-dependencies.yml"
       - "package.json"
       - "package-lock.json"
+      - ".npmrc"
   workflow_dispatch:
 
 permissions:
@@ -27,25 +28,29 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - name: Apply non-breaking security updates
-        run: npm audit fix --package-lock-only --ignore-scripts
-      - name: Refresh lockfile with project overrides
-        run: npm install --package-lock-only --ignore-scripts
+      - name: Regenerate a clean dependency lockfile
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts
       - name: Install exact lockfile
         run: npm ci --ignore-scripts
-      - name: Verify audit and preserve report
+      - name: Verify React Native and dependency tree
+        run: |
+          npm ls react-native @react-native/virtualized-lists tar --all
+          node -e "const p=require('./package-lock.json'); const bad=Object.entries(p.packages).filter(([k,v])=>k.endsWith('/node_modules/react-native') && v.version !== '0.81.5'); if (bad.length) { console.error(bad); process.exit(1); }"
+      - name: Save audit report
         if: always()
         run: |
           npm audit --json > dependency-audit-after.json || true
           node -e "const a=require('./dependency-audit-after.json'); console.log(JSON.stringify(a.metadata?.vulnerabilities || {}, null, 2))"
-      - name: Commit compatible lockfile updates
+      - name: Commit regenerated lockfile
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package-lock.json
           if ! git diff --cached --quiet; then
-            git commit -m "Apply compatible dependency security updates"
+            git commit -m "Regenerate compatible dependency lockfile"
             git push origin HEAD:feat/instalables-multiplataforma
           else
             echo "No lockfile changes to commit"

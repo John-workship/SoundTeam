@@ -14,7 +14,12 @@ let source = fs.readFileSync(target, 'utf8');
 const legacyCall = /await pipeline\(\s*stream,\s*transformStream,\s*(?<extract>(?:\(0,\s*)?[\w$]+(?:\.[\w$]+)*\.extract(?:\))?)\(\s*\{(?<options>[\s\S]*?)\},\s*fileList\s*\)\s*\);/m;
 
 if (!legacyCall.test(source)) {
-  throw new Error('Expo CLI tar v7 extraction call did not match; refusing to modify unknown code.');
+  const hits = [...source.matchAll(/.{0,500}(?:fileList|tarExtract|\.extract\().{0,900}/gs)]
+    .slice(0, 5)
+    .map((m) => m[0]);
+  console.error('Expo CLI extractor source did not match expected form. Relevant source follows:');
+  for (const hit of hits) console.error('\n--- EXCERPT ---\n' + hit);
+  throw new Error('Expo CLI tar extraction call did not match; inspect excerpts above before modifying code.');
 }
 
 source = source.replace(legacyCall, (_match, ...args) => {

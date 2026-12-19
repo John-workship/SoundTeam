@@ -6,6 +6,7 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
+  Modal,
   Platform,
   Linking,
   Image,
@@ -3921,8 +3922,10 @@ export default function App() {
                     <Text style={{ color: t.textMain, fontSize: 17 }}>🔔</Text>
                     {notificaciones.filter(n => !n.leida_en).length > 0 && <Text style={{ color: "#FFFFFF", backgroundColor: "#DC2626", borderRadius: 9, overflow: "hidden", paddingHorizontal: 5, fontSize: 10, fontWeight: "900" }}>{notificaciones.filter(n => !n.leida_en).length}</Text>}
                   </TouchableOpacity>
-                  {mostrarNotificaciones && (
-                    <View style={{ position: "absolute", top: 42, left: esMovil || anchoVentana < 600 ? 0 : undefined, right: esMovil || anchoVentana < 600 ? undefined : 0, zIndex: 10050, elevation: 10050, width: Math.max(0, Math.min(anchoVentana - 32, 370)), maxHeight: Math.min(520, anchoVentana < 600 ? 420 : 520), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 12 }}>
+                  <Modal visible={mostrarNotificaciones} transparent animationType="none" onRequestClose={() => setMostrarNotificaciones(false)}>
+                    <View style={{ flex: 1 }}>
+                      <TouchableOpacity activeOpacity={1} onPress={() => setMostrarNotificaciones(false)} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "transparent" }} />
+                      <View style={{ position: "absolute", top: esMovil || anchoVentana < 600 ? 112 : 86, right: 16, width: Math.max(0, Math.min(anchoVentana - 32, 370)), maxHeight: Math.min(520, anchoVentana < 600 ? 420 : 520), backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, borderRadius: 15, padding: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 15, elevation: 100, zIndex: 100000 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                         <Text style={{ color: t.textMain, fontSize: 15, fontWeight: "900" }}>Notificaciones</Text>
                         <TouchableOpacity onPress={() => setMostrarNotificaciones(false)}><Text style={{ color: t.primary, fontWeight: "900", fontSize: 18 }}>×</Text></TouchableOpacity>
@@ -3945,8 +3948,9 @@ export default function App() {
                           </View>
                         ))}
                       </ScrollView>
+                      </View>
                     </View>
-                  )}
+                  </Modal>
                 </View>
                 <TouchableOpacity style={{ backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 9, minHeight: 34, justifyContent: "center" }} onPress={volverASeleccionPerfiles}>
                   <Text style={{ color: t.textMain, fontWeight: "700", fontSize: 12 }}>Cambiar perfil</Text>

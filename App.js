@@ -3218,6 +3218,13 @@ export default function App() {
               >
                 <Text style={styles.loginButtonText}>{cargandoAuth ? "Actualizando..." : "Guardar nueva contraseña"}</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleLogout}
+                disabled={cargandoAuth}
+                style={{ padding: 12, alignItems: "center", marginTop: 6 }}
+              >
+                <Text style={{ color: t.textSub, fontSize: 13, fontWeight: "700" }}>Volver al inicio de sesión</Text>
+              </TouchableOpacity>
             </View>
           )}
           </>

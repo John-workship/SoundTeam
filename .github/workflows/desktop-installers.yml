@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: soundteam-desktop-installers
+  group: soundteam-desktop-installers-security-2026-12
   cancel-in-progress: false
 
 jobs:

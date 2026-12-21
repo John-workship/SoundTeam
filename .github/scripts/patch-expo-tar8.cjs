@@ -12,22 +12,22 @@ if (!fs.existsSync(target)) {
 
 let source = fs.readFileSync(target, 'utf8');
 
-// Expo SDK 54 still uses the tar v7 Node-stream pipeline signature.
-// tar v8 instead accepts the input stream in options and returns a Promise.
-const legacyCall = /await pipeline\\(stream, transformStream, \\(0, _tar\\(\\)\\.extract\\)\\(\\{([\\s\\S]*?)\\}, fileList\\)\\);/m;
+// Expo SDK 54 uses the tar v7 Node-stream pipeline signature.
+// tar v8 accepts the input stream in options and returns a Promise.
+const legacyCall = /await pipeline\(stream, transformStream, \(0, _tar\(\)\.extract\)\(\{([\s\S]*?)\}, fileList\)\);/m;
 
 if (!legacyCall.test(source)) {
   const start = source.indexOf('async function extractNpmTarballAsync');
   const excerpt = start === -1 ? source.slice(0, 2500) : source.slice(start, start + 1800);
-  console.error('Unexpected Expo CLI extractor implementation:\\n' + excerpt);
+  console.error('Unexpected Expo CLI extractor implementation:\n' + excerpt);
   throw new Error('Expo CLI tar v7 extraction call did not match; refusing to modify unknown code.');
 }
 
 source = source.replace(legacyCall, (_match, options) => {
-  return 'const tar8Extraction = (0, _tar().extract)({\\n' +
-    '        input: transformStream,\\n' +
+  return 'const tar8Extraction = (0, _tar().extract)({\n' +
+    '        input: transformStream,\n' +
     options +
-    '      }, fileList);\\n' +
+    '      }, fileList);\n' +
     '      await Promise.all([pipeline(stream, transformStream), tar8Extraction]);';
 });
 

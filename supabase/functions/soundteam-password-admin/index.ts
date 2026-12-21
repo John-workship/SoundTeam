@@ -175,18 +175,36 @@ Deno.serve(async (req: Request) => {
       return json(410, { error: "La contraseña temporal venció. Solicita al administrador una nueva clave." }, origin);
     }
 
-    const nextMetadata = { ...metadata };
-    delete nextMetadata.soundteam_must_change_password;
-    delete nextMetadata.soundteam_temp_password_expires_at;
+    // GoTrue puede fusionar app_metadata en lugar de reemplazarlo. Borrar las
+    // propiedades del objeto no garantiza que desaparezcan del usuario.
+    // Dejarlas explícitamente en false/null hace que el control de acceso
+    // del cliente deje de detectar una contraseña temporal pendiente.
+    const nextMetadata = {
+      ...metadata,
+      soundteam_must_change_password: false,
+      soundteam_temp_password_expires_at: null,
+    };
 
-    const { error: updateError } = await adminClient.auth.admin.updateUserById(
+    const { data: updatedUser, error: updateError } = await adminClient.auth.admin.updateUserById(
       caller.id,
       { password: newPassword, app_metadata: nextMetadata },
     );
-    if (updateError) return json(500, { error: "No se pudo guardar la nueva contraseña." }, origin);
+    if (updateError || !updatedUser.user) {
+      return json(500, { error: "No se pudo guardar la nueva contraseña y cerrar el cambio temporal." }, origin);
+    }
 
-    await adminClient.from("soundteam_claves_temporales").delete().eq("user_id", caller.id);
-    return json(200, { ok: true }, origin);
+    const { error: cleanupError } = await adminClient
+      .from("soundteam_claves_temporales")
+      .delete()
+      .eq("user_id", caller.id);
+    if (cleanupError) {
+      return json(500, { error: "La contraseña se actualizó, pero no se pudo cerrar el registro temporal. Contacta al administrador." }, origin);
+    }
+
+    return json(200, {
+      ok: true,
+      temporaryPasswordCleared: updatedUser.user.app_metadata?.soundteam_must_change_password !== true,
+    }, origin);
   }
 
   return json(400, { error: "Acción no reconocida." }, origin);

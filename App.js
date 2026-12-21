@@ -4886,15 +4886,15 @@ export default function App() {
                   <View style={[styles.card, { backgroundColor: t.cardBg, borderColor: t.primary, borderWidth: 1, padding: esMovil ? 16 : 22, marginBottom: 18 }]}>
                     <Text style={{ color: t.primary, fontSize: 10, fontWeight: "900", letterSpacing: 1.2, marginBottom: 6 }}>SOUNDTEAM · DESCARGAS</Text>
                     <Text style={{ color: t.textMain, fontSize: 18, fontWeight: "900", marginBottom: 6 }}>Instala SoundTeam en tus dispositivos</Text>
-                    <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 18, marginBottom: 14 }}>Consulta las versiones disponibles y descarga el instalador correspondiente a tu dispositivo. La descarga se realiza desde los lanzamientos oficiales de SoundTeam.</Text>
+                    <Text style={{ color: t.textSub, fontSize: 11, lineHeight: 18, marginBottom: 14 }}>Descarga directamente la versión oficial disponible para tu dispositivo.</Text>
                     <View style={{ flexDirection: esMovil ? "column" : "row", flexWrap: "wrap", gap: 9 }}>
                       {[
-                        { label: "Android · APK", icon: "🤖" },
-                        { label: "Mac · DMG", icon: "🍎" },
+                        { label: "Android · APK", icon: "🤖", url: "https://github.com/John-workship/SoundTeam/releases/download/v1.0.0/app-release.apk" },
+                        { label: "Mac · DMG", icon: "🍎", url: "https://github.com/John-workship/SoundTeam/releases/download/v1.0.0/SoundTeam_1.0.0_aarch64.dmg" },
                       ].map((plataforma) => (
-                        <TouchableOpacity key={plataforma.label} onPress={() => Linking.openURL("https://github.com/John-workship/SoundTeam/releases")} activeOpacity={0.82} style={{ flex: 1, minWidth: esMovil ? "100%" : 150, backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 11, paddingVertical: 13, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" }}>
+                        <TouchableOpacity key={plataforma.label} onPress={() => Linking.openURL(plataforma.url)} activeOpacity={0.82} style={{ flex: 1, minWidth: esMovil ? "100%" : 150, backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 11, paddingVertical: 13, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" }}>
                           <Text style={{ color: t.textMain, fontSize: 12, fontWeight: "900" }}>{plataforma.icon} {plataforma.label}</Text>
-                          <Text style={{ color: t.primary, fontSize: 10, fontWeight: "800", marginTop: 5 }}>Ver versiones disponibles ↗</Text>
+                          <Text style={{ color: t.primary, fontSize: 10, fontWeight: "800", marginTop: 5 }}>Descargar ahora ↓</Text>
                         </TouchableOpacity>
                       ))}
                     </View>

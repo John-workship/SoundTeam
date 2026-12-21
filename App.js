@@ -4890,7 +4890,6 @@ export default function App() {
                     <View style={{ flexDirection: esMovil ? "column" : "row", flexWrap: "wrap", gap: 9 }}>
                       {[
                         { label: "Android · APK", icon: "🤖" },
-                        { label: "Windows · EXE", icon: "🖥️" },
                         { label: "Mac · DMG", icon: "🍎" },
                       ].map((plataforma) => (
                         <TouchableOpacity key={plataforma.label} onPress={() => Linking.openURL("https://github.com/John-workship/SoundTeam/releases")} activeOpacity={0.82} style={{ flex: 1, minWidth: esMovil ? "100%" : 150, backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 11, paddingVertical: 13, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" }}>

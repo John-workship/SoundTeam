@@ -90,6 +90,7 @@ jobs:
             iconutil -c icns src-tauri/icons/SoundTeam.iconset -o src-tauri/icons/icon.icns
           fi
       - name: Build desktop installer
+        working-directory: src-tauri
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}

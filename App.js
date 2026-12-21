@@ -2080,6 +2080,11 @@ export default function App() {
     setFotoPerfilRuta(null);
     setEmailInput("");
     setPasswordInput("");
+    setModoRecuperacionPassword(false);
+    setCambioPasswordTemporal(false);
+    setNuevaPassword("");
+    setConfirmarNuevaPassword("");
+    setMensajeAuth("");
     setRolUsuario("miembro");
     setRolesMusicalesUsuario([]);
     setPestana("inicio");

@@ -2080,6 +2080,11 @@ export default function App() {
     setFotoPerfilRuta(null);
     setEmailInput("");
     setPasswordInput("");
+    setModoRecuperacionPassword(false);
+    setCambioPasswordTemporal(false);
+    setNuevaPassword("");
+    setConfirmarNuevaPassword("");
+    setMensajeAuth("");
     setRolUsuario("miembro");
     setRolesMusicalesUsuario([]);
     setPestana("inicio");
@@ -3217,6 +3222,13 @@ export default function App() {
                 disabled={cargandoAuth}
               >
                 <Text style={styles.loginButtonText}>{cargandoAuth ? "Actualizando..." : "Guardar nueva contraseña"}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleLogout}
+                disabled={cargandoAuth}
+                style={{ padding: 12, alignItems: "center", marginTop: 6 }}
+              >
+                <Text style={{ color: t.textSub, fontSize: 13, fontWeight: "700" }}>Volver al inicio de sesión</Text>
               </TouchableOpacity>
             </View>
           )}
